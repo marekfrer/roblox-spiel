@@ -1,0 +1,17 @@
+# Roblox-Studio-Dateien (Karte wird in Roblox gespeichert, nicht im Repo)
+*.rbxl
+*.rbxlx
+*.rbxl.lock
+*.rbxlx.lock
+*.rbxm
+*.rbxmx
+
+# Rojo-Build-Ausgabe
+/build/
+sourcemap.json
+
+# System- und Editor-Dateien
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
