@@ -10,6 +10,7 @@ und **Rojo** überträgt sie automatisch in Roblox Studio.
 | `src/ServerScriptService/` | Skripte, die auf dem **Server** laufen (Spielregeln, Punkte, Runden). |
 | `src/StarterPlayer/StarterPlayerScripts/` | Skripte, die bei **jedem Spieler** laufen (Steuerung, Anzeigen). |
 | `src/ReplicatedStorage/` | **Gemeinsamer** Code und Einstellungen für Server und Spieler. |
+| `src/Workspace/` | Objekte in der **Spielwelt**, z. B. `Wiese.model.json` (eine grüne Testwiese). |
 | `default.project.json` | Sagt Rojo, welcher Ordner wohin in Roblox Studio gehört. Nur ändern, wenn ein neuer Bereich dazukommt. |
 | `ideen/` | Spielkonzept und Ideensammlung. Start: `konzept.md`. |
 | `recherche/` | Links, Tutorials, Notizen. |
@@ -20,8 +21,12 @@ und **Rojo** überträgt sie automatisch in Roblox Studio.
 - `Name.server.luau` → wird zu einem *Script* (Server)
 - `Name.client.luau` → wird zu einem *LocalScript* (Spieler)
 - `Name.luau` → wird zu einem *ModuleScript* (Baustein, den andere Skripte mit `require` laden)
+- `Name.model.json` → wird zu einem *Objekt* (z. B. ein Part). Darin stehen seine Eigenschaften: Größe, Position, Farbe, Material.
 
-Karte, Gebäude und Objekte baust du weiterhin ganz normal in Roblox Studio. Rojo kümmert sich nur um die Skripte.
+Karte, Gebäude und Objekte kannst du weiterhin ganz normal in Roblox Studio bauen. Rojo lässt alles in Ordnung, was nicht in `src/` steht
+(die Baseplate und alles, was du selbst in Studio baust, bleibt also erhalten).
+
+> Achtung: Objekte, die aus `src/Workspace/` kommen (wie die Wiese), änderst du in der Datei, nicht in Studio.
 
 ## Rojo mit Roblox Studio verbinden (einmalig)
 

@@ -2,6 +2,10 @@
   "name": "MeinErstesSpiel",
   "tree": {
     "$className": "DataModel",
+    "Workspace": {
+      "$path": "src/Workspace",
+      "$ignoreUnknownInstances": true
+    },
     "ServerScriptService": {
       "$path": "src/ServerScriptService"
     },
