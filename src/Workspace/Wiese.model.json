@@ -1,0 +1,45 @@
+{
+  "className": "Part",
+  "properties": {
+    "Anchored": true,
+    "Size": [
+      100,
+      0.5,
+      100
+    ],
+    "CFrame": {
+      "CFrame": {
+        "position": [
+          0,
+          0.25,
+          0
+        ],
+        "orientation": [
+          [
+            1,
+            0,
+            0
+          ],
+          [
+            0,
+            1,
+            0
+          ],
+          [
+            0,
+            0,
+            1
+          ]
+        ]
+      }
+    },
+    "Material": "Grass",
+    "Color": [
+      0.29,
+      0.62,
+      0.22
+    ],
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth"
+  }
+}
