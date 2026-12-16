@@ -46,6 +46,9 @@ CF.__index = function(c, k)
 	if k == "ToObjectSpace" then return function(s, o) return s:Inverse() * o end end
 	if k == "ToWorldSpace" then return function(s, o) return s * o end end
 	if k == "PointToWorldSpace" then return function(s, v) return s * v end end
+	if k == "PointToObjectSpace" then return function(s, v) return s:Inverse() * v end end
+	if k == "Rotation" then return mk(c.R, Vector3.zero) end
+	if k == "Lerp" then return function(a, b, t) return mk(a.R, a.P + (b.P - a.P) * t) end end
 	error("CFrame." .. tostring(k) .. " fehlt")
 end
 CF.__mul = function(a, b)
@@ -76,6 +79,10 @@ CFrame = {
 	end,
 }
 CFrame.fromEulerAnglesXYZ = CFrame.Angles
+CFrame.fromMatrix = function(p, x, y, z)
+	z = z or x:Cross(y).Unit
+	return mk({ {x.X, y.X, z.X}, {x.Y, y.Y, z.Y}, {x.Z, y.Z, z.Z} }, p)
+end
 
 local C3 = {}
 C3.__index = { Lerp = function(a, b, t) return Color3.new(a.R + (b.R - a.R) * t, a.G + (b.G - a.G) * t, a.B + (b.B - a.B) * t) end }
@@ -118,11 +125,17 @@ local methoden = {
 	GetDescendants = function(s) return s._kinder end,
 	IsA = function(s, c) return s.ClassName == c or (c == "BasePart" and s.ClassName == "Part") end,
 	Clone = function(s) return neueInstanz(s.ClassName) end,
+	PivotTo = function(s, cf) local w = s.PrimaryPart or s:FindFirstChild("HumanoidRootPart"); if w then rawset(w, "CFrame", cf) end end,
+	GetPivot = function(s) local w = s.PrimaryPart or s:FindFirstChild("HumanoidRootPart"); return w and w.CFrame or CFrame.new() end,
+	GetAttributeChangedSignal = function() return { Connect = function() end } end,
+	GetServerTimeNow = function() return os.clock() end,
+	HasTag = function() return false end,
 }
 Inst.__index = function(s, k)
 	if methoden[k] then return methoden[k] end
 	if k == "Parent" then return rawget(s, "_parent") end
 	if k == "Name" then return s.ClassName end
+	if k == "Died" or k == "HealthChanged" or k == "Changed" or k == "Touched" then return { Connect = function() end } end
 	if k == "Position" then local cf = rawget(s, "CFrame"); return cf and cf.P or Vector3.zero end
 	if k == "CFrame" then return CFrame.new(rawget(s, "_pos") or Vector3.zero) end
 	if k == "Size" then return Vector3.new(1, 1, 1) end

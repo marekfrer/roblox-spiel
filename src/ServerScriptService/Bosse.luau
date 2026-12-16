@@ -898,6 +898,9 @@ function Bosse.steuern(monster, def, arena)
 		end
 	end)
 
+	-- Für die Tests ohne Studio (tests/test_bosse.luau): Angriffe einzeln aufrufen können
+	Bosse._fuerTests = { angriffe = A, phasenwechsel = phasenwechsel }
+
 	-- Leichter Schein, solange er erschöpft ist (das Gerät zeigt zusätzlich einen Hinweis)
 	monster:GetAttributeChangedSignal("Erschoepft"):Connect(function()
 		local glanz = Instance.new("PointLight")
