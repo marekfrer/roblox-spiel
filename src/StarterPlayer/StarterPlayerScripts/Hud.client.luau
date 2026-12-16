@@ -141,6 +141,12 @@ local letztesGebiet = -1
 local function gebietAktualisieren()
 	local n = spieler:GetAttribute("Gebiet") or 0
 	local level = Einstellungen.Level[n]
+	-- In einer Karte des Endspiels (Endspiel.server.luau) gelten Name und Stufe der Karte
+	local karte = spieler:GetAttribute("KarteName")
+	if karte and level then
+		level = { Name = karte, Stufe = 4 + (spieler:GetAttribute("KarteStufe") or 1) }
+		n = 100 + (spieler:GetAttribute("AtlasKnoten") or 0)
+	end
 	if spieler:GetAttribute("ImLevel") and level then
 		gebietName.Text = level.Name
 		local cp = spieler:GetAttribute("Checkpoint") or 0
@@ -165,7 +171,7 @@ local function gebietAktualisieren()
 		letztesGebiet = jetzt
 	end
 end
-for _, a in { "Gebiet", "ImLevel", "Checkpoint" } do
+for _, a in { "Gebiet", "ImLevel", "Checkpoint", "KarteName" } do
 	spieler:GetAttributeChangedSignal(a):Connect(gebietAktualisieren)
 end
 gebietAktualisieren()

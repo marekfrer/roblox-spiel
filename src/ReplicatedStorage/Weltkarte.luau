@@ -31,7 +31,8 @@ Weltkarte.Akte = {
 	-- Spätere Akte: schon als Reiter sichtbar, aber noch verschlossen
 	{ Name = "Akt II", Titel = "Noch verschlossen", Gesperrt = true },
 	{ Name = "Akt III", Titel = "Noch verschlossen", Gesperrt = true },
-	{ Name = "Endspiel", Titel = "Noch verschlossen", Gesperrt = true },
+	-- Endspiel: der Atlas (AtlasAnsicht.luau). Öffnet sich, wenn der letzte Boss von Akt I besiegt ist.
+	{ Name = "Endspiel", Titel = "Der Atlas", Endspiel = true },
 }
 
 -- In welchem Akt liegt ein Level? (gibt Akt-Nummer und Eintrag zurück)

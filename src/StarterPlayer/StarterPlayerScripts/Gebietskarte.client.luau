@@ -120,7 +120,10 @@ end
 local function aufbauen()
 	leeren()
 	aufgedeckt = {}
-	local wert = ReplicatedStorage:FindFirstChild("Gebietskarten") and ReplicatedStorage.Gebietskarten:FindFirstChild(tostring(nummer))
+	-- Karten des Endspiels haben einen eigenen Grundriss (Attribut "Gebietskarte", siehe Endspiel.server.luau)
+	local schluessel = spieler:GetAttribute("Gebietskarte") or tostring(nummer)
+	local ordner = ReplicatedStorage:FindFirstChild("Gebietskarten")
+	local wert = ordner and (ordner:FindFirstChild(schluessel) or ordner:WaitForChild(schluessel, 3))
 	if not wert then
 		karte = nil
 		return
@@ -224,6 +227,12 @@ local function gebietPruefen()
 end
 spieler:GetAttributeChangedSignal("ImLevel"):Connect(gebietPruefen)
 spieler:GetAttributeChangedSignal("Gebiet"):Connect(gebietPruefen)
+-- Neue Karte im Endspiel: Grundriss neu laden (auch wenn die Landschaft gleich bleibt)
+spieler:GetAttributeChangedSignal("Gebietskarte"):Connect(function()
+	if spieler:GetAttribute("Gebietskarte") and nummer > 0 then
+		aufbauen()
+	end
+end)
 gebietPruefen()
 
 UserInputService.InputBegan:Connect(function(eingabe, beschaeftigt)

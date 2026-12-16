@@ -481,8 +481,9 @@ end
 ---------------------------------------------------------------------
 function GebietBau.bauen(nummer, L)
 	local a = L.Aussehen
-	local z = Random.new(nummer * 77 + 5)
-	local o = GebietBau.ursprung(nummer)
+	-- Karten im Endspiel (Endspiel.server.luau) geben eigenen Zufall und eigenen Platz mit
+	local z = Random.new(L.Startwert or (nummer * 77 + 5))
+	local o = L.Ursprung or GebietBau.ursprung(nummer)
 	local ordner = Instance.new("Folder")
 	ordner.Name = "Gebiet" .. nummer
 	ordner.Parent = workspace
@@ -950,6 +951,8 @@ function GebietBau.bauen(nummer, L)
 	return {
 		karte = karte,
 		ordner = ordner,
+		-- Bereich der Landschaft (zum Wegräumen des Terrains, wenn eine Karte geschlossen wird)
+		bereich = { mitte = mitteGebiet + Vector3.new(0, 90, 0), groesse = Vector3.new(breiteX + 560, 420, breiteZ + 560) },
 		start = start.pos + Vector3.new(0, 3.5, 0),
 		startRichtung = ((wege[1].b.pos - start.pos) * Vector3.new(1, 0, 1)).Unit,
 		lager = lager,
