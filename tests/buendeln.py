@@ -8,6 +8,8 @@ mods = {
  'GebietBau': 'src/ServerScriptService/GebietBau.luau',
  'GebietDeko': 'src/ServerScriptService/GebietDeko.luau',
  'Einstellungen': 'src/ReplicatedStorage/Einstellungen.luau',
+ 'Atlas': 'src/ReplicatedStorage/Atlas.luau',
+ 'Karten': 'src/ReplicatedStorage/Karten.luau',
 }
 out = [open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "attrappe.luau")).read().replace('return true', '')]
 out.append('local QUELLEN = {}\nlocal require, game')

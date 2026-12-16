@@ -80,6 +80,8 @@ Wo was steckt:
 | `.../Inventar.client.luau`, `ItemAnzeige.luau`, `Truhe.client.luau`, `Handwerk.client.luau`, `Haendler.client.luau` | Inventar mit Figur und Gitter, Item-Infokästen, Truhe, Amboss, Händler. |
 | `.../Fertigkeiten.client.luau`, `Passivbaum.client.luau`, `Klassenwahl.client.luau` | Skills und Verstärkungen verwalten (G), Passivbaum mit Zoom (P), Klassenwahl. |
 | `.../Weltkarte.client.luau`, `ServerScriptService/Wegpunkt.server.luau` | Weltkarte (N oder Wegpunkt-Stein in der Stadt): Wegpunkte anklicken und reisen. |
+| `ReplicatedStorage/Atlas.luau`, `Karten.luau`, `ServerScriptService/Endspiel.server.luau` | ENDSPIEL nach Akt I: Atlas mit 47 Knoten, Karten (Stufe 1–16, Eigenschaften), zufällige Kartengebiete, 3 Festungen, Endboss, Atlas-Boni. Plan: `ideen/endspiel-masterprompt.md`. |
+| `.../AtlasAnsicht.luau`, `KartenHud.client.luau` | Atlas im Reiter „Endspiel“ der Weltkarte (N) mit Kartenbeutel; Tafel mit Ziel/Versuchen in einer Karte. |
 | `.../Kamera.client.luau`, `Stimmung.client.luau` | Schulterkamera mit Treffer-Wackeln, Licht je Gebiet und Laterne an der Figur. |
 | `.../MonsterAnimation.client.luau`, `Lobby.client.luau`, `Beute.client.luau`, `Oberflaeche.client.luau` | Monster-Animationen und Zustände, Portale, schwebende Beute (Alt = alle Namen), Nachrichten und Menü. |
 | `.../Gebietskarte.client.luau` | Kartenansicht im Gebiet (Tab): durchsichtiger Grundriss, deckt sich beim Erkunden auf, zeigt Wegpunkt, Kontrollpunkte, Truhen, Schreine, Boss-Arena und dich. |

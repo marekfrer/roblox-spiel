@@ -55,6 +55,8 @@ local GESPEICHERT = {
 	Passiv = "[]",
 	Klasse = "",
 	Beutefilter = "", -- Einstellungen des Beutefilters (Taste O), siehe Waehrung.luau
+	Karten = "[]", -- Kartenbeutel des Endspiels (siehe ReplicatedStorage/Karten.luau)
+	Atlas = "{}", -- Fortschritt im Atlas (siehe ReplicatedStorage/Atlas.luau)
 }
 
 local SPERRE_SEKUNDEN = 300 -- so lange gilt eine Sitzung als "belegt", wenn ein Server abstürzt

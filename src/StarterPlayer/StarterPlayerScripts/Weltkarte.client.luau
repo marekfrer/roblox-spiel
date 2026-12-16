@@ -19,6 +19,8 @@ local UserInputService = game:GetService("UserInputService")
 local Einstellungen = require(ReplicatedStorage.Einstellungen)
 local UiStil = require(ReplicatedStorage.UiStil)
 local Weltkarte = require(ReplicatedStorage.Weltkarte)
+local Atlas = require(ReplicatedStorage.Atlas)
+local AtlasAnsicht = require(script.Parent:WaitForChild("AtlasAnsicht"))
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 
 local spieler = Players.LocalPlayer
@@ -635,11 +637,16 @@ local tafelTitel = UiStil.text(tafel, {
 	AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.42), Size = UDim2.fromOffset(600, 50),
 	Font = UiStil.Schrift.Titel, TextSize = 40, TextColor3 = F.Gold, ZIndex = 21,
 })
-UiStil.text(tafel, {
+local tafelText = UiStil.text(tafel, {
 	AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.54), Size = UDim2.fromOffset(600, 50),
 	TextSize = 16, TextColor3 = F.TextLeise, ZIndex = 21,
 	Text = "Dieser Teil der Welt liegt noch im Dunkeln.\nEr kommt mit einem späteren Ausbau des Spiels.",
 })
+
+-- Der ATLAS (Reiter "Endspiel"), gezeichnet von AtlasAnsicht.luau
+local atlasAnsicht = AtlasAnsicht.bauen(karte, info, function()
+	fenster.Visible = false
+end)
 
 ---------------------------------------------------------------------
 -- REITER für die Akte
@@ -667,15 +674,20 @@ function aktualisieren()
 	local gebiet = spieler:GetAttribute("Gebiet") or 0
 	local imLevel = spieler:GetAttribute("ImLevel")
 
+	local endspielOffen = frei >= Atlas.FREI_AB
 	for nr, k in reiterKnoepfe do
 		local akt = Weltkarte.Akte[nr]
 		local an = nr == gewaehlterAkt
-		k.TextColor3 = if akt.Gesperrt then F.Grau elseif an then F.GoldHell else F.Text
+		local zu = akt.Gesperrt or (akt.Endspiel and not endspielOffen)
+		k.TextColor3 = if zu then F.Grau elseif an then F.GoldHell else F.Text
 		UiStil.rahmen(k, if an then F.GoldHell else Color3.fromRGB(78, 58, 36), if an then 2 else 1)
 	end
 	local akt = Weltkarte.Akte[gewaehlterAkt]
-	tafel.Visible = akt.Gesperrt == true
+	tafel.Visible = akt.Gesperrt == true or (akt.Endspiel == true and not endspielOffen)
 	tafelTitel.Text = UiStil.gesperrt(akt.Name)
+	tafelText.Text = if akt.Endspiel then "Der Atlas öffnet sich, wenn du den letzten Boss von Akt I besiegt hast."
+		else "Dieser Teil der Welt liegt noch im Dunkeln.\nEr kommt mit einem späteren Ausbau des Spiels."
+	atlasAnsicht.zeigen(akt.Endspiel == true and endspielOffen)
 
 	for _, w in wege do
 		local an = w.ab <= frei
@@ -708,7 +720,7 @@ function aktualisieren()
 			for _, auge in z.augen do
 				auge.BackgroundColor3 = if besiegt then Color3.fromRGB(70, 65, 60) else Color3.fromRGB(255, 200, 60)
 			end
-			if imLevel and gebiet == z.g.Level then
+			if imLevel and gebiet == z.g.Level and not spieler:GetAttribute("KarteName") then
 				zeigeHier(z.wp)
 			end
 		end
@@ -722,6 +734,15 @@ local function oeffnen()
 	-- Beim Öffnen den Akt zeigen, in dem man gerade ist
 	local gebiet = spieler:GetAttribute("Gebiet") or 0
 	gewaehlterAkt = if gebiet > 0 then (Weltkarte.finde(gebiet) or 1) else 1
+	-- In einer Karte des Endspiels (oder sobald es offen ist und man in der Stadt steht): gleich den Atlas zeigen
+	local frei = spieler:GetAttribute("Freigeschaltet") or 1
+	if spieler:GetAttribute("KarteName") or (gebiet == 0 and frei >= Atlas.FREI_AB) then
+		for nr, akt in Weltkarte.Akte do
+			if akt.Endspiel then
+				gewaehlterAkt = nr
+			end
+		end
+	end
 	fenster.Visible = true
 	aktualisieren()
 end
