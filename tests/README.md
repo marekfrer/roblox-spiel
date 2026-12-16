@@ -28,6 +28,13 @@ python3 tests/handwerk_buendeln.py . > /tmp/handwerk.luau
 luau /tmp/handwerk.luau
 ```
 
+## Spielstand (Speichern)
+
+Spielt Laden, Speichern, Verlassen, Herunterfahren, alte Spielstände (Version 1), Fehler mit Wiederholungen,
+Studio ohne API-Zugriff und die Sitzungs-Sperre mit einem nachgebauten DataStore durch.
+```
+python3 tests/spielstand_buendeln.py . > /tmp/spielstand.luau
+luau /tmp/spielstand.luau
 ## Runensteine, Verstärkungen und Fassungen
 
 Rechnet jeden Skill mit jeder passenden Verstärkung auf Stufe 1, 10 und 20 durch und prüft die Regeln
