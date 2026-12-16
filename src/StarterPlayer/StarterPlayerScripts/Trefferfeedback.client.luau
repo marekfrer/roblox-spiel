@@ -17,7 +17,6 @@
 local Debris = game:GetService("Debris")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local SoundService = game:GetService("SoundService")
 local TweenService = game:GetService("TweenService")
 local CollectionService = game:GetService("CollectionService")
 
@@ -36,14 +35,10 @@ local ELEMENT_FARBE = {
 	Sturm = Color3.fromRGB(200, 230, 255),
 }
 
-local function ton(id, hoehe, lautstaerke)
-	local t = Instance.new("Sound")
-	t.SoundId = id
-	t.Volume = lautstaerke
-	t.PlaybackSpeed = hoehe * (0.94 + math.random() * 0.12)
-	t.Parent = SoundService
-	SoundService:PlayLocalSound(t)
-	Debris:AddItem(t, 2)
+-- Töne kommen aus ReplicatedStorage/Klaenge.luau (dort kann man sie tauschen)
+local Klaenge = require(ReplicatedStorage:WaitForChild("Klaenge"))
+local function ton(name, hoehe, lautstaerke)
+	Klaenge.spielen(name, { tempo = hoehe, lautstaerke = lautstaerke })
 end
 
 ---------------------------------------------------------------------
@@ -176,10 +171,13 @@ Remotes:WaitForChild("Treffer").OnClientEvent:Connect(function(krit, schwer, ste
 	if jetzt - letzterTon > 0.05 then
 		letzterTon = jetzt
 		local hoehe = if schwer then 0.7 elseif krit then 1.15 else 0.95
-		ton("rbxasset://sounds/hit.wav", hoehe, if krit or schwer then 0.7 else 0.45)
+		ton("Treffer", hoehe, if krit or schwer then 0.7 else 0.45)
+		if krit then
+			ton("Kritisch", 1, 0.5) -- heller Metallklang obendrauf
+		end
 		if schwer or toetlich then
 			-- dumpfe zweite Schicht für Gewicht
-			ton("rbxasset://sounds/swordlunge.wav", 0.45, 0.35)
+			ton("Wucht", 0.6, 0.4)
 		end
 	end
 
@@ -226,7 +224,7 @@ local function schadenGenommen(menge, maximum)
 	if anteil > 0.15 then
 		Spielgefuehl.hitstop(0.05) -- große Treffer gegen DICH halten auch kurz an: "Autsch!"
 	end
-	ton("rbxasset://sounds/hit.wav", 0.55, 0.5)
+	ton("SpielerGetroffen", 0.9, 0.6)
 end
 
 -- Kleine rote Zahl über der eigenen Figur, wenn man Schaden nimmt
