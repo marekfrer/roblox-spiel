@@ -140,7 +140,7 @@ function Bosse.steuern(monster, def, arena)
 		for _ = 1, 3 do
 			local d = {
 				Name = "Brut", Rolle = "Stuermer", Farbe = def.Farbe:Lerp(Color3.new(0, 0, 0), 0.3), Augen = def.Augen,
-				Leben = math.floor(def.Leben / Einstellungen.BossLebenFaktor * 0.6), Schaden = def.Schaden / Einstellungen.BossSchadenFaktor,
+				Leben = math.floor(def.Leben / (def.BossLebenFaktor or Einstellungen.BossLebenFaktor) * 0.6), Schaden = def.Schaden / (def.BossSchadenFaktor or Einstellungen.BossSchadenFaktor),
 				Tempo = 13, Groesse = 0.8, Element = def.Element, Stufe = def.Stufe, Gold = 2, BeuteChance = 0, ErfahrungMal = 0.4,
 			}
 			local winkel = math.random() * math.pi * 2

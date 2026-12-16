@@ -136,43 +136,140 @@ local function artWuerfeln(L)
 	return L.Monster[1]
 end
 
-local function monsterDef(L, m)
+-- Aktuelle Schwierigkeit (Leicht/Normal/Schwer aus den Einstellungen)
+local function schwierigkeit()
+	return Einstellungen.SchwierigkeitStufen[Einstellungen.Schwierigkeit] or Einstellungen.SchwierigkeitStufen.Normal
+end
+
+-- Gefahr eines Laufs: steigt mit jedem erreichten Kontrollpunkt (tiefer im Gebiet = stärkere Monster)
+local function gefahr(lauf)
+	return 1 + (lauf and lauf.kontrollpunktNr or 0) * Einstellungen.GefahrProKontrollpunkt
+end
+
+local function monsterDef(L, m, lauf)
+	local sw = schwierigkeit()
+	local g = gefahr(lauf)
 	return {
 		Name = m.Name, Rolle = m.Rolle, Farbe = m.Farbe, Augen = m.Augen,
-		Leben = math.floor(L.MonsterLeben * (m.LebenFaktor or 1)),
-		Schaden = L.MonsterSchaden * (m.SchadenFaktor or 1),
+		Leben = math.floor(L.MonsterLeben * (m.LebenFaktor or 1) * sw.Leben * g),
+		Schaden = L.MonsterSchaden * (m.SchadenFaktor or 1) * sw.Schaden * g,
 		Tempo = m.Tempo or L.MonsterTempo,
 		Element = m.Element or "Koerper",
-		Stufe = L.Stufe, Gold = L.GoldProMonster,
+		Stufe = L.Stufe, Gold = math.max(1, math.floor(L.GoldProMonster * sw.Beute)),
 		Res = table.clone(L.Widerstand or {}),
 		Staerkt = m.Staerkt,
 	}
 end
 
+-- Sucht die erste Monster-Art mit dieser Rolle (oder nil)
+local function artMitRolle(L, rolle)
+	local passend = {}
+	for _, m in L.Monster do
+		if m.Rolle == rolle then
+			table.insert(passend, m)
+		end
+	end
+	return if #passend > 0 then passend[math.random(#passend)] else nil
+end
+
+-- Würfelt die Pack-Art nach den Anteilen des Gebiets (L.Packs)
+local function packArtWuerfeln(L)
+	local anteile = L.Packs or { Gemischt = 1 }
+	local summe = 0
+	for _, art in Einstellungen.PackArten do
+		summe += anteile[art] or 0
+	end
+	local wurf = math.random() * summe
+	for _, art in Einstellungen.PackArten do
+		wurf -= anteile[art] or 0
+		if wurf <= 0 then
+			return art
+		end
+	end
+	return "Gemischt"
+end
+
 ---------------------------------------------------------------------
 -- MONSTER-PACKS: Eine Gruppe erscheint, wenn man nah genug herankommt.
--- Elite-Lager (am Ende mancher Nebenpfade) haben immer einen seltenen Anführer und mehr Gegner.
+-- Jede Gruppe hat eine ART (siehe Einstellungen.PackArten): Horde, Gemischt, Magisch, Selten, Rufer.
+-- Aufstellung wie ein echtes Lager: Nahkämpfer vorne (zum Spieler hin), Schützen und Rufer hinten.
+-- Elite-Lager (am Ende mancher Nebenpfade) sind immer "Selten" mit magischer Leibwache.
 ---------------------------------------------------------------------
-local function lagerErwecken(lauf, lager)
+local function lagerErwecken(lauf, lager, spielerPos)
 	local L = Einstellungen.Level[lauf.nummer]
+	local sw = schwierigkeit()
+	local art = if lager.elite then "Selten" else packArtWuerfeln(L)
 	local anzahl = math.random(L.PackGroesse[1], L.PackGroesse[2]) + (if lager.elite then 2 else 0)
-	local extra = (L.Stufe - 1) * Einstellungen.EliteBonusProLevel
-	-- Manche Packs haben einen seltenen Anführer, Elite-Lager immer
-	local anfuehrer = lager.elite or math.random() < Einstellungen.SeltenChance * 3 + extra
-	for i = 1, anzahl do
+	local eliteMal = sw.Elite
+	local magischChance = ((L.MagischChance or Einstellungen.MagischChance) + lauf.kontrollpunktNr * Einstellungen.EliteProKontrollpunkt) * eliteMal
+	local seltenChance = (L.SeltenChance or Einstellungen.SeltenChance) * eliteMal
+
+	-- Liste der Monster dieses Packs: { def, hinten }
+	local liste = {}
+	local nahkampf = artMitRolle(L, "Stuermer") or L.Monster[1]
+	if art == "Horde" then
+		anzahl += 3 -- Horden sind groß, aber jedes Monster ist etwas schwächer
+		for _ = 1, anzahl do
+			local d = monsterDef(L, nahkampf, lauf)
+			d.Leben = math.floor(d.Leben * 0.75)
+			table.insert(liste, { def = d })
+		end
+	elseif art == "Magisch" then
+		anzahl = math.max(2, anzahl - 2) -- kleiner, aber alle magisch
+		for _ = 1, anzahl do
+			local m = artWuerfeln(L)
+			table.insert(liste, { def = MonsterBauer.eliteMachen(monsterDef(L, m, lauf), 2), hinten = m.Rolle == "Schuetze" })
+		end
+	elseif art == "Selten" then
+		local anfuehrerArt = artMitRolle(L, "Schildtraeger") or nahkampf
+		table.insert(liste, { def = MonsterBauer.eliteMachen(monsterDef(L, anfuehrerArt, lauf), 3) })
+		for _ = 2, anzahl do
+			local m = artWuerfeln(L)
+			local d = monsterDef(L, m, lauf)
+			if lager.elite and math.random() < 0.5 then
+				d = MonsterBauer.eliteMachen(d, 2)
+			end
+			table.insert(liste, { def = d, hinten = m.Rolle == "Schuetze" })
+		end
+	elseif art == "Rufer" then
+		local rufer = artMitRolle(L, "Rufer") or nahkampf
+		table.insert(liste, { def = monsterDef(L, rufer, lauf), hinten = true })
+		for _ = 2, anzahl do
+			table.insert(liste, { def = monsterDef(L, nahkampf, lauf) })
+		end
+	else -- Gemischt
+		local schuetze = artMitRolle(L, "Schuetze")
+		for i = 1, anzahl do
+			local m = if schuetze and i > anzahl - 2 then schuetze else artWuerfeln(L)
+			table.insert(liste, { def = monsterDef(L, m, lauf), hinten = m.Rolle == "Schuetze" or m.Rolle == "Rufer" })
+		end
+	end
+	-- Normale Monster können zusätzlich magisch oder (selten) zum Anführer werden
+	if art ~= "Magisch" and art ~= "Selten" then
+		for i, eintrag in liste do
+			if i == 1 and math.random() < seltenChance then
+				eintrag.def = MonsterBauer.eliteMachen(eintrag.def, 3)
+			elseif math.random() < magischChance then
+				eintrag.def = MonsterBauer.eliteMachen(eintrag.def, 2)
+			end
+		end
+	end
+
+	-- Aufstellung: "vorne" = Richtung Spieler
+	local zumSpieler = (spielerPos - lager.pos) * Vector3.new(1, 0, 1)
+	zumSpieler = if zumSpieler.Magnitude > 0.1 then zumSpieler.Unit else Vector3.new(0, 0, 1)
+	local seite = Vector3.new(-zumSpieler.Z, 0, zumSpieler.X)
+	for i, eintrag in liste do
 		if not lauf.aktiv then
 			return
 		end
-		local def = monsterDef(L, artWuerfeln(L))
-		if anfuehrer and i == 1 then
-			def = MonsterBauer.eliteMachen(monsterDef(L, L.Monster[1]), 3)
-		elseif math.random() < Einstellungen.MagischChance + extra + (if lager.elite then 0.3 else 0) then
-			def = MonsterBauer.eliteMachen(def, 2)
+		local tiefe = if eintrag.hinten then -math.random(6, 9) else math.random(0, 5)
+		local p = lager.pos + zumSpieler * tiefe + seite * math.random(-8, 8)
+		if i == 1 and (art == "Selten" or art == "Rufer") then
+			p = lager.pos + zumSpieler * (if eintrag.hinten then -7 else 0)
 		end
-		local winkel = math.random() * math.pi * 2
-		local p = lager.pos + Vector3.new(math.cos(winkel), 0, math.sin(winkel)) * math.random(2, 7)
-		MonsterBauer.erstellen(p, def, lauf.ordner)
-		task.wait(0.12)
+		MonsterBauer.erstellen(p, eintrag.def, lauf.ordner)
+		task.wait(0.08)
 	end
 end
 
@@ -242,10 +339,14 @@ local function bossStarten(player, lauf)
 	if not lauf.aktiv or not lauf.boss then
 		return
 	end
+	-- Jeder Boss hat eigene Stärke-Faktoren (Einstellungen.Level[...].Boss), sonst die Grundwerte
+	local bossLeben = L.Boss.LebenFaktor or Einstellungen.BossLebenFaktor
+	local bossSchaden = L.Boss.SchadenFaktor or Einstellungen.BossSchadenFaktor
 	local def = {
 		Name = L.Boss.Name, Rolle = "Stuermer", Farbe = L.Boss.Farbe, Augen = L.Boss.Augen,
-		Leben = L.MonsterLeben * Einstellungen.BossLebenFaktor,
-		Schaden = L.MonsterSchaden * Einstellungen.BossSchadenFaktor,
+		Leben = math.floor(L.MonsterLeben * bossLeben * schwierigkeit().Leben),
+		Schaden = L.MonsterSchaden * bossSchaden * schwierigkeit().Schaden,
+		BossLebenFaktor = bossLeben, BossSchadenFaktor = bossSchaden, -- damit die Diener des Bosses passend schwach sind
 		Tempo = L.MonsterTempo - 1, Groesse = Einstellungen.BossGroesse,
 		Element = L.Boss.Element or "Koerper", Stufe = L.Stufe,
 		Gold = L.GoldProMonster * Einstellungen.BossGoldFaktor,
@@ -334,7 +435,7 @@ local function laufSteuern(player, lauf)
 				if not lager.erwacht and (lager.pos - p).Magnitude < Einstellungen.PackAktivierung
 					and monsterImLauf(lauf) < Einstellungen.MaxAktiveMonster then
 					lager.erwacht = true
-					task.spawn(lagerErwecken, lauf, lager)
+					task.spawn(lagerErwecken, lauf, lager, p)
 				end
 			end
 			for _, k in gebiet.kontrollpunkte do

@@ -15,6 +15,7 @@
 
 local Bauhelfer = require(script.Parent.Bauhelfer)
 local Modelle = require(script.Parent.Modelle)
+local GebietDeko = require(script.Parent.GebietDeko)
 local block = Bauhelfer.block
 
 local GebietBau = {}
@@ -42,7 +43,7 @@ function Deko.Fels(ordner, pos, z, farbe)
 		Name = "Fels",
 		Size = Vector3.new(z:NextNumber(4, 9), h, z:NextNumber(4, 9)),
 		CFrame = CFrame.new(pos + Vector3.new(0, h / 2 - 0.5, 0)) * CFrame.Angles(z:NextNumber(-0.25, 0.25), z:NextNumber(0, 6.28), z:NextNumber(-0.25, 0.25)),
-		Color = (farbe or Color3.fromRGB(90, 85, 78)):Lerp(Color3.new(0, 0, 0), z:NextNumber(0, 0.35)),
+		Color = (if typeof(farbe) == "Color3" then farbe else Color3.fromRGB(90, 85, 78)):Lerp(Color3.new(0, 0, 0), z:NextNumber(0, 0.35)),
 		Material = Enum.Material.Rock,
 	}, ordner)
 end
@@ -232,9 +233,15 @@ end
 -- Deko-Stücks (z. B. "Grabstein"), wird das Modell aufgestellt statt der Bausteine.
 -- Zahl = ungefähre Höhe in Studs (wird je Stück etwas zufällig verändert).
 -- Laternen, Kerzen, Feuerschalen und Lavarisse bleiben aus Teilen, weil an ihnen Licht und Feuer hängen.
+-- Die zusätzlichen Stücke aus GebietDeko.luau (Fass, Busch, Banner …) kommen in dieselbe Liste
+for name, f in GebietDeko.Stuecke do
+	Deko[name] = f
+end
 local MODELL_HOEHE = {
 	Fels = 5, ToterBaum = 12, Zaun = 3, Grabstein = 3.5, Karren = 4, Tropfstein = 8,
 	Kristall = 5, Basalt = 8, Galgen = 10, Schaedelpfahl = 6, Leiche = 1.5,
+	Heuballen = 3, Vogelscheuche = 7, Fass = 3, Kiste = 2.5, Busch = 3, Pilz = 2, Baumstumpf = 2,
+	Stuetzbalken = 9, Lore = 3, Kette = 10, Banner = 11, Ambos = 3, Knochenhaufen = 1.2,
 }
 for name, hoehe in MODELL_HOEHE do
 	local ausTeilen = Deko[name]
@@ -480,7 +487,12 @@ function GebietBau.bauen(nummer, L)
 	local deko = Instance.new("Folder")
 	deko.Name = "Deko"
 	deko.Parent = ordner
-	local stil = { wand = a.Wand or Color3.fromRGB(100, 95, 88), wandMaterial = a.WandMaterial or Enum.Material.Cobblestone }
+	local stil = {
+		wand = a.Wand or Color3.fromRGB(100, 95, 88), wandMaterial = a.WandMaterial or Enum.Material.Cobblestone,
+		pflanze = a.Boden:Lerp(Color3.fromRGB(60, 80, 40), 0.4), -- Büsche passend zum Boden
+		hoehle = a.Decke == true, -- Pilze leuchten in der Höhle
+		banner = (L.PortalFarbe or Color3.fromRGB(110, 22, 20)):Lerp(Color3.new(0, 0, 0), 0.45),
+	}
 	local terrain = workspace.Terrain
 	terrain:SetMaterialColor(a.BodenMaterial, a.Boden)
 	terrain:SetMaterialColor(a.WegMaterial, a.Weg)
@@ -638,9 +650,110 @@ function GebietBau.bauen(nummer, L)
 	Bauhelfer.bergring(mitteGebiet - Vector3.new(0, 1, 0), breiteX / 2 + 60, breiteZ / 2 + 60, 30, z, fels, if hoehle then 0.6 else 1.1, false)
 
 	-----------------------------------------------------------------
-	-- 3) DEKO: oben auf den Klippen große Dinge (Bäume, Galgen …), in den Lichtungen kleine
+	-- 3) PLÄTZE VERGEBEN: Wo stehen Monsterlager, Kontrollpunkte, Start und Schätze?
+	--    Die Deko weicht diesen Plätzen aus, damit nichts im Weg steht.
 	-----------------------------------------------------------------
-	local KLEIN = { Grabstein = true, Leiche = true, Schaedelpfahl = true, Kerze = true, Kristall = true, Zaun = true, Karren = true }
+	-- MONSTER-PACKS: auf den Lichtungen und den längeren Wegstücken (nicht am Start)
+	local lager = {}
+	for _, ort in orte do
+		if ort.art == "Lichtung" then
+			for _ = 1, if ort.r >= 26 then 2 else 1 do
+				local w = z:NextNumber(0, math.pi * 2)
+				table.insert(lager, { pos = ort.pos + Vector3.new(math.cos(w), 0.5, math.sin(w)) * ort.r * 0.35 })
+			end
+		elseif ort.art == "Neben" and ort.belohnung == "Elite" then
+			table.insert(lager, { pos = ort.pos + Vector3.new(0, 0.5, 0), elite = true })
+		end
+	end
+	for _, w in wege do
+		local laenge = (w.b.pos - w.a.pos).Magnitude
+		if w.art ~= "Trichter" and laenge > 55 then
+			table.insert(lager, { pos = (w.a.pos + w.b.pos) / 2 + Vector3.new(0, 0.5, 0) })
+		end
+	end
+
+	local belegt = {} -- { pos, r }
+	local function belegen(p, r)
+		table.insert(belegt, { pos = p * Vector3.new(1, 0, 1), r = r })
+	end
+	local function platzFrei(p, r)
+		local flach = p * Vector3.new(1, 0, 1)
+		for _, b in belegt do
+			if (flach - b.pos).Magnitude < b.r + r then
+				return false
+			end
+		end
+		return true
+	end
+	for _, l in lager do
+		belegen(l.pos, 11)
+	end
+	for _, ort in orte do
+		if ort.kp then
+			belegen(ort.pos + Vector3.new(ort.r * 0.5, 0, 0), 7)
+		end
+		if ort.art == "Start" then
+			belegen(ort.pos, 13)
+		elseif ort.art == "Neben" then
+			belegen(ort.pos, 9)
+		end
+	end
+	-- Richtung eines Punkts am Lichtungsrand: zeigt sie in einen abgehenden Weg?
+	local function richtungImWeg(ort, richtung)
+		for _, weg in wege do
+			if weg.a == ort or weg.b == ort then
+				local anderer = if weg.a == ort then weg.b else weg.a
+				local r = ((anderer.pos - ort.pos) * Vector3.new(1, 0, 1)).Unit
+				if r:Dot(richtung) > 0.7 then
+					return true
+				end
+			end
+		end
+		return false
+	end
+
+	-- MONSTERLAGER: Lagerfeuer mit Kisten, Fässern … je nach Gebiet (die Monster "wohnen" hier)
+	for _, l in lager do
+		GebietDeko.lager(deko, l.pos - Vector3.new(0, 0.5, 0), z, a.Lager or "Bauern", Deko, stil)
+	end
+
+	-- WAHRZEICHEN: an den größten Lichtungen ein großes Bauwerk am Rand (Mühle, Gruft, Kristall …)
+	local lichtungen = {}
+	for _, ort in orte do
+		if ort.art == "Lichtung" then
+			table.insert(lichtungen, ort)
+		end
+	end
+	table.sort(lichtungen, function(x, y)
+		return x.r > y.r
+	end)
+	local wahrzeichen = a.Wahrzeichen or {}
+	for i, name in wahrzeichen do
+		local ort = lichtungen[i]
+		if not ort then
+			break
+		end
+		for _ = 1, 10 do
+			local w = z:NextNumber(0, math.pi * 2)
+			local richtung = Vector3.new(math.cos(w), 0, math.sin(w))
+			local p = ort.pos + richtung * ort.r * 0.78
+			if not richtungImWeg(ort, richtung) and platzFrei(p, 9) then
+				GebietDeko.wahrzeichen(name, deko, p, z, stil)
+				belegen(p, 10)
+				break
+			end
+		end
+	end
+
+	-----------------------------------------------------------------
+	-- 4) DEKO: oben auf den Klippen große Dinge (Bäume, Galgen …), in den Lichtungen und an den
+	--    Wegrändern kleine (Felsen, Büsche, Fässer …). Dichter = glaubwürdiger.
+	-----------------------------------------------------------------
+	local KLEIN = {
+		Grabstein = true, Leiche = true, Schaedelpfahl = true, Kerze = true, Kristall = true, Zaun = true, Karren = true,
+		Heuballen = true, Fass = true, Kiste = true, Busch = true, Pilz = true, Baumstumpf = true, Knochenhaufen = true,
+		Ambos = true, Netz = true, Lore = true, Vogelscheuche = true, Stuetzbalken = true, Kette = true, Banner = true,
+	}
 	local kleineDeko, grosseDeko = {}, {}
 	for _, art in a.Deko do
 		if Deko[art] and art ~= "Lavariss" then
@@ -655,18 +768,21 @@ function GebietBau.bauen(nummer, L)
 	end
 	for _, ort in orte do
 		if ort.art ~= "Trichter" then
-			-- am Rand der Lichtung (innen)
-			for _ = 1, math.floor(ort.r / 7) do
+			-- am Rand der Lichtung (innen), nicht vor den Wegen und nicht auf belegten Plätzen
+			for _ = 1, math.floor(ort.r / 3.5) do
 				local w = z:NextNumber(0, math.pi * 2)
-				local p = ort.pos + Vector3.new(math.cos(w), 0, math.sin(w)) * ort.r * z:NextNumber(0.72, 0.88)
-				Deko[kleineDeko[z:NextInteger(1, #kleineDeko)]](deko, p, z)
+				local richtung = Vector3.new(math.cos(w), 0, math.sin(w))
+				local p = ort.pos + richtung * ort.r * z:NextNumber(0.72, 0.92)
+				if not richtungImWeg(ort, richtung) and platzFrei(p, 2) then
+					Deko[kleineDeko[z:NextInteger(1, #kleineDeko)]](deko, p, z, stil)
+				end
 			end
 			knochen(deko, ort.pos + Vector3.new(z:NextNumber(-6, 6), 0, z:NextNumber(-6, 6)), z)
 			-- oben auf der Klippe
 			if not hoehle then
-				for _ = 1, 3 do
+				for _ = 1, 6 do
 					local w = z:NextNumber(0, math.pi * 2)
-					local p = ort.pos + Vector3.new(math.cos(w), 0, math.sin(w)) * (ort.r + z:NextNumber(8, 16))
+					local p = ort.pos + Vector3.new(math.cos(w), 0, math.sin(w)) * (ort.r + z:NextNumber(8, 22))
 					if not begehbar(p, 4) then
 						Deko[grosseDeko[z:NextInteger(1, #grosseDeko)]](deko, p + Vector3.new(0, felsHoehe, 0), z)
 					end
@@ -675,8 +791,39 @@ function GebietBau.bauen(nummer, L)
 		end
 	end
 
+	-- WEGRÄNDER: alle paar Schritte etwas am Fuß der Klippe (Felsbrocken, Büsche, Deko des Gebiets)
+	local randDeko = table.clone(kleineDeko)
+	table.insert(randDeko, "Fels")
+	if not hoehle then
+		table.insert(randDeko, "Busch")
+	end
+	for _, w in wege do
+		local s, e = w.a.pos, w.b.pos
+		local d = (e - s) * Vector3.new(1, 0, 1)
+		local laenge = d.Magnitude
+		local r = d.Unit
+		local seite = Vector3.new(-r.Z, 0, r.X)
+		local t = 0
+		while t < laenge do
+			t += z:NextNumber(6, 11)
+			local p = s + r * t + seite * (w.breite / 2 - z:NextNumber(0.5, 2)) * (if z:NextNumber() < 0.5 then 1 else -1)
+			-- nur auf dem Wegstück, nicht schon in einer Lichtung
+			local inLichtung = false
+			for _, ort in orte do
+				if ((p - ort.pos) * Vector3.new(1, 0, 1)).Magnitude < ort.r then
+					inLichtung = true
+					break
+				end
+			end
+			if not inLichtung and platzFrei(p, 2) and z:NextNumber() < 0.75 then
+				local name = randDeko[z:NextInteger(1, #randDeko)]
+				Deko[name](deko, p, z, if name == "Fels" then nil else stil)
+			end
+		end
+	end
+
 	-----------------------------------------------------------------
-	-- 4) LICHT ENTLANG DES HAUPTWEGS: zeigt die Richtung zum Boss
+	-- 5) LICHT ENTLANG DES HAUPTWEGS: zeigt die Richtung zum Boss
 	-----------------------------------------------------------------
 	for i, w in wege do
 		if w.art == "Haupt" then
@@ -697,7 +844,7 @@ function GebietBau.bauen(nummer, L)
 	end
 
 	-----------------------------------------------------------------
-	-- 5) START, KONTROLLPUNKTE, PACKS, NEBENZIELE
+	-- 6) START, KONTROLLPUNKTE, NEBENZIELE
 	-----------------------------------------------------------------
 	local start = orte.S
 	-- Wegpunkt: grüner Stein (wie die grünen Punkte auf der Weltkarte)
@@ -717,25 +864,6 @@ function GebietBau.bauen(nummer, L)
 			local rune = block({ Name = "Rune", Size = Vector3.new(0.3, 2.5, 1), CFrame = stein.CFrame * CFrame.new(-1.05, 0.5, 0), Color = RUNE_RUHE, Material = Enum.Material.Neon, CanCollide = false }, deko)
 			feuerschale(deko, pos + Vector3.new(0, 0, 5), stil, false)
 			table.insert(kontrollpunkte, { nr = ort.kp, zone = pos, rune = rune, position = ort.pos + Vector3.new(0, 3.5, 0) })
-		end
-	end
-
-	-- MONSTER-PACKS: auf den Lichtungen und den längeren Wegstücken (nicht am Start)
-	local lager = {}
-	for _, ort in orte do
-		if ort.art == "Lichtung" then
-			for _ = 1, if ort.r >= 26 then 2 else 1 do
-				local w = z:NextNumber(0, math.pi * 2)
-				table.insert(lager, { pos = ort.pos + Vector3.new(math.cos(w), 0.5, math.sin(w)) * ort.r * 0.35 })
-			end
-		elseif ort.art == "Neben" and ort.belohnung == "Elite" then
-			table.insert(lager, { pos = ort.pos + Vector3.new(0, 0.5, 0), elite = true })
-		end
-	end
-	for _, w in wege do
-		local laenge = (w.b.pos - w.a.pos).Magnitude
-		if w.art ~= "Trichter" and laenge > 55 then
-			table.insert(lager, { pos = (w.a.pos + w.b.pos) / 2 + Vector3.new(0, 0.5, 0) })
 		end
 	end
 
@@ -778,7 +906,7 @@ function GebietBau.bauen(nummer, L)
 	end
 
 	-----------------------------------------------------------------
-	-- 6) BOSS-ARENA: runder Platz, Säulenring mit Feuer, Runenkreis, Nebeltor am Trichter
+	-- 7) BOSS-ARENA: runder Platz, Säulenring mit Feuer, Runenkreis, Nebeltor am Trichter
 	-----------------------------------------------------------------
 	block({
 		Name = "ArenaBoden", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.5, ARENA_RADIUS * 2 + 3, ARENA_RADIUS * 2 + 3),

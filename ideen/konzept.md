@@ -65,6 +65,7 @@ Wo was steckt:
 | `src/ReplicatedStorage/Inventar.luau`, `UiStil.luau`, `Upgrades.luau` | Spielerdaten lesen/schreiben, gemeinsamer Fensterstil, Preise der Ausbildung. |
 | `src/ServerScriptService/Spielerdaten.server.luau` | Laden/Speichern (mit Sitzungssperre und Autosave), Regeneration von Mana, Schild und Leben. |
 | `src/ServerScriptService/Gebiete.server.luau` + `GebietBau.luau` | Portale der Stadt, baut die 4 Gebiete als offene Landschaft mit eigener Form (Pfad, Ring, Raute, U): Hauptweg mit Monstergruppen, Nebenpfade mit Truhe/Schrein/Elite-Lager, Kontrollpunkte (Runenkreise), Trichter zur Boss-Arena mit Nebeltor. Plan: `ideen/level-masterprompt-2.md`. |
+| `src/ServerScriptService/GebietDeko.luau` | Zusätzliche Deko (Fass, Busch, Banner …), Wahrzeichen (Mühle, Gruft, Kristallherz, Stollen, Esse) und Monsterlager mit Lagerfeuer. |
 | `src/ServerScriptService/SkillDienst.server.luau` | Führt Skills aus, Rolle, Tränke, Leiste belegen, Verstärkungen einsetzen. |
 | `src/ServerScriptService/Kampf.luau` + `Zustaende.luau` | Schadensformel, Widerstände, Rüstung, Schild, Brand/Kälte/Schock/Wucht/Gebrochen. |
 | `src/ServerScriptService/MonsterBauer.luau`, `Bosse.luau`, `Gefahren.luau` | Monster mit Rollen und Seltenheit, Boss-Phasen, Geschosse und rote Bodenwarnungen. |

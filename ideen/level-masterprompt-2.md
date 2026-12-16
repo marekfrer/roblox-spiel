@@ -55,3 +55,17 @@ oben auf den Klippen stehen Bäume, Ruinen und Felszacken.
 - `Modelle.luau`, `MonsterBauer.luau`, Sound- und UI-Dateien nicht anfassen.
 - Deko weiter über `Modelle.dekoAufstellen` (echte Modelle, wenn vorhanden).
 - Zahlen zum Feintunen in `Einstellungen.luau` (`Form`, `PackGroesse`, `PackAktivierung`, `Nebenpfade`).
+
+## Ausbau 2: Was PoE2 ausmacht (Recherche) und was wir davon übernehmen
+
+Quellen: Entwickler-Interviews und Artikel zu Kampf- und Bossdesign (PC Gamer, Maxroll, Epic-Store-Artikel), Monster-Datenbanken.
+
+- **Bewusster Kampf statt Bildschirm leerfegen:** Monster halten ein paar Treffer aus, Angriffe werden angekündigt, Ausweichrolle ohne Abklingzeit. Bei uns: Ausholzeit der Monster, Rolle, Boss-Bodenwarnungen (gab es schon).
+- **Seltenheit der Monster:** normal (weiß), magisch (blau, 1 Eigenschaft), selten (gelb, bis 4 Eigenschaften, eigener Name). Magische kommen oft als ganze Gruppe. Bei uns: Elite-Stufe 2 und 3 aus MonsterBauer.
+- **Bosse:** lesbare Muster, mehrere Phasen, „hart aber fair“, eine eigene Arena. Bei uns: 3 Phasen in Bosse.luau, Nebeltor-Arena.
+- **Zonen:** Form erkennbar, Wahrzeichen zum Orientieren, Lager, in denen Monster „wohnen“, Nebenwege mit Belohnung.
+
+### Umsetzung
+- **Pack-Arten** (`Einstellungen.PackArten`, Anteile je Gebiet in `Level[i].Packs`): Horde, Gemischt (Schützen hinten), Magisch, Selten (Anführer + Gefolge), Rufer (mit Leibwache). Aufstellung: Nahkämpfer zum Spieler hin, Fernkämpfer dahinter.
+- **Schwierigkeit:** `Einstellungen.Schwierigkeit` = Leicht/Normal/Schwer. Werte je Gebiet geglättet (Leben 70 → 170 → 360 → 720). Pro Kontrollpunkt +7 % Leben/Schaden und mehr Elite. Jeder Boss hat eigene Stärke (erster Boss = Lehrmeister).
+- **Glaubwürdige Landschaft:** Monsterlager mit Lagerfeuer und Dingen je Thema (Bauern, Gruft, Mine, Kriegslager), Wahrzeichen an großen Lichtungen (Mühle, Gruft, Kristallherz, Stollen, Esse, Ruine, Bogen), Deko an allen Wegrändern, doppelt so viel Deko in Lichtungen und auf den Klippen. Neue Stücke in `GebietDeko.luau`; echte Modelle mit gleichem Namen in `ModellListe.Deko` ersetzen die Bausteine automatisch.
