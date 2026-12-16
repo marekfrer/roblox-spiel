@@ -15,3 +15,6 @@ sourcemap.json
 Thumbs.db
 desktop.ini
 .vscode/
+
+# Ausnahme: 3D-Modelle für das Spiel gehören ins Repo (Rojo legt sie in ServerStorage > Modelle)
+!assets/modelle/**/*.rbxm

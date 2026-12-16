@@ -1,0 +1,237 @@
+-- Modelle.luau (ModuleScript)
+-- Holt ECHTE 3D-MODELLE (Meshes) für Monster, Waffen und Deko ins Spiel.
+--
+-- So funktioniert es:
+--   * Fertige Modelle liegen in ServerStorage > Modelle > Monster / Waffen / Deko.
+--     Rojo füllt diese Ordner aus dem Repo-Ordner assets/modelle (Dateien *.rbxm).
+--   * Der NAME des Modells sagt, wofür es benutzt wird, z. B. "Moderling", "Stuermer", "Schwert", "Saeule".
+--     Die Liste aller Namen steht in ideen/3d-modelle-anleitung.md.
+--   * Fehlt ein Modell, gibt dieses Modul nil zurück und das Spiel baut wie bisher aus einfachen Teilen.
+--     Es geht also nie etwas kaputt, wenn ein Ordner leer ist.
+--
+-- SICHERHEIT: Modelle aus der Toolbox können versteckte Skripte enthalten ("Backdoors").
+-- Deshalb löscht dieses Modul beim Kopieren ALLE Skripte aus dem Modell und meldet das in der Ausgabe.
+--
+-- Optionale Attribute am Modell (in Studio: Modell anklicken > Properties > Attributes > "+"):
+--   Groesse  (number)  = Faktor, z. B. 1.3 macht das Modell 30 % größer als normal
+--   Drehung  (Vector3) = Drehung in Grad, z. B. 0, 180, 0 wenn ein Monster rückwärts läuft
+--   Umdrehen (boolean) = für Waffen: Griff und Spitze tauschen, wenn das Schwert verkehrt herum sitzt
+
+local ServerStorage = game:GetService("ServerStorage")
+
+local Modelle = {}
+
+-- Diese Dinge werden beim Kopieren immer entfernt:
+--   Skripte (könnten Backdoors sein), Humanoids (würden mit unserem Monster-Humanoid streiten)
+local function saeubern(model, name)
+	local entfernt = 0
+	for _, ding in model:GetDescendants() do
+		if ding:IsA("LuaSourceContainer") then -- Script, LocalScript und ModuleScript
+			entfernt += 1
+			ding:Destroy()
+		elseif ding:IsA("Humanoid") or ding:IsA("AnimationController") or ding:IsA("ProximityPrompt") or ding:IsA("ClickDetector") then
+			ding:Destroy()
+		end
+	end
+	if entfernt > 0 then
+		warn(("[Modelle] Im Modell \"%s\" steckten %d Skript(e). Sie wurden entfernt. Lösch sie am besten auch in der Datei."):format(name, entfernt))
+	end
+end
+
+-- Sucht ein Modell in ServerStorage > Modelle > <kategorie>. Es können mehrere Namen probiert werden,
+-- der erste, der existiert, gewinnt. Gibt eine gesäuberte KOPIE zurück (oder nil).
+function Modelle.holen(kategorie, ...)
+	local wurzel = ServerStorage:FindFirstChild("Modelle")
+	local ordner = wurzel and wurzel:FindFirstChild(kategorie)
+	if not ordner then
+		return nil
+	end
+	for _, name in { ... } do
+		local vorlage = name and ordner:FindFirstChild(name)
+		if vorlage and (vorlage:IsA("Model") or vorlage:IsA("BasePart")) then
+			local kopie = vorlage:Clone()
+			if kopie:IsA("BasePart") then
+				-- Ein einzelnes MeshPart in ein Model packen, damit alles gleich funktioniert
+				local huelle = Instance.new("Model")
+				huelle.Name = name
+				for _, attribut in { "Groesse", "Drehung", "Umdrehen" } do
+					huelle:SetAttribute(attribut, kopie:GetAttribute(attribut))
+				end
+				kopie.Parent = huelle
+				huelle.PrimaryPart = kopie
+				kopie = huelle
+			end
+			saeubern(kopie, name)
+			if #kopie:GetDescendants() == 0 then
+				return nil
+			end
+			return kopie
+		end
+	end
+	return nil
+end
+
+-- Alle Teile eines Modells durchgehen
+local function teileVon(model)
+	local liste = {}
+	for _, teil in model:GetDescendants() do
+		if teil:IsA("BasePart") then
+			table.insert(liste, teil)
+		end
+	end
+	return liste
+end
+
+-- Dreht das Modell nach dem Attribut "Drehung" (in Grad)
+local function drehungVon(model)
+	local d = model:GetAttribute("Drehung")
+	if typeof(d) == "Vector3" then
+		return CFrame.Angles(math.rad(d.X), math.rad(d.Y), math.rad(d.Z))
+	end
+	return CFrame.new()
+end
+
+-- Bringt das Modell auf eine bestimmte Höhe (in Studs). Toolbox-Modelle sind oft riesig oder winzig,
+-- deshalb messen wir die Höhe und skalieren passend. Das Attribut "Groesse" wirkt zusätzlich.
+local function aufHoeheBringen(model, zielHoehe)
+	local _, groesse = model:GetBoundingBox()
+	if groesse.Y > 0.01 then
+		local faktor = zielHoehe / groesse.Y * (model:GetAttribute("Groesse") or 1)
+		model:ScaleTo(model:GetScale() * faktor)
+	end
+end
+
+-- Macht aus allen Teilen "Aussehen": nicht anfassbar, ohne Gewicht, nicht verankert
+local function nurAussehen(model, kollisionsGruppe)
+	for _, teil in teileVon(model) do
+		teil.Anchored = false
+		teil.CanCollide = false
+		teil.CanTouch = false
+		teil.Massless = true
+		if kollisionsGruppe then
+			teil.CollisionGroup = kollisionsGruppe
+		end
+	end
+end
+
+-- Klebt alle Teile eines Modells an ein Teil (WeldConstraint hält die aktuelle Lage fest)
+local function ankleben(model, an)
+	for _, teil in teileVon(model) do
+		local kleber = Instance.new("WeldConstraint")
+		kleber.Name = "ModellKleber"
+		kleber.Part0 = an
+		kleber.Part1 = teil
+		kleber.Parent = teil
+	end
+end
+
+---------------------------------------------------------------------
+-- MONSTER
+---------------------------------------------------------------------
+-- Setzt ein Monster-Modell auf einen Körper aus Teilen. Die alten Teile werden unsichtbar,
+-- bleiben aber da: Sie tragen Gelenke, Treffer-Kasten und Namensschild.
+-- rumpf = das Teil, an das das Modell geklebt wird (es beugt sich mit, wenn das Monster ausholt)
+-- fussCFrame = Mitte zwischen den Füßen, Blickrichtung nach vorne
+-- hoehe = so hoch soll das Modell werden
+-- Gibt true zurück, wenn ein Modell eingebaut wurde.
+function Modelle.monsterEinbauen(monster, rumpf, fussCFrame, hoehe, ...)
+	local model = Modelle.holen("Monster", ...)
+	if not model then
+		return false
+	end
+	aufHoeheBringen(model, hoehe)
+	-- Unterkante des Modells auf die Füße stellen, Vorderseite (-Z) nach vorne
+	local box, groesse = model:GetBoundingBox()
+	local pivotZuBox = model:GetPivot():ToObjectSpace(box)
+	local zielBox = fussCFrame * drehungVon(model) * CFrame.new(0, groesse.Y / 2, 0)
+	model:PivotTo(zielBox * pivotZuBox:Inverse())
+	nurAussehen(model, "Monster")
+	ankleben(model, rumpf)
+
+	-- Alte Teile verstecken (außer der Wurzel, die ist schon unsichtbar)
+	for _, teil in monster:GetDescendants() do
+		if teil:IsA("BasePart") and teil.Name ~= "HumanoidRootPart" then
+			teil.Transparency = 1
+			teil.CastShadow = false
+		end
+	end
+	model.Name = "Aussehen"
+	model.Parent = monster
+	monster:SetAttribute("HatModell", true)
+	return true
+end
+
+---------------------------------------------------------------------
+-- WAFFEN
+---------------------------------------------------------------------
+-- Richtet ein Waffen-Modell an einer unsichtbaren Klinge aus.
+-- Die längste Seite des Modells wird die Klinge. Die Waffe reicht von "unten" (Knauf) bis "oben" (Spitze),
+-- gemessen im Raum der Klinge (klinge.CFrame), und wird so lang wie (oben - unten).
+function Modelle.waffeAusrichten(model, klinge, unten, oben)
+	-- Zuerst alte Kleber lösen: Sonst würde das Verschieben die ganze Figur mitziehen
+	for _, teil in teileVon(model) do
+		local alt = teil:FindFirstChild("ModellKleber")
+		if alt then
+			alt:Destroy()
+		end
+	end
+	for _, teil in teileVon(model) do
+		teil.Anchored = true -- erst NACH dem Lösen, sonst stünde kurz die ganze Figur fest
+	end
+	-- Größe auf "Normalmaß" zurücksetzen, damit das Ausrichten bei jedem Aufruf gleich rechnet
+	model:ScaleTo(1)
+	local box, groesse = model:GetBoundingBox()
+	-- Welche Achse ist die längste? Die drehen wir nach oben (Y).
+	local nachOben
+	if groesse.X >= groesse.Y and groesse.X >= groesse.Z then
+		nachOben = CFrame.Angles(0, 0, math.rad(90)) -- X wird zu Y
+	elseif groesse.Z >= groesse.Y then
+		nachOben = CFrame.Angles(math.rad(-90), 0, 0) -- Z wird zu Y
+	else
+		nachOben = CFrame.new()
+	end
+	local laenge = math.max(groesse.X, groesse.Y, groesse.Z)
+	local ziel = oben - unten
+	model:ScaleTo(ziel / laenge * (model:GetAttribute("Groesse") or 1))
+	box, groesse = model:GetBoundingBox()
+	local pivotZuBox = model:GetPivot():ToObjectSpace(box)
+
+	local umdrehen = if model:GetAttribute("Umdrehen") then CFrame.Angles(math.pi, 0, 0) else CFrame.new()
+	local mitte = klinge.CFrame * CFrame.new(0, (oben + unten) / 2, 0)
+	local zielBox = mitte * umdrehen * drehungVon(model) * nachOben:Inverse()
+	model:PivotTo(zielBox * pivotZuBox:Inverse())
+	nurAussehen(model)
+	for _, teil in teileVon(model) do
+		teil.CanQuery = false
+	end
+	ankleben(model, klinge)
+end
+
+---------------------------------------------------------------------
+-- DEKO (Ruinen, Bäume, Grabsteine …)
+---------------------------------------------------------------------
+-- Stellt ein Deko-Modell fest verankert auf den Boden.
+-- name = Name im Ordner Deko, ordner = wohin, position = Bodenpunkt, hoehe = Zielhöhe,
+-- drehung = Drehung um die Hochachse (Bogenmaß), kollision = ob man dagegen läuft
+-- Gibt das Modell zurück (oder nil, wenn es keins gibt).
+function Modelle.dekoAufstellen(name, ordner, position, hoehe, drehung, kollision)
+	local model = Modelle.holen("Deko", name)
+	if not model then
+		return nil
+	end
+	aufHoeheBringen(model, hoehe)
+	local box, groesse = model:GetBoundingBox()
+	local pivotZuBox = model:GetPivot():ToObjectSpace(box)
+	local zielBox = CFrame.new(position) * CFrame.Angles(0, drehung or 0, 0) * drehungVon(model)
+		* CFrame.new(0, groesse.Y / 2 - 0.2, 0) -- ein kleines Stück in den Boden, damit nichts schwebt
+	model:PivotTo(zielBox * pivotZuBox:Inverse())
+	for _, teil in teileVon(model) do
+		teil.Anchored = true
+		teil.CanCollide = kollision ~= false
+		teil.CanTouch = false
+	end
+	model.Parent = ordner
+	return model
+end
+
+return Modelle
