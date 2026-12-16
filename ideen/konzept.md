@@ -60,7 +60,8 @@ Wo was steckt:
 | `src/ReplicatedStorage/Skills.luau` | Alle Skills (Runensteine) und Verstärkungen, Skill-Werte je Stufe. |
 | `src/ReplicatedStorage/Items.luau` | Ausrüstungsplätze, Grundtypen, Eigenschaften (Vorsilben/Nachsilben), Handwerks-Materialien. |
 | `src/ReplicatedStorage/Werte.luau` | Rechnet alle Charakterwerte zusammen (Klasse, Attribute, Items, Passivbaum, Regelknoten). |
-| `src/ReplicatedStorage/Passivbaum.luau` | Aufbau des Passivbaums (~180 Knoten, 6 Bereiche, 6 Regelknoten, 4 Startpunkte). |
+| `src/ReplicatedStorage/Passivbaum.luau` | Aufbau des Passivbaums als Netz (~730 Knoten: Herzkreis mit 4 Startpunkten, 12 Speichen, 2 Querwege, 36 runde Knotengruppen mit 72 bedeutenden Knoten, 6 Regelknoten). |
+| `src/ReplicatedStorage/Weltkarte.luau` | Plätze der Gebiete auf der Weltkarte, Akte (Reiter). |
 | `src/ReplicatedStorage/Inventar.luau`, `UiStil.luau`, `Upgrades.luau` | Spielerdaten lesen/schreiben, gemeinsamer Fensterstil, Preise der Ausbildung. |
 | `src/ServerScriptService/Spielerdaten.server.luau` | Laden/Speichern (mit Sitzungssperre und Autosave), Regeneration von Mana, Schild und Leben. |
 | `src/ServerScriptService/Gebiete.server.luau` + `GebietBau.luau` | Portale der Stadt, baut die 4 Gebiete als Raumfolge (Vorhof → Wellenräume mit Fallgittern → Vorraum mit Brunnen → Bossraum), steuert Wellen, Kontrollpunkte und Boss. Plan: `ideen/level-masterprompt.md`. |
@@ -75,6 +76,7 @@ Wo was steckt:
 | `.../Kugeln.client.luau`, `Hud.client.luau` | Lebens-/Manakugel mit Schutzschild, Tränke, Erfahrung; Zielanzeige, Boss-Balken, Gebietsname, Wirkungen, Vignette. |
 | `.../Inventar.client.luau`, `ItemAnzeige.luau`, `Truhe.client.luau`, `Handwerk.client.luau`, `Haendler.client.luau` | Inventar mit Figur und Gitter, Item-Infokästen, Truhe, Amboss, Händler. |
 | `.../Fertigkeiten.client.luau`, `Passivbaum.client.luau`, `Klassenwahl.client.luau` | Skills und Verstärkungen verwalten (G), Passivbaum mit Zoom (P), Klassenwahl. |
+| `.../Weltkarte.client.luau`, `ServerScriptService/Wegpunkt.server.luau` | Weltkarte (N oder Wegpunkt-Stein in der Stadt): Wegpunkte anklicken und reisen. |
 | `.../Kamera.client.luau`, `Stimmung.client.luau` | Schulterkamera mit Treffer-Wackeln, Licht je Gebiet und Laterne an der Figur. |
 | `.../MonsterAnimation.client.luau`, `Lobby.client.luau`, `Beute.client.luau`, `Oberflaeche.client.luau` | Monster-Animationen und Zustände, Portale, schwebende Beute (Alt = alle Namen), Nachrichten und Menü. |
 | `.../Raumleiste.client.luau` | Raumleiste oben rechts: geschaffte Räume, aktuelle Welle, verbleibende Gegner, Bossraum. |
@@ -93,6 +95,7 @@ Wo was steckt:
 | 1 / 2 | Lebenstrank / Manatrank |
 | T | Stadtportal zurück in die Lobby |
 | I / G / P | Inventar / Fertigkeiten / Passivbaum |
+| N | Weltkarte (Klick auf grünen Wegpunkt = reisen) |
 | F (in der Lobby) | Händler, Truhe, Amboss benutzen |
 | Alt (gedrückt) | Namen aller Beute am Boden zeigen |
 | Esc | Alle Fenster schließen |
@@ -245,3 +248,8 @@ Nach Mareks Referenzvideo (rote Glühbögen, Bodenbruch in X-Form), komplett sel
 - `ModellListe.luau` nennt für Schütze, Rufer, Schildträger, Boss und 7 Deko-Stücke freie Creator-Store-Modelle.
 - `Modelle.luau` lädt sie per `AssetService:LoadAssetAsync`, `ModellLader.server.luau` lädt beim Start vor.
 - Voraussetzung: Spieleinstellung „Laden von Assets Dritter zulassen“. Ohne sie: Rückfall auf Bausteine.
+
+## Weltkarte & Passivbaum-Netz (16.12.)
+Nach Mareks Wunsch enger an der Genre-Vorlage (eigene Namen und Grafik, nichts übernommen):
+- **Weltkarte (N, Wegpunkt-Stein in der Stadt):** gemalte Landschaft aus Frames, Reiter für Akte (Akt II/III/Endspiel noch verschlossen), grüne Wegpunkt-Medaillons, rote Boss-Zeichen, gestrichelte Goldwege, Nebel über gesperrten Gebieten, Raute „Du bist hier“. Klick reist (Remote `Reisen`), die Portale bleiben zusätzlich.
+- **Passivbaum als Netz:** Herzkreis mit Startpunkten, 12 Speichen, 2 runde Querwege, 36 Knotengruppen (Kreis aus kleinen Knoten, innen 1–3 bedeutende Knoten), Regelknoten außen. Alte Spielstände bekommen ihre Punkte zurück.

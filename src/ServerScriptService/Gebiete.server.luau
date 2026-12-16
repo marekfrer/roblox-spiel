@@ -9,6 +9,7 @@
 --   * Boss besiegt → Bonus-Gold, nächstes Gebiet frei, Portal zurück in die Stadt
 --   * Tod → zurück zum letzten geschafften Raum, der angefangene Raum setzt sich zurück
 --   * Taste T (Stadtportal) → jederzeit zurück in die Stadt (der Lauf endet)
+--   * Weltkarte (Taste N, Remote "Reisen") → direkt zu jedem freigeschalteten Gebiet reisen
 -- Gold, Beute und Erfahrung bleiben immer erhalten.
 -- Für die Anzeige oben rechts (Raumleiste.client.luau) setzt der Server Attribute am Spieler:
 --   RaeumeGesamt, RaeumeGeschafft, RaumStatus ("Bereit", "Kampf", "Boss", "Geschafft"),
@@ -335,9 +336,12 @@ local function bossStarten(player, lauf)
 		local text = L.Name .. " geschafft!  +" .. L.BonusGold .. " Gold"
 		local freigeschaltet = player:GetAttribute("Freigeschaltet") or 1
 		local naechstes = Einstellungen.Level[lauf.nummer + 1]
-		if naechstes and freigeschaltet <= lauf.nummer then
+		if freigeschaltet <= lauf.nummer then
+			-- Auch nach dem letzten Gebiet hochzählen: So weiß die Weltkarte, dass dieser Boss besiegt ist
 			player:SetAttribute("Freigeschaltet", lauf.nummer + 1)
-			text ..= "\nNeues Gebiet offen: " .. naechstes.Name
+			if naechstes then
+				text ..= "\nNeues Gebiet offen: " .. naechstes.Name
+			end
 		end
 		nachricht:FireClient(player, text)
 		player:SetAttribute("RaumStatus", "Geschafft")
@@ -553,6 +557,49 @@ ReplicatedStorage.Remotes.ZurStadt.OnServerEvent:Connect(function(player)
 end)
 
 ---------------------------------------------------------------------
+-- WELTKARTE (Taste N / Wegpunkt-Stein): direkt zu einem Gebiet oder in die Stadt reisen
+-- nummer = 0 → Stadt, sonst die Nummer des Gebiets in Einstellungen.Level.
+-- Ein laufender Lauf endet dabei (wie beim Stadtportal). Gold und Beute bleiben.
+---------------------------------------------------------------------
+local letzteReise = {}
+ReplicatedStorage.Remotes.Reisen.OnServerEvent:Connect(function(player, nummer)
+	if typeof(nummer) ~= "number" or nummer ~= nummer then
+		return -- nur echte Zahlen annehmen (nummer ~= nummer erkennt "keine Zahl")
+	end
+	nummer = math.floor(nummer)
+	-- nicht zu schnell hintereinander (schützt vor Doppelklicks)
+	if os.clock() - (letzteReise[player] or 0) < 1.5 then
+		return
+	end
+	local figur = player.Character
+	local humanoid = figur and figur:FindFirstChildOfClass("Humanoid")
+	if not humanoid or humanoid.Health <= 0 then
+		return
+	end
+	if nummer == 0 then
+		letzteReise[player] = os.clock()
+		if laeufe[player] then
+			laufBeenden(player)
+		end
+		zurLobby(player)
+		nachricht:FireClient(player, "Goldene Halle")
+		return
+	end
+	if not Einstellungen.Level[nummer] then
+		return
+	end
+	if (player:GetAttribute("Freigeschaltet") or 1) < nummer then
+		nachricht:FireClient(player, "Gesperrt! Besiege zuerst den Boss von " .. Einstellungen.Level[nummer - 1].Name)
+		return
+	end
+	letzteReise[player] = os.clock()
+	if laeufe[player] then
+		laufBeenden(player)
+	end
+	levelStarten(player, nummer)
+end)
+
+---------------------------------------------------------------------
 -- STERBEN UND VERLASSEN
 ---------------------------------------------------------------------
 local function spielerVorbereiten(player)
@@ -589,4 +636,5 @@ end
 Players.PlayerRemoving:Connect(function(player)
 	laufBeenden(player)
 	letzteWarnung[player] = nil
+	letzteReise[player] = nil
 end)

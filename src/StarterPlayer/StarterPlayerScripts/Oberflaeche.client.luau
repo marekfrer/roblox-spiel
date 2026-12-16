@@ -12,6 +12,7 @@ local TweenService = game:GetService("TweenService")
 
 local UserInputService = game:GetService("UserInputService")
 
+local Einstellungen = require(ReplicatedStorage.Einstellungen)
 local UiStil = require(ReplicatedStorage.UiStil)
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 
@@ -128,7 +129,9 @@ end
 
 spieler:GetAttributeChangedSignal("Freigeschaltet"):Connect(function()
 	-- Nicht beim Laden des Spielstands jubeln
-	if spieler:GetAttribute("DatenGeladen") and (spieler:GetAttribute("Freigeschaltet") or 1) > 1 then
+	-- (Nach dem letzten Gebiet zählt der Wert weiter hoch, dann gibt es kein neues Level mehr.)
+	local frei = spieler:GetAttribute("Freigeschaltet") or 1
+	if spieler:GetAttribute("DatenGeladen") and frei > 1 and frei <= #Einstellungen.Level then
 		jubeln("NEUES LEVEL OFFEN!")
 	end
 end)
