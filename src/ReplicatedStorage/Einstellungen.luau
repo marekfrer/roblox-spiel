@@ -33,6 +33,19 @@ local Einstellungen = {
 	WellenProLevel = 3, -- so viele Wellen muss man schaffen
 	PauseZwischenWellen = 3, -- Sekunden Pause nach einer Welle
 
+	-- BEUTE (Loot): Waffen, die Monster fallen lassen
+	BeuteChance = 0.25, -- 25 % der Monster lassen etwas fallen (Bosse immer)
+	BeuteLebensdauer = 60, -- Sekunden, bis Beute am Boden verschwindet
+	InventarPlaetze = 20, -- so viele Waffen passen ins Inventar
+	-- Seltenheiten: Chance = wie oft (Anteile), Bonus = zusätzlicher Schaden der Waffe (in Level 1)
+	Seltenheiten = {
+		{ Name = "Gewöhnlich", Farbe = Color3.fromRGB(200, 200, 200), Chance = 60, BonusMin = 2, BonusMax = 6 },
+		{ Name = "Magisch", Farbe = Color3.fromRGB(90, 130, 255), Chance = 28, BonusMin = 7, BonusMax = 14 },
+		{ Name = "Selten", Farbe = Color3.fromRGB(255, 220, 70), Chance = 10, BonusMin = 15, BonusMax = 25 },
+		{ Name = "Legendär", Farbe = Color3.fromRGB(255, 120, 30), Chance = 2, BonusMin = 30, BonusMax = 45 },
+	},
+	BeuteBonusProLevel = 0.6, -- in Level 2 gibt es 60 % mehr Bonus, in Level 3 120 % mehr …
+
 	-- LEVEL
 	-- Jedes Level hat eigene Monster-Werte. Ein neues Level = ein neuer Eintrag hier
 	-- (und in Level.server.luau ein Aussehen dafür).

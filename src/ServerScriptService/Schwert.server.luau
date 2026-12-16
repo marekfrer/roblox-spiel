@@ -9,6 +9,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Einstellungen = require(ReplicatedStorage.Einstellungen)
 local Upgrades = require(ReplicatedStorage.Upgrades)
+local Inventar = require(ReplicatedStorage.Inventar)
 local Effekte = require(script.Parent.Effekte)
 
 -- Aufbau des Schwerts: Klinge ("Handle") + Parierstange + Griff + Knauf.
@@ -17,8 +18,9 @@ local Effekte = require(script.Parent.Effekte)
 
 local GRIFF_LAENGE = 1.2
 
--- Passt Länge, Farbe und Leuchten an die Schaden-Stufe an
-local function aussehenAnpassen(schwert, stufe)
+-- Passt Länge, Farbe und Leuchten an die Schaden-Stufe an.
+-- seltenheitsFarbe (optional): Farbe der angelegten Waffe, färbt die Klinge mit ein.
+local function aussehenAnpassen(schwert, stufe, seltenheitsFarbe)
 	local klinge = schwert:FindFirstChild("Handle")
 	if not klinge then
 		return
@@ -30,6 +32,9 @@ local function aussehenAnpassen(schwert, stufe)
 	-- Von dunklem Stahl langsam zu glühendem Gold
 	local anteil = math.min(stufe / 8, 1)
 	klinge.Color = Color3.fromRGB(150, 150, 160):Lerp(Color3.fromRGB(255, 190, 60), anteil)
+	if seltenheitsFarbe then
+		klinge.Color = klinge.Color:Lerp(seltenheitsFarbe, 0.6)
+	end
 	klinge.Material = if stufe >= 3 then Enum.Material.Neon else Enum.Material.Metal -- ab Stufe 3 leuchtet sie
 	local licht = klinge:FindFirstChildOfClass("PointLight")
 	if licht then
@@ -85,7 +90,7 @@ local function anbauen(schwert, name, groesse, farbe, material)
 end
 
 -- Baut ein neues Schwert (ein "Tool", also ein Gegenstand, den man in der Hand hält)
-local function schwertBauen(stufe)
+local function schwertBauen()
 	local schwert = Instance.new("Tool")
 	schwert.Name = "Schwert"
 	schwert.CanBeDropped = false -- man soll es nicht aus Versehen fallen lassen
@@ -123,8 +128,14 @@ local function schwertBauen(stufe)
 	spur.Enabled = false
 	spur.Parent = klinge
 
-	aussehenAnpassen(schwert, stufe)
 	return schwert
+end
+
+-- Farbe der Seltenheit der angelegten Waffe (oder nil)
+local function waffenFarbe(player)
+	local waffe = Inventar.ausgeruestet(player)
+	local s = waffe and Einstellungen.Seltenheiten[waffe.Seltenheit]
+	return s and s.Farbe
 end
 
 -- Prüft, ob vor dem Spieler Monster stehen, und zieht ihnen Leben ab
@@ -134,7 +145,8 @@ local function zuschlagen(player, figur)
 		return
 	end
 
-	local schaden = Upgrades.schaden(player:GetAttribute("SchadenStufe") or 0)
+	-- Schaden = Grundschaden mit Upgrades + Bonus der angelegten Waffe
+	local schaden = Upgrades.schaden(player:GetAttribute("SchadenStufe") or 0) + Inventar.bonus(player)
 
 	-- Alle Dinge mit dem Etikett "Monster" durchgehen
 	for _, monster in CollectionService:GetTagged("Monster") do
@@ -162,7 +174,8 @@ end
 
 -- Gibt dem Spieler ein Schwert in den Rucksack (die Leiste unten am Bildschirm)
 local function schwertGeben(player, figur)
-	local schwert = schwertBauen(player:GetAttribute("SchadenStufe") or 0)
+	local schwert = schwertBauen()
+	aussehenAnpassen(schwert, player:GetAttribute("SchadenStufe") or 0, waffenFarbe(player))
 	local bereit = true -- darf gerade zugeschlagen werden?
 
 	-- "Activated" passiert, wenn der Spieler mit dem Schwert in der Hand klickt
@@ -200,13 +213,17 @@ local function spielerVorbereiten(player)
 		schwertGeben(player, player.Character)
 	end
 
-	-- Schaden-Upgrade gekauft (oder Spielstand geladen)? Dann wächst das Schwert sofort.
-	player:GetAttributeChangedSignal("SchadenStufe"):Connect(function()
+	-- Schaden-Upgrade gekauft, andere Waffe angelegt oder Spielstand geladen?
+	-- Dann ändert sich das Schwert sofort.
+	local function aktualisieren()
 		local schwert = schwertFinden(player)
 		if schwert then
-			aussehenAnpassen(schwert, player:GetAttribute("SchadenStufe") or 0)
+			aussehenAnpassen(schwert, player:GetAttribute("SchadenStufe") or 0, waffenFarbe(player))
 		end
-	end)
+	end
+	player:GetAttributeChangedSignal("SchadenStufe"):Connect(aktualisieren)
+	player:GetAttributeChangedSignal("Ausgeruestet"):Connect(aktualisieren)
+	player:GetAttributeChangedSignal("Inventar"):Connect(aktualisieren)
 end
 
 Players.PlayerAdded:Connect(spielerVorbereiten)

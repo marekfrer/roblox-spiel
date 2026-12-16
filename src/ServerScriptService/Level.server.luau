@@ -14,6 +14,11 @@ local MonsterBauer = require(script.Parent.MonsterBauer)
 
 local nachricht = ReplicatedStorage.Remotes.Nachricht -- Text in der Bildschirmmitte zeigen
 
+-- Jedes Level kennt seine Nummer (braucht z. B. die Beute: spätere Level = stärkere Waffen)
+for nummer, levelWerte in Einstellungen.Level do
+	levelWerte.Nummer = nummer
+end
+
 -- Oberkante der Wiese (dort steht man in der Lobby)
 local LOBBY_BODEN = 0.5
 local LOBBY_START = Vector3.new(0, LOBBY_BODEN, 20)

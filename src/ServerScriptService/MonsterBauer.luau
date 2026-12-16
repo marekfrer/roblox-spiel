@@ -7,12 +7,13 @@
 --   * Lebenspunkte haben (mit Lebensbalken über dem Kopf)
 --   * auf den nächsten Spieler zulaufen
 --   * Spieler verletzen, wenn es sie erreicht
---   * beim Sterben dem Spieler, der zuletzt zugeschlagen hat, Gold geben
+--   * beim Sterben dem Spieler, der zuletzt zugeschlagen hat, Gold geben (und manchmal eine Waffe)
 
 local CollectionService = game:GetService("CollectionService") -- verteilt "Etiketten" (Tags) an Dinge
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Einstellungen = require(ReplicatedStorage.Einstellungen)
+local Beute = require(script.Parent.Beute)
 
 local MonsterBauer = {}
 
@@ -150,7 +151,15 @@ function MonsterBauer.erstellen(position, levelWerte, ordner)
 	-- STERBEN: Gold an den Spieler, der zuletzt zugeschlagen hat, dann verschwinden.
 	-- (Das Schwert schreibt die UserId des Angreifers in das Attribut "LetzterAngreifer".)
 	humanoid.Died:Connect(function()
-		goldGeben(monster:GetAttribute("LetzterAngreifer"), goldBelohnung)
+		local angreiferId = monster:GetAttribute("LetzterAngreifer")
+		goldGeben(angreiferId, goldBelohnung)
+		-- Mit etwas Glück fällt eine Waffe heraus (Bosse: immer, siehe BeuteChance)
+		local angreifer = angreiferId and Players:GetPlayerByUserId(angreiferId)
+		local chance = levelWerte.BeuteChance or Einstellungen.BeuteChance
+		if angreifer and math.random() < chance then
+			local boden = koerper.Position - Vector3.new(0, koerper.Size.Y / 2, 0)
+			Beute.fallenLassen(boden, levelWerte.Nummer or 1, angreifer, levelWerte.MindestSeltenheit)
+		end
 		task.wait(1.2) -- Zeit für die Sterbe-Animation auf dem Spieler-Gerät
 		monster:Destroy()
 	end)
