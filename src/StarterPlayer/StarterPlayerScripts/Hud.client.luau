@@ -94,13 +94,12 @@ local tastenHilfe = UiStil.text(tafel, {
 -- TITELKARTE: Beim Betreten eines Gebiets erscheint sein Name groß in der Bildmitte
 -- (mit Zierlinien), bleibt kurz stehen und verblasst wieder. Wie ein Kapitelanfang.
 local TweenService = game:GetService("TweenService")
-local titelKarte = Instance.new("CanvasGroup")
+local titelKarte = Instance.new("Frame")
 titelKarte.Name = "Titelkarte"
 titelKarte.AnchorPoint = Vector2.new(0.5, 0.5)
 titelKarte.Position = UDim2.fromScale(0.5, 0.3)
 titelKarte.Size = UDim2.fromOffset(700, 120)
 titelKarte.BackgroundTransparency = 1
-titelKarte.GroupTransparency = 1
 titelKarte.Parent = gui
 local titelText = UiStil.text(titelKarte, {
 	Size = UDim2.new(1, 0, 0, 64), Font = Enum.Font.Fantasy, TextSize = 56, TextColor3 = F.Titel,
@@ -117,6 +116,9 @@ for _, x in { 0.08, 0.92 } do
 end
 local titelSkala = Instance.new("UIScale")
 titelSkala.Parent = titelKarte
+-- Blende für weiches Ein- und Ausblenden (anfangs unsichtbar, siehe UiStil.blende)
+local titelBlende = UiStil.blende(titelKarte)
+titelBlende.sofortWeg()
 local titelNummer = 0
 
 local function titelZeigen(name, unterzeile)
@@ -124,13 +126,13 @@ local function titelZeigen(name, unterzeile)
 	local meine = titelNummer
 	titelText.Text = name
 	titelUnter.Text = unterzeile
-	titelKarte.GroupTransparency = 1
+	titelBlende.sofortWeg()
 	titelSkala.Scale = 1.08
-	TweenService:Create(titelKarte, TweenInfo.new(0.9, Enum.EasingStyle.Sine), { GroupTransparency = 0 }):Play()
+	titelBlende.zeigen(0.9)
 	TweenService:Create(titelSkala, TweenInfo.new(3.5, Enum.EasingStyle.Sine), { Scale = 1 }):Play()
 	task.delay(3, function()
 		if meine == titelNummer then
-			TweenService:Create(titelKarte, TweenInfo.new(1.4, Enum.EasingStyle.Sine), { GroupTransparency = 1 }):Play()
+			titelBlende.verstecken(1.4)
 		end
 	end)
 end

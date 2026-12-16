@@ -141,6 +141,7 @@ end
 -- Ein Text-Feld. eigenschaften überschreibt die Standardwerte.
 function UiStil.text(eltern, eigenschaften)
 	local label = Instance.new("TextLabel")
+	label.Text = "" -- sonst stünde da Robloxs Platzhalter "Label"
 	label.BackgroundTransparency = 1
 	label.Font = UiStil.Schrift.Text
 	label.TextSize = 15
@@ -151,6 +152,71 @@ function UiStil.text(eltern, eigenschaften)
 	end
 	label.Parent = eltern
 	return label
+end
+
+-- BLENDE: Blendet ein Element samt allem, was darin liegt, weich ein und aus.
+-- (Früher haben wir dafür "CanvasGroup" benutzt. Die wird aber nicht auf jedem Rechner
+-- richtig gezeichnet: Dann blieb der Inhalt sichtbar und Ränder wurden eckig.)
+-- So geht's: Wir merken uns von jedem Teil die normale Durchsichtigkeit und schieben beim
+-- Ausblenden alles auf 1 (= unsichtbar), beim Einblenden zurück. Danach Visible = false.
+-- Aufruf NACHDEM alle Teile gebaut sind:
+--   local b = UiStil.blende(element)
+--   b.zeigen(0.3)  /  b.verstecken(0.6)  /  b.sofortWeg()
+function UiStil.blende(wurzel)
+	local eintraege = {} -- { objekt, eigenschaft, normalWert }
+	local function merken(o)
+		if o:IsA("GuiObject") then
+			table.insert(eintraege, { o, "BackgroundTransparency", o.BackgroundTransparency })
+			if o:IsA("TextLabel") or o:IsA("TextButton") or o:IsA("TextBox") then
+				table.insert(eintraege, { o, "TextTransparency", o.TextTransparency })
+				table.insert(eintraege, { o, "TextStrokeTransparency", o.TextStrokeTransparency })
+			elseif o:IsA("ImageLabel") or o:IsA("ImageButton") then
+				table.insert(eintraege, { o, "ImageTransparency", o.ImageTransparency })
+			end
+		elseif o:IsA("UIStroke") then
+			table.insert(eintraege, { o, "Transparency", o.Transparency })
+		end
+	end
+	merken(wurzel)
+	for _, o in wurzel:GetDescendants() do
+		merken(o)
+	end
+	local nummer = 0
+	local b = {}
+	local function blenden(sichtbar, dauer)
+		nummer += 1
+		local meine = nummer
+		local info = TweenInfo.new(dauer or 0.3, Enum.EasingStyle.Sine)
+		if sichtbar then
+			wurzel.Visible = true
+		end
+		for _, e in eintraege do
+			local ziel = if sichtbar then e[3] else 1
+			if (dauer or 0.3) <= 0 then
+				e[1][e[2]] = ziel
+			else
+				TweenService:Create(e[1], info, { [e[2]] = ziel }):Play()
+			end
+		end
+		if not sichtbar then
+			task.delay(dauer or 0.3, function()
+				if meine == nummer then
+					wurzel.Visible = false
+				end
+			end)
+		end
+	end
+	function b.zeigen(dauer)
+		blenden(true, dauer)
+	end
+	function b.verstecken(dauer)
+		blenden(false, dauer)
+	end
+	function b.sofortWeg()
+		blenden(false, 0)
+		wurzel.Visible = false
+	end
+	return b
 end
 
 -- Eine kleine Raute (um 45° gedrehtes Quadrat), das Grund-Ornament des ganzen Stils

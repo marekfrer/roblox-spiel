@@ -169,10 +169,9 @@ sockelAnpassen()
 ---------------------------------------------------------------------
 -- KUGELN
 ---------------------------------------------------------------------
-local alleWellen = {} -- alleWellen[füllung] = { Streifen, ... }
-
--- Baut eine Kugel mit Fassung. Eine "CanvasGroup" schneidet alles Innere rund ab,
--- so wird die Füllung von unten zu einer runden Flüssigkeit.
+-- Baut die Kugel aus waagerechten Streifen: Jeder Streifen ist so breit wie der Kreis auf
+-- seiner Höhe. Übereinander ergeben sie eine runde Flüssigkeit, ganz ohne "CanvasGroup"
+-- (die zeichnet nicht jeder Rechner richtig, dann waren die Kugeln eckig und abgeschnitten).
 local function kugelBauen(eltern, seite, farbe)
 	local x = if seite == "links" then RAND else -RAND
 	local anker = Vector2.new(if seite == "links" then 0 else 1, 1)
@@ -196,7 +195,8 @@ local function kugelBauen(eltern, seite, farbe)
 	fassungRand.Thickness = 2
 	fassungRand.Parent = fassung
 
-	local kugel = Instance.new("CanvasGroup")
+	local kugel = Instance.new("Frame")
+	kugel.Name = "Kugel"
 	kugel.AnchorPoint = anker
 	kugel.Position = position
 	kugel.Size = UDim2.fromOffset(GROESSE, GROESSE)
@@ -204,49 +204,79 @@ local function kugelBauen(eltern, seite, farbe)
 	kugel.Parent = eltern
 	UiStil.ecken(kugel, GROESSE / 2)
 
-	local function fuellungBauen(f, durchsichtig)
-		local fuellung = Instance.new("Frame")
-		fuellung.AnchorPoint = Vector2.new(0, 1)
-		fuellung.Position = UDim2.fromScale(0, 1)
-		fuellung.Size = UDim2.fromScale(1, 1)
-		fuellung.BackgroundColor3 = f
-		fuellung.BackgroundTransparency = durchsichtig or 0
-		fuellung.BorderSizePixel = 0
-		fuellung.Parent = kugel
-		local verlauf = Instance.new("UIGradient")
-		verlauf.Rotation = 90
-		verlauf.Color = ColorSequence.new(f:Lerp(Color3.new(1, 1, 1), 0.25), f:Lerp(Color3.new(0, 0, 0), 0.5))
-		verlauf.Parent = fuellung
-		-- Wellen auf der Oberfläche: viele schmale Streifen, deren Höhe sich wie eine Welle
-		-- bewegt (siehe "JEDES BILD" unten). Sie ragen oben aus der Füllung heraus.
-		local wellen = {}
-		local STREIFEN = 24
-		for i = 0, STREIFEN - 1 do
-			local w = Instance.new("Frame")
-			w.AnchorPoint = Vector2.new(0, 1)
-			w.Position = UDim2.fromScale(i / STREIFEN, 0)
-			w.Size = UDim2.new(1 / STREIFEN, 1, 0, 3)
-			w.BackgroundColor3 = f:Lerp(Color3.new(1, 1, 1), 0.15)
-			w.BackgroundTransparency = durchsichtig or 0
-			w.BorderSizePixel = 0
-			w.Parent = fuellung
-			table.insert(wellen, w)
+	-- Eine Flüssigkeit in der Kugel. Gibt ein Objekt zurück:
+	--   f.setzen(anteil)  -> füllt die Kugel bis "anteil" (0 = leer, 1 = voll)
+	--   f.ordner          -> der Rahmen mit allen Streifen (Visible = an/aus)
+	local STREIFEN_HOEHE = 3
+	local RADIUS = GROESSE / 2
+	local function sehne(y) -- Breite des Kreises auf Höhe y (von unten gemessen)
+		local d = y - RADIUS
+		return 2 * math.sqrt(math.max(0, RADIUS * RADIUS - d * d))
+	end
+	local function fuellungBauen(f, durchsichtig, ebene)
+		local ordner = Instance.new("Frame")
+		ordner.Size = UDim2.fromScale(1, 1)
+		ordner.BackgroundTransparency = 1
+		ordner.ZIndex = ebene
+		ordner.Parent = kugel
+		local streifen = {}
+		local anzahl = math.ceil(GROESSE / STREIFEN_HOEHE)
+		for j = 0, anzahl - 1 do
+			local unten = j * STREIFEN_HOEHE
+			local st = Instance.new("Frame")
+			st.AnchorPoint = Vector2.new(0.5, 1)
+			st.Position = UDim2.new(0.5, 0, 1, -unten)
+			st.Size = UDim2.fromOffset(sehne(unten + STREIFEN_HOEHE / 2), STREIFEN_HOEHE)
+			-- unten dunkel, oben heller: wirkt wie Licht, das von oben in die Flüssigkeit fällt
+			local t = j / anzahl
+			st.BackgroundColor3 = f:Lerp(Color3.new(0, 0, 0), 0.5 * (1 - t)):Lerp(Color3.new(1, 1, 1), 0.18 * t)
+			st.BackgroundTransparency = durchsichtig or 0
+			st.BorderSizePixel = 0
+			st.Parent = ordner
+			table.insert(streifen, { st, unten, st.Size.X.Offset })
 		end
-		-- Heller Schaum-Strich direkt an der Oberfläche
-		local oberflaeche = Instance.new("Frame")
-		oberflaeche.Size = UDim2.new(1, 0, 0, 2)
-		oberflaeche.BackgroundColor3 = f:Lerp(Color3.new(1, 1, 1), 0.5)
-		oberflaeche.BackgroundTransparency = 0.4
-		oberflaeche.BorderSizePixel = 0
-		oberflaeche.Parent = fuellung
-		alleWellen[fuellung] = wellen
-		return fuellung
+		-- Heller Schaum-Strich an der Oberfläche
+		local schaum = Instance.new("Frame")
+		schaum.AnchorPoint = Vector2.new(0.5, 0.5)
+		schaum.BackgroundColor3 = f:Lerp(Color3.new(1, 1, 1), 0.55)
+		schaum.BackgroundTransparency = math.max(durchsichtig or 0, 0.35)
+		schaum.BorderSizePixel = 0
+		schaum.ZIndex = 2
+		schaum.Parent = ordner
+		UiStil.ecken(schaum, 2)
+
+		local obj = { ordner = ordner, stand = 1 }
+		function obj.setzen(anteil, zeit)
+			obj.stand = anteil
+			-- die Oberfläche wogt ganz leicht auf und ab
+			local hoehe = anteil * GROESSE
+			if anteil > 0.02 and anteil < 0.98 then
+				hoehe += math.sin((zeit or 0) * 2.2) * 1.3
+			end
+			for _, e in streifen do
+				local st, unten, breite = e[1], e[2], e[3]
+				if hoehe >= unten + STREIFEN_HOEHE then
+					st.Visible = true
+					st.Size = UDim2.fromOffset(breite, STREIFEN_HOEHE)
+				elseif hoehe > unten then
+					st.Visible = true
+					st.Size = UDim2.fromOffset(breite, hoehe - unten)
+				else
+					st.Visible = false
+				end
+			end
+			schaum.Visible = anteil > 0.02 and anteil < 0.98
+			if schaum.Visible then
+				local welle = math.sin((zeit or 0) * 3.1) * 3
+				schaum.Position = UDim2.new(0.5, welle, 1, -hoehe)
+				schaum.Size = UDim2.fromOffset(math.max(0, sehne(hoehe) - 6), 2)
+			end
+		end
+		return obj
 	end
 	-- "Geister-Füllung": zeigt kurz, wie viel man gerade verloren hat (hell, sinkt langsam nach)
-	local geist = fuellungBauen(Color3.fromRGB(235, 190, 150), 0.35)
-	geist.ZIndex = 1
-	local fuellung = fuellungBauen(farbe)
-	fuellung.ZIndex = 2
+	local geist = fuellungBauen(Color3.fromRGB(235, 190, 150), 0.35, 1)
+	local fuellung = fuellungBauen(farbe, 0, 2)
 
 	-- Innerer Schatten am Rand: die Kugel wirkt gewölbt wie Glas
 	local schatten = Instance.new("Frame")
@@ -278,7 +308,7 @@ local function kugelBauen(eltern, seite, farbe)
 	glanz.Parent = kugel
 	UiStil.ecken(glanz, 30)
 
-	-- Bronze-Ring außen (eigenes Element, damit die CanvasGroup ihn nicht abschneidet)
+	-- Bronze-Ring außen (eigenes Element über der Kugel)
 	local ring = Instance.new("Frame")
 	ring.Name = "Ring"
 	ring.AnchorPoint = anker
@@ -378,10 +408,9 @@ end
 
 local leben = kugelBauen(links, "links", Color3.fromRGB(165, 18, 22))
 local mana = kugelBauen(rechts, "rechts", Color3.fromRGB(30, 65, 185))
-mana.geist.Visible = false -- die Geister-Füllung gibt es nur beim Leben
+mana.geist.ordner.Visible = false -- die Geister-Füllung gibt es nur beim Leben
 -- Schutzschild: hellblauer, halb durchsichtiger Schleier über dem Leben
-local schild = leben.fuellungBauen(Color3.fromRGB(150, 215, 255), 0.45)
-schild.ZIndex = 3
+local schild = leben.fuellungBauen(Color3.fromRGB(150, 215, 255), 0.45, 3)
 
 ---------------------------------------------------------------------
 -- TRÄNKE rechts neben der Lebenskugel, in beschlagenen Fassungen
@@ -402,7 +431,7 @@ for i, art in { "Leben", "Mana" } do
 	UiStil.ecken(nische, 4)
 	UiStil.rahmen(nische, F.BronzeDunkel, 1)
 
-	local flasche = Instance.new("CanvasGroup")
+	local flasche = Instance.new("Frame")
 	flasche.AnchorPoint = Vector2.new(0, 1)
 	flasche.Position = UDim2.new(0, x, 1, -SOCKEL - 18)
 	flasche.Size = UDim2.fromOffset(34, 58)
@@ -416,6 +445,7 @@ for i, art in { "Leben", "Mana" } do
 	fuell.BackgroundColor3 = farbe
 	fuell.BorderSizePixel = 0
 	fuell.Parent = flasche
+	UiStil.ecken(fuell, 10) -- runde Ecken wie der Flaschenboden
 	local verlauf = Instance.new("UIGradient")
 	verlauf.Color = ColorSequence.new(farbe:Lerp(Color3.new(0, 0, 0), 0.45), farbe:Lerp(Color3.new(1, 1, 1), 0.2), farbe:Lerp(Color3.new(0, 0, 0), 0.45))
 	verlauf.Parent = fuell
@@ -532,7 +562,7 @@ RunService.RenderStepped:Connect(function()
 	local schildMax = spieler:GetAttribute("W_Schild") or 0
 	if humanoid then
 		local anteil = math.clamp(humanoid.Health / math.max(1, humanoid.MaxHealth), 0, 1)
-		leben.fuellung.Size = leben.fuellung.Size:Lerp(UDim2.fromScale(1, anteil), 0.2)
+		leben.fuellung.setzen(leben.fuellung.stand + (anteil - leben.fuellung.stand) * 0.2, zeit)
 		-- Geister-Füllung: springt bei Heilung sofort mit, sinkt bei Schaden erst nach 0,5 s langsam nach
 		if anteil < (leben.letzterAnteil or anteil) - 0.001 then
 			leben.geistZeit = zeit -- neuer Treffer: Wartezeit beginnt von vorne
@@ -543,7 +573,7 @@ RunService.RenderStepped:Connect(function()
 		elseif zeit - leben.geistZeit > 0.5 then
 			leben.geistStand = math.max(anteil, leben.geistStand - 0.6 * (1 / 60))
 		end
-		leben.geist.Size = UDim2.fromScale(1, leben.geistStand)
+		leben.geist.setzen(leben.geistStand, zeit)
 		-- Herzschlag bei weniger als 30 % Leben
 		if anteil < 0.3 and humanoid.Health > 0 then
 			local schlag = math.max(0, math.sin(zeit * 7)) ^ 3
@@ -559,36 +589,17 @@ RunService.RenderStepped:Connect(function()
 		end
 		leben.zahl.Text = text
 	end
-	schild.Visible = schildMax > 0
+	schild.ordner.Visible = schildMax > 0
 	if schildMax > 0 then
-		schild.Size = schild.Size:Lerp(UDim2.fromScale(1, math.clamp(schildJetzt / schildMax, 0, 1)), 0.2)
+		local ziel = math.clamp(schildJetzt / schildMax, 0, 1)
+		schild.setzen(schild.stand + (ziel - schild.stand) * 0.2, zeit)
 	end
 
 	local manaJetzt = spieler:GetAttribute("Mana") or 0
 	local manaMax = spieler:GetAttribute("W_Mana") or 1
-	mana.fuellung.Size = mana.fuellung.Size:Lerp(UDim2.fromScale(1, math.clamp(manaJetzt / manaMax, 0, 1)), 0.2)
+	local manaZiel = math.clamp(manaJetzt / manaMax, 0, 1)
+	mana.fuellung.setzen(mana.fuellung.stand + (manaZiel - mana.fuellung.stand) * 0.2, zeit)
 	mana.zahl.Text = math.floor(manaJetzt) .. " / " .. math.floor(manaMax)
-
-	-- Leichtes Wogen der Flüssigkeit: Verlauf dreht sich ein wenig, Wellen laufen über die Oberfläche
-	for _, k in { leben, mana } do
-		local verlauf = k.fuellung:FindFirstChildOfClass("UIGradient")
-		if verlauf then
-			verlauf.Rotation = 90 + math.sin(zeit * 1.5) * 6
-		end
-	end
-	for fuellung, wellen in alleWellen do
-		local anzahl = #wellen
-		for i, w in wellen do
-			local x = i / anzahl
-			local hoehe = 3 + math.sin(zeit * 2.2 + x * 9) * 2 + math.sin(zeit * 3.7 - x * 14) * 1.2
-			w.Size = UDim2.new(1 / anzahl, 1, 0, math.max(0, hoehe))
-		end
-		-- Bei ganz voller Kugel keine Wellen über den Rand
-		local voll = fuellung.Size.Y.Scale > 0.98
-		for _, w in wellen do
-			w.Visible = not voll and fuellung.Visible
-		end
-	end
 
 	-- Tränke
 	local server = workspace:GetServerTimeNow()
