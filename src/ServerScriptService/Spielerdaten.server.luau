@@ -3,15 +3,11 @@
 --   * Gold und Charakterstufe (oben rechts in der Spielerliste)
 --   * Klasse, Erfahrung, Shop-Upgrades, freigeschaltete Gebiete
 --   * Inventar, Ausrüstung, Truhe, Materialien, Skills, Leiste, Verstärkungen, Passivbaum
---   * Speichern und Laden mit SITZUNGS-SPERRE: Ein Spielstand kann nicht von zwei Servern
---     gleichzeitig benutzt werden (sonst könnte Fortschritt verloren gehen)
+--   * Laden beim Beitreten (das Speichern selbst steckt in Spielstand.luau)
 --   * Werte anwenden und Mana, Schutzschild und Leben nachladen
 --
--- WICHTIG zum Speichern in Studio: Das Spiel muss auf Roblox veröffentlicht sein und unter
--- Home → Game Settings → Security muss "Enable Studio Access to API Services" an sein.
--- Sonst steht im Output eine Warnung und es wird einfach nicht gespeichert (das Spiel läuft trotzdem).
+-- Welche Werte gespeichert werden und wie, steht in Spielstand.luau.
 
-local DataStoreService = game:GetService("DataStoreService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local PhysicsService = game:GetService("PhysicsService")
@@ -22,6 +18,7 @@ local Passivbaum = require(ReplicatedStorage.Passivbaum)
 local Werte = require(ReplicatedStorage.Werte)
 local Charakter = require(script.Parent.Charakter)
 local werteAnwenden = Charakter.werteAnwenden
+local Spielstand = require(script.Parent.Spielstand)
 
 -- KOLLISIONSGRUPPEN: Wer rollt, rollt durch Monster hindurch
 pcall(function()
@@ -30,106 +27,9 @@ pcall(function()
 	PhysicsService:CollisionGroupSetCollidable("Rollend", "Monster", false)
 end)
 
-local speicherOk, speicher = pcall(function()
-	return DataStoreService:GetDataStore("Spielstand_v1")
-end)
-if not speicherOk then
-	warn("Speichern nicht möglich: " .. tostring(speicher))
-	speicher = nil
-end
-
--- Diese Attribute werden gespeichert (Name = Startwert für neue Spieler)
-local GESPEICHERT = {
-	SchadenStufe = 0,
-	LebenStufe = 0,
-	Freigeschaltet = 1,
-	Inventar = "[]",
-	Ausruestung = "{}",
-	Truhe = "[]",
-	Material = "{}",
-	Skills = "{}",
-	Leiste = "[]",
-	Verstaerkungen = "[]",
-	Stufe = 1,
-	Erfahrung = 0,
-	Passiv = "[]",
-	Klasse = "",
-	Beutefilter = "", -- Einstellungen des Beutefilters (Taste O), siehe Waehrung.luau
-	Karten = "[]", -- Kartenbeutel des Endspiels (siehe ReplicatedStorage/Karten.luau)
-	Atlas = "{}", -- Fortschritt im Atlas (siehe ReplicatedStorage/Atlas.luau)
-}
-
-local SPERRE_SEKUNDEN = 300 -- so lange gilt eine Sitzung als "belegt", wenn ein Server abstürzt
-
-local function schluessel(player)
-	return "Spieler_" .. player.UserId
-end
-
--- Laden mit Sitzungs-Sperre. Gibt (erfolgreich, daten) zurück.
-local function laden(player)
-	if not speicher then
-		return false, nil
-	end
-	for versuch = 1, 5 do
-		local gesperrt = false
-		local ok, daten = pcall(function()
-			return speicher:UpdateAsync(schluessel(player), function(alt)
-				local sitzung = alt and alt.Sitzung
-				if sitzung and sitzung.Job ~= game.JobId and os.time() - (sitzung.Zeit or 0) < SPERRE_SEKUNDEN and versuch < 5 then
-					gesperrt = true
-					return nil -- nichts ändern, später nochmal versuchen
-				end
-				alt = alt or {}
-				alt.Sitzung = { Job = game.JobId, Zeit = os.time() }
-				return alt
-			end)
-		end)
-		if not ok then
-			warn("Laden fehlgeschlagen (Fortschritt wird diesmal nicht gespeichert): " .. tostring(daten))
-			return false, nil
-		end
-		if not gesperrt then
-			return true, daten
-		end
-		warn("Spielstand wird noch von einem anderen Server benutzt, warte kurz …")
-		task.wait(3)
-	end
-	return false, nil
-end
-
-local function datenSammeln(player)
-	local gold = player:FindFirstChild("leaderstats") and player.leaderstats:FindFirstChild("Gold")
-	local daten = { Gold = gold and gold.Value or 0 }
-	for name, start in GESPEICHERT do
-		local wert = player:GetAttribute(name)
-		if wert == nil then
-			wert = start
-		end
-		daten[name] = wert
-	end
-	return daten
-end
-
--- verlassen = true: Sitzung freigeben (der Spieler geht)
-local function speichern(player, verlassen)
-	if not speicher or not player:GetAttribute("LadenOk") then
-		return -- nur speichern, wenn vorher richtig geladen wurde
-	end
-	local daten = datenSammeln(player)
-	daten.Sitzung = if verlassen then nil else { Job = game.JobId, Zeit = os.time() }
-	local ok, fehler = pcall(function()
-		speicher:UpdateAsync(schluessel(player), function(alt)
-			local sitzung = alt and alt.Sitzung
-			if sitzung and sitzung.Job ~= game.JobId then
-				return nil -- ein anderer Server hat übernommen: nicht überschreiben
-			end
-			return daten
-		end)
-	end)
-	if not ok then
-		warn("Speichern fehlgeschlagen: " .. tostring(fehler))
-	end
-end
+-- Laden und Speichern macht das zentrale Modul Spielstand.luau (Liste aller gespeicherten
+-- Werte, Wiederholungen bei Fehlern, Sitzungs-Sperre, Autosave, Versionen).
+Spielstand.starten(Players)
 
 -- Neue Spieler (und alte Spielstände ohne Skills) bekommen die Start-Skills
 local function skillsVorbereiten(player)
@@ -186,22 +86,29 @@ local function spielerBeigetreten(player)
 	stufeAnzeige.Value = 1
 	stufeAnzeige.Parent = leaderstats
 
-	for name, start in GESPEICHERT do
-		player:SetAttribute(name, start)
-	end
-
-	local ok, daten = laden(player)
+	-- Erst Startwerte setzen (falls ein anderes Skript schon nachschaut), dann laden
+	Spielstand.anwenden(player, nil)
+	local ok, daten = Spielstand.laden(player)
 	player:SetAttribute("LadenOk", ok)
-	if daten then
-		gold.Value = daten.Gold or gold.Value
-		for name in GESPEICHERT do
-			if daten[name] ~= nil then
-				player:SetAttribute(name, daten[name])
+	Spielstand.anwenden(player, daten)
+	if daten and typeof(daten.Gold) == "number" then
+		gold.Value = daten.Gold
+	end
+	if not player.Parent then
+		-- Schon wieder weg, während geladen wurde: Spielstand sofort wieder freigeben
+		Spielstand.speichern(player, "verlassen")
+		return
+	end
+	if not ok then
+		-- Spieler Bescheid geben: Fortschritt wird diesmal nicht gespeichert
+		local text = if player:GetAttribute("Speicherstatus") == "aus"
+			then "Speichern ist aus.\nIn Studio: Game Settings > Security >\n„Enable Studio Access to API Services“ einschalten."
+			else "Dein Spielstand konnte nicht geladen werden.\nDieses Mal wird NICHT gespeichert. Bitte später neu beitreten."
+		task.delay(4, function()
+			if player.Parent then
+				ReplicatedStorage.Remotes.Nachricht:FireClient(player, text)
 			end
-		end
-		if daten.Ausgeruestet and (not daten.Ausruestung or daten.Ausruestung == "{}") then
-			player:SetAttribute("Ausgeruestet", daten.Ausgeruestet)
-		end
+		end)
 	end
 	-- Der Passivbaum wurde umgebaut (Dezember: großes Netz mit Knotengruppen). Passen die
 	-- gespeicherten Knoten nicht mehr zum neuen Baum, bekommt der Spieler alle Punkte zurück.
@@ -254,6 +161,8 @@ local function spielerBeigetreten(player)
 
 	werteAnwenden(player, true)
 	player:SetAttribute("DatenGeladen", true)
+	-- Ab jetzt: wichtige Änderungen (Items, Stufe, Passivpunkte …) bald speichern
+	Spielstand.beobachten(player)
 end
 
 Players.PlayerAdded:Connect(spielerBeigetreten)
@@ -285,26 +194,6 @@ task.spawn(function()
 			if reg > 0 and humanoid and humanoid.Health > 0 and humanoid.Health < humanoid.MaxHealth then
 				humanoid.Health = math.min(humanoid.MaxHealth, humanoid.Health + reg * 0.1)
 			end
-		end
-	end
-end)
-
-Players.PlayerRemoving:Connect(function(player)
-	speichern(player, true)
-end)
-
-game:BindToClose(function()
-	for _, player in Players:GetPlayers() do
-		speichern(player, true)
-	end
-end)
-
--- Alle 3 Minuten automatisch speichern
-task.spawn(function()
-	while true do
-		task.wait(180)
-		for _, player in Players:GetPlayers() do
-			speichern(player, false)
 		end
 	end
 end)
