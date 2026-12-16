@@ -42,3 +42,42 @@ upgradeKaufen.OnServerEvent:Connect(function(player, art)
 	Effekte.funkeln(player.Character)
 end)
 
+
+---------------------------------------------------------------------
+-- INVENTAR: Waffe anlegen oder verkaufen
+---------------------------------------------------------------------
+
+local Inventar = require(ReplicatedStorage.Inventar)
+
+-- Waffe anlegen (geht überall)
+ReplicatedStorage.Remotes.Ausruesten.OnServerEvent:Connect(function(player, id)
+	if typeof(id) ~= "string" then
+		return
+	end
+	-- Nur Waffen, die wirklich im Inventar sind
+	if Inventar.finden(Inventar.lesen(player), id) then
+		player:SetAttribute("Ausgeruestet", id)
+		Effekte.funkeln(player.Character)
+	end
+end)
+
+-- Waffe verkaufen: gibt Gold (doppelter Bonus), nur in der Lobby
+ReplicatedStorage.Remotes.Verkaufen.OnServerEvent:Connect(function(player, id)
+	if typeof(id) ~= "string" or player:GetAttribute("ImLevel") then
+		return
+	end
+	local liste = Inventar.lesen(player)
+	local waffe, position = Inventar.finden(liste, id)
+	if not waffe then
+		return
+	end
+	table.remove(liste, position)
+	Inventar.schreiben(player, liste)
+	if player:GetAttribute("Ausgeruestet") == id then
+		player:SetAttribute("Ausgeruestet", nil) -- verkaufte Waffe kann man nicht mehr tragen
+	end
+	local gold = player:FindFirstChild("leaderstats") and player.leaderstats:FindFirstChild("Gold")
+	if gold then
+		gold.Value += waffe.Bonus * 2
+	end
+end)

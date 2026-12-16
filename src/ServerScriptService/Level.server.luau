@@ -3,7 +3,7 @@
 --   * LOBBY auf der grünen Wiese: Startpunkt, Schild und ein Portal pro Level
 --   * ARENEN für jedes Level, weit weg von der Lobby
 --   * LÄUFE: Portal betreten → in die Arena, 3 Wellen Monster besiegen →
---     Bonus-Gold, nächstes Level frei, zurück in die Lobby.
+--     Boss besiegen → Bonus-Gold, nächstes Level frei, zurück in die Lobby.
 --     Wer stirbt, landet wieder in der Lobby. Das Gold bleibt!
 
 local Players = game:GetService("Players")
@@ -14,48 +14,18 @@ local MonsterBauer = require(script.Parent.MonsterBauer)
 
 local nachricht = ReplicatedStorage.Remotes.Nachricht -- Text in der Bildschirmmitte zeigen
 
+-- Jedes Level kennt seine Nummer (braucht z. B. die Beute: spätere Level = stärkere Waffen)
+for nummer, levelWerte in Einstellungen.Level do
+	levelWerte.Nummer = nummer
+end
+
 -- Oberkante der Wiese (dort steht man in der Lobby)
 local LOBBY_BODEN = 0.5
-local LOBBY_START = Vector3.new(0, LOBBY_BODEN, 15)
+local LOBBY_START = Vector3.new(0, LOBBY_BODEN, 20)
 
----------------------------------------------------------------------
--- HILFSFUNKTIONEN ZUM BAUEN
----------------------------------------------------------------------
-
--- Baut einen festgeklebten Block. eigenschaften = Tabelle wie { Size = ..., Color = ... }
-local function block(eigenschaften, eltern)
-	local teil = Instance.new("Part")
-	teil.Anchored = true
-	teil.TopSurface = Enum.SurfaceType.Smooth
-	teil.BottomSurface = Enum.SurfaceType.Smooth
-	for name, wert in eigenschaften do
-		teil[name] = wert
-	end
-	teil.Parent = eltern
-	return teil
-end
-
--- Hängt ein Schild mit Text über ein Teil (immer zur Kamera gedreht)
-local function schild(teil, text, hoehe)
-	local gui = Instance.new("BillboardGui")
-	gui.Name = "Schild"
-	gui.Size = UDim2.fromOffset(260, 60)
-	gui.StudsOffset = Vector3.new(0, hoehe, 0)
-	gui.MaxDistance = 120
-	gui.Parent = teil
-
-	local label = Instance.new("TextLabel")
-	label.Name = "Text"
-	label.Size = UDim2.fromScale(1, 1)
-	label.BackgroundTransparency = 1
-	label.Text = text
-	label.TextScaled = true
-	label.Font = Enum.Font.FredokaOne
-	label.TextColor3 = Color3.new(1, 1, 1)
-	label.TextStrokeTransparency = 0
-	label.Parent = gui
-	return gui
-end
+local Bauhelfer = require(script.Parent.Bauhelfer)
+local block = Bauhelfer.block
+local schild = Bauhelfer.schild
 
 ---------------------------------------------------------------------
 -- LOBBY
@@ -71,20 +41,10 @@ startpunkt.Name = "LobbyStart"
 startpunkt.Anchored = true
 startpunkt.Size = Vector3.new(8, 1, 8)
 startpunkt.Position = LOBBY_START + Vector3.new(0, 0.5, 0)
-startpunkt.Color = Color3.fromRGB(240, 240, 240)
-startpunkt.Material = Enum.Material.SmoothPlastic
+startpunkt.Color = Color3.fromRGB(60, 58, 62)
+startpunkt.Material = Enum.Material.Slate
 startpunkt.Duration = 0 -- kein Schutzschild nach dem Erscheinen
 startpunkt.Parent = lobby
-
--- Großes Schild mitten in der Lobby
-local schildPfosten = block({
-	Name = "LobbySchild",
-	Size = Vector3.new(1, 6, 1),
-	Position = Vector3.new(0, LOBBY_BODEN + 3, -9),
-	Color = Color3.fromRGB(120, 80, 40),
-	Material = Enum.Material.Wood,
-}, lobby)
-schild(schildPfosten, "LOBBY\nShop links · Portale vorne", 5)
 
 -- Ein Portal pro Level, nebeneinander vor dem Startpunkt
 local portale = Instance.new("Folder")
@@ -94,7 +54,7 @@ portale.Parent = lobby
 local function portalPosition(nummer)
 	local anzahl = #Einstellungen.Level
 	local x = (nummer - (anzahl + 1) / 2) * 20 -- gleichmäßig verteilt, Mitte bei x = 0
-	return Vector3.new(x, LOBBY_BODEN, -20)
+	return Vector3.new(x, LOBBY_BODEN, -33)
 end
 
 ---------------------------------------------------------------------
@@ -147,7 +107,7 @@ end
 
 -- Level 1: Wiesenland, offen und hell
 arenaBauen(1, {
-	bodenFarbe = Color3.fromRGB(90, 170, 70),
+	bodenFarbe = Color3.fromRGB(70, 110, 55),
 	bodenMaterial = Enum.Material.Grass,
 	wandFarbe = Color3.fromRGB(140, 100, 60),
 	wandMaterial = Enum.Material.WoodPlanks,
@@ -191,6 +151,46 @@ do
 	end
 end
 
+-- Level 3: Glutfeste, schwarzer Stein mit glühenden Lava-Rissen
+do
+	local ordner, mitte = arenaBauen(3, {
+		bodenFarbe = Color3.fromRGB(35, 30, 30),
+		bodenMaterial = Enum.Material.Basalt,
+		wandFarbe = Color3.fromRGB(50, 40, 38),
+		wandMaterial = Enum.Material.Basalt,
+		wandHoehe = 16,
+	})
+	-- Lava-Risse: leuchtende flache Streifen im Boden (nur Deko, man kann darüber laufen)
+	local zufall = Random.new(7)
+	for _ = 1, 14 do
+		local riss = block({
+			Name = "Lavariss",
+			Size = Vector3.new(zufall:NextNumber(0.6, 1.4), 0.1, zufall:NextNumber(8, 20)),
+			CFrame = CFrame.new(mitte + Vector3.new(zufall:NextNumber(-38, 38), 0.05, zufall:NextNumber(-38, 38)))
+				* CFrame.Angles(0, zufall:NextNumber(0, math.pi), 0),
+			Color = Color3.fromRGB(255, 90, 20),
+			Material = Enum.Material.Neon,
+			CanCollide = false,
+		}, ordner)
+		local licht = Instance.new("PointLight")
+		licht.Color = Color3.fromRGB(255, 100, 30)
+		licht.Range = 14
+		licht.Brightness = 1.5
+		licht.Parent = riss
+	end
+	-- Feuerschalen in den Ecken
+	for _, ecke in { Vector3.new(-38, 0, -38), Vector3.new(38, 0, -38), Vector3.new(-38, 0, 38), Vector3.new(38, 0, 38) } do
+		local schale = block({
+			Name = "Feuerschale",
+			Size = Vector3.new(3, 4, 3),
+			Position = mitte + ecke + Vector3.new(0, 2, 0),
+			Color = Color3.fromRGB(40, 35, 35),
+			Material = Enum.Material.CorrodedMetal,
+		}, ordner)
+		Bauhelfer.feuer(schale, 5)
+	end
+end
+
 ---------------------------------------------------------------------
 -- LÄUFE (ein "Lauf" = einmal in ein Level hinein, bis man stirbt oder es schafft)
 ---------------------------------------------------------------------
@@ -223,6 +223,30 @@ local function goldGeben(player, menge)
 	end
 end
 
+-- Macht aus den normalen Monster-Werten eines Levels eine Abwandlung
+-- (z. B. "Flink" oder "Brocken" aus Einstellungen.MonsterArten).
+local function abwandeln(levelWerte, art)
+	local werte = table.clone(levelWerte) -- Kopie, damit das Original gleich bleibt
+	werte.MonsterName = art.Vorsilbe .. levelWerte.MonsterName
+	werte.MonsterLeben = math.floor(levelWerte.MonsterLeben * art.LebenFaktor)
+	werte.MonsterSchaden = math.floor(levelWerte.MonsterSchaden * art.SchadenFaktor)
+	werte.MonsterTempo = levelWerte.MonsterTempo + art.TempoPlus
+	werte.GoldProMonster = math.floor(levelWerte.GoldProMonster * art.GoldFaktor)
+	werte.Groesse = art.Groesse
+	return werte
+end
+
+-- Würfelt aus, welche Art das nächste Monster in dieser Welle ist
+local function artWuerfeln(levelWerte, welle)
+	local wurf = math.random()
+	if welle >= Einstellungen.BrockenAbWelle and wurf < Einstellungen.BrockenAnteil then
+		return abwandeln(levelWerte, Einstellungen.MonsterArten.Brocken)
+	elseif welle >= Einstellungen.FlinkAbWelle and wurf < Einstellungen.BrockenAnteil + Einstellungen.FlinkAnteil then
+		return abwandeln(levelWerte, Einstellungen.MonsterArten.Flink)
+	end
+	return levelWerte
+end
+
 -- Stellt eine Welle Monster an zufällige Stellen in der hinteren Hälfte der Arena
 local function welleStarten(lauf, levelWerte, welle)
 	local anzahl = levelWerte.MonsterProWelle + (welle - 1)
@@ -232,9 +256,24 @@ local function welleStarten(lauf, levelWerte, welle)
 			return
 		end
 		local position = mitte + Vector3.new(math.random(-35, 35), 0, math.random(-38, -10))
-		MonsterBauer.erstellen(position, levelWerte, lauf.ordner)
+		MonsterBauer.erstellen(position, artWuerfeln(levelWerte, welle), lauf.ordner)
 		task.wait(0.3) -- nicht alle auf einmal, sieht schöner aus
 	end
+end
+
+-- Lässt den Boss des Levels erscheinen
+local function bossStarten(lauf, levelWerte)
+	local werte = table.clone(levelWerte)
+	werte.MonsterName = levelWerte.BossName or ("Boss: " .. levelWerte.MonsterName)
+	werte.MonsterLeben = levelWerte.MonsterLeben * Einstellungen.BossLebenFaktor
+	werte.MonsterSchaden = levelWerte.MonsterSchaden * Einstellungen.BossSchadenFaktor
+	werte.GoldProMonster = levelWerte.GoldProMonster * Einstellungen.BossGoldFaktor
+	werte.MonsterTempo = levelWerte.MonsterTempo - 2
+	werte.Groesse = Einstellungen.BossGroesse
+	werte.Boss = true
+	werte.BeuteChance = 1 -- Bosse lassen immer etwas fallen ...
+	werte.MindestSeltenheit = 3 -- ... und zwar mindestens "Selten"
+	MonsterBauer.erstellen(arenaMitte(lauf.level) + Vector3.new(0, 0, -30), werte, lauf.ordner)
 end
 
 -- Der Ablauf eines Levels: Wellen nacheinander, dann Belohnung
@@ -259,10 +298,25 @@ local function levelAblauf(player, lauf)
 			return -- Spieler ist gestorben oder hat das Spiel verlassen
 		end
 
-		if welle < wellen then
-			nachricht:FireClient(player, "Welle geschafft!")
-			task.wait(Einstellungen.PauseZwischenWellen)
+		nachricht:FireClient(player, "Welle geschafft!")
+		task.wait(Einstellungen.PauseZwischenWellen)
+		if not lauf.aktiv then
+			return
 		end
+	end
+
+	-- BOSS: Nach der letzten Welle kommt der Anführer der Monster
+	nachricht:FireClient(player, "Ein Boss erscheint:\n" .. (levelWerte.BossName or "Boss"))
+	task.wait(2)
+	if not lauf.aktiv then
+		return
+	end
+	bossStarten(lauf, levelWerte)
+	while lauf.aktiv and #lauf.ordner:GetChildren() > 0 do
+		task.wait(0.5)
+	end
+	if not lauf.aktiv then
+		return
 	end
 
 	-- GESCHAFFT!
@@ -298,6 +352,7 @@ local function levelStarten(player, nummer)
 	local lauf = { level = nummer, aktiv = true, ordner = ordner }
 	laeufe[player] = lauf
 	player:SetAttribute("ImLevel", true)
+	player:SetAttribute("Traenke", Einstellungen.TrankMax) -- Heiltrank zu Beginn voll
 
 	-- In die Arena bringen, an den vorderen Rand
 	figur:PivotTo(CFrame.new(arenaMitte(nummer) + Vector3.new(0, 4, 35)))
@@ -312,20 +367,74 @@ local letzteWarnung = {} -- damit die "Gesperrt"-Meldung nicht dauernd kommt
 
 for nummer, levelWerte in Einstellungen.Level do
 	local boden = portalPosition(nummer)
+	local portalFarbe = levelWerte.PortalFarbe or levelWerte.MonsterFarbe
 
-	local portal = block({
-		Name = "Portal" .. nummer,
-		Size = Vector3.new(8, 10, 1),
-		Position = boden + Vector3.new(0, 5, 0),
-		Color = levelWerte.MonsterFarbe,
-		Material = Enum.Material.Neon,
-		Transparency = 0.3,
-		CanCollide = false, -- man läuft hindurch
-	}, portale)
-	portal:SetAttribute("LevelNummer", nummer)
+	-- Das Portal ist ein Steintor (Model) mit einer leuchtenden Scheibe ("Tor") in der Mitte.
+	-- Die Scheibe ist der Auslöser: Wer sie berührt, wird ins Level gebracht.
+	-- Die Animation (kreisende Runen, Pulsieren) macht Lobby.client.luau.
+	local modell = Instance.new("Model")
+	modell.Name = "Portal" .. nummer
 	local titel = "Level " .. nummer .. ": " .. levelWerte.Name
-	portal:SetAttribute("Titel", titel) -- die Oberfläche braucht den Text für "gesperrt/offen"
-	schild(portal, titel, 7)
+	modell:SetAttribute("LevelNummer", nummer)
+	modell:SetAttribute("Titel", titel) -- die Oberfläche braucht den Text für "gesperrt/offen"
+
+	local stein = Color3.fromRGB(70, 66, 64)
+	block({ Name = "Sockel", Size = Vector3.new(14, 1, 5), Position = boden + Vector3.new(0, 0.5, 0), Color = stein, Material = Enum.Material.Slate }, modell)
+	block({ Name = "SaeuleL", Size = Vector3.new(2, 12, 2), Position = boden + Vector3.new(-5.5, 7, 0), Color = stein, Material = Enum.Material.Rock }, modell)
+	block({ Name = "SaeuleR", Size = Vector3.new(2, 12, 2), Position = boden + Vector3.new(5.5, 7, 0), Color = stein, Material = Enum.Material.Rock }, modell)
+	local sturz = block({ Name = "Sturz", Size = Vector3.new(14, 2, 2.4), Position = boden + Vector3.new(0, 14, 0), Color = stein, Material = Enum.Material.Rock }, modell)
+
+	local mitteTor = boden + Vector3.new(0, 7, 0)
+	modell:SetAttribute("Mitte", mitteTor)
+	-- Zylinder liegt auf der Seite (Achse = X). Um 90° um Y drehen, damit die runde Seite nach vorne zeigt.
+	local portal = block({
+		Name = "Tor",
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(0.4, 9, 9),
+		CFrame = CFrame.new(mitteTor) * CFrame.Angles(0, math.rad(90), 0),
+		Color = portalFarbe,
+		Material = Enum.Material.Neon,
+		Transparency = 0.35,
+		CanCollide = false, -- man läuft hindurch
+	}, modell)
+
+	-- Wirbelnde Lichtteilchen in der Scheibe
+	local wirbel = Instance.new("ParticleEmitter")
+	wirbel.Name = "Wirbel"
+	wirbel.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	wirbel.Color = ColorSequence.new(portalFarbe, Color3.new(1, 1, 1))
+	wirbel.LightEmission = 1
+	wirbel.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.6), NumberSequenceKeypoint.new(1, 0) })
+	wirbel.Lifetime = NumberRange.new(1, 1.6)
+	wirbel.Rate = 40
+	wirbel.Speed = NumberRange.new(1, 2)
+	wirbel.RotSpeed = NumberRange.new(-90, 90)
+	wirbel.SpreadAngle = Vector2.new(180, 180)
+	wirbel.Parent = portal
+
+	local licht = Instance.new("PointLight")
+	licht.Name = "Licht"
+	licht.Color = portalFarbe
+	licht.Range = 20
+	licht.Brightness = 3
+	licht.Parent = portal
+
+	-- 8 Runen-Steine, die um das Tor kreisen (gedreht werden sie auf dem Spieler-Gerät)
+	for i = 1, 8 do
+		local winkel = (i / 8) * math.pi * 2
+		local rune = block({
+			Name = "Rune",
+			Size = Vector3.new(0.6, 0.6, 0.3),
+			Position = mitteTor + Vector3.new(math.cos(winkel) * 5, math.sin(winkel) * 5, 0),
+			Color = portalFarbe,
+			Material = Enum.Material.Neon,
+			CanCollide = false,
+		}, modell)
+		rune:SetAttribute("Winkel", winkel)
+	end
+
+	schild(sturz, titel, 3)
+	modell.Parent = portale
 
 	portal.Touched:Connect(function(teil)
 		local player = Players:GetPlayerFromCharacter(teil.Parent)

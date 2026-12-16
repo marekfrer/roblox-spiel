@@ -1,7 +1,7 @@
 -- Spielerdaten.server.luau
 -- Kümmert sich um alles, was einem Spieler "gehört":
 --   * Gold (oben rechts in der Spielerliste)
---   * Upgrade-Stufen (Schaden, Leben) und freigeschaltete Level
+--   * Upgrade-Stufen (Schaden, Leben), freigeschaltete Level und das Waffen-Inventar
 --   * Speichern und Laden, damit der Fortschritt beim nächsten Mal noch da ist
 --
 -- Die Werte hängen als "Attribute" am Spieler. Andere Skripte (Schwert, Shop, Level)
@@ -59,6 +59,8 @@ local function speichern(player)
 		SchadenStufe = player:GetAttribute("SchadenStufe") or 0,
 		LebenStufe = player:GetAttribute("LebenStufe") or 0,
 		Freigeschaltet = player:GetAttribute("Freigeschaltet") or 1,
+		Inventar = player:GetAttribute("Inventar") or "[]", -- Waffenliste als Text
+		Ausgeruestet = player:GetAttribute("Ausgeruestet"), -- Id der angelegten Waffe (oder nil)
 	}
 	local ok, fehler = pcall(function()
 		speicher:SetAsync(schluessel(player), daten)
@@ -94,6 +96,7 @@ local function spielerBeigetreten(player)
 	player:SetAttribute("SchadenStufe", 0)
 	player:SetAttribute("LebenStufe", 0)
 	player:SetAttribute("Freigeschaltet", 1) -- Level 1 ist immer offen
+	player:SetAttribute("Inventar", "[]") -- leeres Inventar
 
 	-- Leben anpassen, wenn die Figur erscheint oder ein Leben-Upgrade gekauft wird
 	player.CharacterAdded:Connect(function(figur)
@@ -112,6 +115,8 @@ local function spielerBeigetreten(player)
 		player:SetAttribute("SchadenStufe", daten.SchadenStufe or 0)
 		player:SetAttribute("LebenStufe", daten.LebenStufe or 0)
 		player:SetAttribute("Freigeschaltet", daten.Freigeschaltet or 1)
+		player:SetAttribute("Inventar", daten.Inventar or "[]")
+		player:SetAttribute("Ausgeruestet", daten.Ausgeruestet)
 	end
 	-- Ab jetzt sind die Werte echt. Die Oberfläche zeigt erst ab hier Kauf-Effekte.
 	player:SetAttribute("DatenGeladen", true)

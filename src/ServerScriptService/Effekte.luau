@@ -45,4 +45,25 @@ function Effekte.funkeln(figur)
 	end
 end
 
+-- Ein leuchtender Ring, der sich vom Boden aus ausbreitet (z. B. beim Wirbelschlag)
+function Effekte.ring(position, radius, farbe)
+	local ring = Instance.new("Part")
+	ring.Shape = Enum.PartType.Cylinder
+	ring.Anchored = true
+	ring.CanCollide = false
+	ring.CanTouch = false
+	ring.CanQuery = false
+	ring.Material = Enum.Material.Neon
+	ring.Color = farbe
+	ring.Transparency = 0.3
+	-- Zylinder liegt auf der Seite, um 90° drehen = flache Scheibe auf dem Boden
+	ring.CFrame = CFrame.new(position) * CFrame.Angles(0, 0, math.rad(90))
+	ring.Size = Vector3.new(0.2, 1, 1)
+	ring.Parent = workspace
+
+	local info = TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	TweenService:Create(ring, info, { Size = Vector3.new(0.2, radius * 2, radius * 2), Transparency = 1 }):Play()
+	Debris:AddItem(ring, 0.4)
+end
+
 return Effekte
