@@ -35,4 +35,12 @@ Studio ohne API-Zugriff und die Sitzungs-Sperre mit einem nachgebauten DataStore
 ```
 python3 tests/spielstand_buendeln.py . > /tmp/spielstand.luau
 luau /tmp/spielstand.luau
+## Runensteine, Verstärkungen und Fassungen
+
+Rechnet jeden Skill mit jeder passenden Verstärkung auf Stufe 1, 10 und 20 durch und prüft die Regeln
+(Schleifen, Stufe erhöhen, Fassungsmeißel, Qualität, Familien, alte Spielstände, Drop-Würfel).
+
+```
+python3 tests/buendeln.py . tests/test_edelsteine.luau > /tmp/edel.luau
+luau /tmp/edel.luau
 ```

@@ -195,10 +195,9 @@ ReplicatedStorage.Remotes.PassivZuruecksetzen.OnServerEvent:Connect(function(pla
 end)
 
 ---------------------------------------------------------------------
--- HÄNDLER: Materialien und Runensteine kaufen (nur in der Lobby)
+-- HÄNDLER: Materialien und rohe Steine kaufen (nur in der Lobby)
 ---------------------------------------------------------------------
-local Skills = require(ReplicatedStorage.Skills)
-local RUNENSTEIN_PREIS = 150
+local Edelsteine = require(ReplicatedStorage.Edelsteine)
 
 ReplicatedStorage.Remotes.HaendlerKaufen.OnServerEvent:Connect(function(player, art, name)
 	if player:GetAttribute("ImLevel") or typeof(art) ~= "string" then
@@ -214,13 +213,15 @@ ReplicatedStorage.Remotes.HaendlerKaufen.OnServerEvent:Connect(function(player, 
 			gold.Value -= preis
 			Inventar.materialAendern(player, name, 1)
 		end
-	elseif art == "Runenstein" and typeof(name) == "string" and Skills.Liste[name] then
-		local skills = Inventar.skills(player)
-		if not skills[name] and gold.Value >= RUNENSTEIN_PREIS then
-			gold.Value -= RUNENSTEIN_PREIS
-			skills[name] = { S = 1, E = 0, V = {} }
-			Inventar.jsonSchreiben(player, "Skills", skills)
-			ReplicatedStorage.Remotes.Nachricht:FireClient(player, "Neuer Skill: " .. Skills.Liste[name].Name .. "!\nLege ihn mit Taste G auf deine Leiste.")
+	elseif art == "Edelstein" and (name == "R1" or name == "V1") then
+		-- Roher Runenstein Stufe 1 oder roher Verstärkungsstein Rang I
+		local preis = if name == "R1" then Edelsteine.PreisRune1 else Edelsteine.PreisVerst1
+		if gold.Value >= preis then
+			gold.Value -= preis
+			local beutel = Inventar.json(player, "Edelsteine")
+			Edelsteine.dazu(beutel, name, 1)
+			Inventar.jsonSchreiben(player, "Edelsteine", beutel)
+			ReplicatedStorage.Remotes.Nachricht:FireClient(player, "Gekauft: " .. Edelsteine.name(name) .. "\nSchleifen mit Taste G.")
 		end
 	end
 end)

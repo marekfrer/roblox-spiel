@@ -71,9 +71,10 @@ Spielstand.FELDER = {
 	Ausruestung = "{}", -- angelegte Items, darin auch das aktive Waffen-Set (_Set)
 	Truhe = "[]",
 	Material = "{}", -- Währung (Funkenstaub & Co., siehe Waehrung.luau)
-	Skills = "{}", -- Runensteine/Fertigkeiten mit Stufe und Erfahrung
+	Skills = "{}", -- Runensteine/Fertigkeiten mit Stufe, Verstärkungen, Fassungen und Qualität
 	Leiste = "[]", -- welche Fertigkeit auf welcher Taste liegt
 	Verstaerkungen = "[]",
+	Edelsteine = "{}", -- rohe Runen-/Verstärkungssteine, Meißel, Schleifstaub (siehe Edelsteine.luau)
 
 	-- Endspiel (siehe Karten.luau und Atlas.luau)
 	Karten = "[]",
@@ -89,7 +90,7 @@ Spielstand.FELDER = {
 Spielstand.WICHTIG = {
 	"Stufe", "Klasse", "Freigeschaltet", "SchadenStufe", "LebenStufe", "Passiv",
 	"Inventar", "Ausruestung", "Truhe", "Material", "Skills", "Leiste", "Verstaerkungen",
-	"Karten", "Atlas", "Beutefilter",
+	"Edelsteine", "Karten", "Atlas", "Beutefilter",
 }
 
 ---------------------------------------------------------------------
