@@ -50,7 +50,7 @@ for _, rand in {
 		streifen.Parent = vignette
 		local verlauf = Instance.new("UIGradient")
 		verlauf.Rotation = rand[3]
-		verlauf.Transparency = NumberSequence.new(if rot then 0.5 else 0.45, 1)
+		verlauf.Transparency = NumberSequence.new(if rot then 0.5 else 0.62, 1) -- sanfte Ränder, Mitte bleibt hell
 		verlauf.Parent = streifen
 		if rot then
 			streifen.BackgroundTransparency = 1
@@ -146,7 +146,7 @@ local function gebietAktualisieren()
 		tastenHilfe.Visible = true
 	else
 		gebietName.Text = Einstellungen.SpielName or "Lobby"
-		gebietInfo.Text = "LAGER  ·  SICHER"
+		gebietInfo.Text = "STADT  ·  SICHER"
 		tastenHilfe.Visible = false
 	end
 	vignette.Visible = spieler:GetAttribute("ImLevel") == true
@@ -157,7 +157,7 @@ local function gebietAktualisieren()
 			if jetzt > 0 then
 				titelZeigen(level.Name, "Gebietsstufe " .. level.Stufe)
 			else
-				titelZeigen("Das Lager", "Ein Feuer gegen die Dunkelheit")
+				titelZeigen("Die Goldene Halle", "Sicherer Hafen der Aschenwacht")
 			end
 		end
 		letztesGebiet = jetzt

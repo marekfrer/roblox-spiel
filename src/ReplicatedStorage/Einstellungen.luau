@@ -168,8 +168,7 @@ local Einstellungen = {
 	MonsterSichtweite = 60, -- ab dieser Entfernung bemerkt es dich
 	MonsterAusholZeit = 0.55, -- Zeit zum Ausweichen vor einem normalen Schlag
 	MonsterErholung = 0.6, -- nach einem Schlag kurz verwundbar
-	PackAktivierung = 75, -- Gegner erscheinen, wenn man so nah an ihr Lager kommt
-	MaxAktiveMonster = 40,
+	MaxAktiveMonster = 40, -- höchstens so viele Monster in einer Welle
 	MagischChance = 0.14,
 	SeltenChance = 0.05,
 	EliteBonusProLevel = 0.03,
@@ -182,7 +181,23 @@ local Einstellungen = {
 	BossErschoepft = 1.6, -- nach großen Angriffen so lange verwundbar (+30 % Schaden)
 
 	---------------------------------------------------------------------
-	-- GEBIETE ("Level"). Jedes Gebiet ist ein Weg mit Gegnerlagern und einer Boss-Arena am Ende.
+	-- RÄUME UND WELLEN (Plan: ideen/level-masterprompt.md)
+	-- Jedes Gebiet: Vorhof → mehrere Wellenräume → Vorraum mit Brunnen → Bossraum.
+	-- Wie viele Räume und Wellen es gibt, steht unten bei jedem Gebiet (Raeume, Wellen, WellenGroesse).
+	---------------------------------------------------------------------
+	Raeume = {
+		SpawnWarnung = 1.0, -- so lange leuchtet der rote Riss, bevor ein Monster herauskommt
+		WellenPause = 2.5, -- Sekunden Pause zwischen zwei Wellen
+		WellenZeitlimit = 150, -- Notbremse: spätestens dann endet eine Welle
+		MehrProWelle = 1, -- jede weitere Welle bringt so viele Monster mehr
+		MehrProRaum = 1, -- jeder weitere Raum bringt so viele Monster mehr pro Welle
+		AnfuehrerChance = 0.5, -- Chance auf einen seltenen Anführer in der letzten Welle
+		BelohnungGoldFaktor = 6, -- Gold für einen geschafften Raum = GoldProMonster × Faktor
+		BelohnungItems = 1, -- so viele Items (mindestens magisch) liegen danach in der Raummitte
+	},
+
+	---------------------------------------------------------------------
+	-- GEBIETE ("Level"). Jedes Gebiet ist eine Folge von Räumen mit einem Bossraum am Ende.
 	-- Rollen der Monster: Stuermer (Nahkampf), Schuetze (Fernkampf), Rufer (holt Verstärkung
 	-- oder stärkt andere), Schildtraeger (blockt Treffer von vorne).
 	---------------------------------------------------------------------
@@ -192,7 +207,7 @@ local Einstellungen = {
 			Stufe = 1,
 			PortalFarbe = Color3.fromRGB(255, 140, 50),
 			MonsterLeben = 90, MonsterSchaden = 9, MonsterTempo = 10, GoldProMonster = 4, BonusGold = 25,
-			Packs = 8, PackGroesse = { 3, 5 },
+			Raeume = 3, Wellen = 2, WellenGroesse = { 4, 5 }, -- 3 Räume mit je 2 Wellen
 			Widerstand = {}, -- Monster-Widerstände (z. B. { Glut = 30 })
 			Monster = {
 				{ Name = "Moderling", Rolle = "Stuermer", Farbe = Color3.fromRGB(110, 75, 55), Augen = Color3.fromRGB(255, 90, 30), Anteil = 6 },
@@ -207,19 +222,23 @@ local Einstellungen = {
 				Weg = Color3.fromRGB(72, 60, 46), WegMaterial = Enum.Material.Mud,
 				Wetter = "Staub", -- schwebender Staub, ein paar Funken von Feuern
 				Huegel = Enum.Material.Ground,
+				Wand = Color3.fromRGB(118, 110, 96), WandMaterial = Enum.Material.Cobblestone, -- alte Feldsteinmauern
 				Deko = { "Fels", "ToterBaum", "Zaun", "Grabstein", "Karren", "Galgen", "Schaedelpfahl", "Leiche" },
 				Teilchen = Color3.fromRGB(200, 190, 150),
 			},
-			Licht = { Uhrzeit = 18.3, Ambient = Color3.fromRGB(40, 38, 36), Draussen = Color3.fromRGB(70, 66, 60),
-				Nebel = Color3.fromRGB(190, 180, 160), Dichte = 0.42, Toenung = Color3.fromRGB(255, 240, 225),
-				Saettigung = -0.25, Kontrast = 0.18, Dunst = 2.2, Bodennebel = Color3.fromRGB(150, 140, 120) },
+			-- Licht: heller als früher (Marek: "zu dunkel"), aber weiter Abendstimmung.
+			-- Helligkeit = Lighting.Brightness, Belichtung = Lighting.ExposureCompensation
+			Licht = { Uhrzeit = 17.4, Ambient = Color3.fromRGB(84, 78, 70), Draussen = Color3.fromRGB(128, 120, 106),
+				Nebel = Color3.fromRGB(200, 190, 170), Dichte = 0.3, Toenung = Color3.fromRGB(255, 242, 228),
+				Saettigung = -0.12, Kontrast = 0.12, Dunst = 1.4, Bodennebel = Color3.fromRGB(165, 155, 135),
+				Helligkeit = 2.2, Belichtung = 0.25 },
 		},
 		{
 			Name = "Nebelmoor",
 			Stufe = 2,
 			PortalFarbe = Color3.fromRGB(120, 200, 160),
 			MonsterLeben = 220, MonsterSchaden = 16, MonsterTempo = 10, GoldProMonster = 9, BonusGold = 70,
-			Packs = 9, PackGroesse = { 3, 6 },
+			Raeume = 3, Wellen = 3, WellenGroesse = { 4, 6 },
 			Widerstand = { Frost = 20 },
 			Monster = {
 				{ Name = "Moorleiche", Rolle = "Stuermer", Farbe = Color3.fromRGB(70, 85, 65), Augen = Color3.fromRGB(160, 255, 140), Anteil = 5, LebenFaktor = 1.2 },
@@ -234,19 +253,21 @@ local Einstellungen = {
 				Wetter = "Regen", -- Nieselregen, Irrlichter, Wasserlöcher neben dem Weg
 				Wasser = true,
 				Huegel = Enum.Material.Ground,
+				Wand = Color3.fromRGB(86, 94, 82), WandMaterial = Enum.Material.Slate, -- moosiger Schiefer
 				Deko = { "Grabstein", "Grabstein", "ToterBaum", "Kerze", "Fels", "Schaedelpfahl", "Leiche", "ToterBaum" },
 				Teilchen = Color3.fromRGB(170, 255, 190),
 			},
-			Licht = { Uhrzeit = 20.5, Ambient = Color3.fromRGB(30, 36, 38), Draussen = Color3.fromRGB(55, 66, 70),
-				Nebel = Color3.fromRGB(140, 160, 160), Dichte = 0.55, Toenung = Color3.fromRGB(220, 240, 235),
-				Saettigung = -0.35, Kontrast = 0.2, Dunst = 3, Bodennebel = Color3.fromRGB(150, 175, 170) },
+			Licht = { Uhrzeit = 18.6, Ambient = Color3.fromRGB(66, 78, 82), Draussen = Color3.fromRGB(104, 120, 124),
+				Nebel = Color3.fromRGB(150, 170, 170), Dichte = 0.38, Toenung = Color3.fromRGB(225, 242, 238),
+				Saettigung = -0.22, Kontrast = 0.14, Dunst = 2, Bodennebel = Color3.fromRGB(160, 185, 180),
+				Helligkeit = 1.9, Belichtung = 0.3 },
 		},
 		{
 			Name = "Dunkle Höhle",
 			Stufe = 3,
 			PortalFarbe = Color3.fromRGB(110, 90, 255),
 			MonsterLeben = 450, MonsterSchaden = 26, MonsterTempo = 12, GoldProMonster = 18, BonusGold = 150,
-			Packs = 9, PackGroesse = { 4, 6 },
+			Raeume = 4, Wellen = 2, WellenGroesse = { 5, 6 },
 			Widerstand = { Frost = 30 },
 			Monster = {
 				{ Name = "Höhlengeist", Rolle = "Stuermer", Farbe = Color3.fromRGB(75, 55, 95), Augen = Color3.fromRGB(80, 220, 255), Anteil = 5, Tempo = 13 },
@@ -260,20 +281,22 @@ local Einstellungen = {
 				Weg = Color3.fromRGB(62, 60, 70), WegMaterial = Enum.Material.Rock,
 				Wetter = "Hoehle", -- Sporen und glitzernder Kristallstaub
 				Huegel = Enum.Material.Slate,
+				Wand = Color3.fromRGB(82, 76, 94), WandMaterial = Enum.Material.Rock, -- Höhlenfels
 				Deko = { "Tropfstein", "Kristall", "Fels", "Fels" },
 				Teilchen = Color3.fromRGB(120, 200, 255),
 				Decke = true,
 			},
-			Licht = { Uhrzeit = 0, Ambient = Color3.fromRGB(28, 26, 36), Draussen = Color3.fromRGB(30, 30, 45),
-				Nebel = Color3.fromRGB(60, 60, 90), Dichte = 0.5, Toenung = Color3.fromRGB(220, 225, 255),
-				Saettigung = -0.2, Kontrast = 0.22, Dunst = 1.5, Bodennebel = Color3.fromRGB(70, 70, 105) },
+			Licht = { Uhrzeit = 0, Ambient = Color3.fromRGB(72, 68, 92), Draussen = Color3.fromRGB(76, 76, 100),
+				Nebel = Color3.fromRGB(80, 80, 115), Dichte = 0.3, Toenung = Color3.fromRGB(228, 230, 255),
+				Saettigung = -0.12, Kontrast = 0.14, Dunst = 1, Bodennebel = Color3.fromRGB(85, 85, 120),
+				Helligkeit = 1.5, Belichtung = 0.45 },
 		},
 		{
 			Name = "Glutfeste",
 			Stufe = 4,
 			PortalFarbe = Color3.fromRGB(255, 50, 30),
 			MonsterLeben = 900, MonsterSchaden = 40, MonsterTempo = 13, GoldProMonster = 35, BonusGold = 300,
-			Packs = 10, PackGroesse = { 4, 7 },
+			Raeume = 4, Wellen = 3, WellenGroesse = { 5, 7 },
 			Widerstand = { Glut = 40 },
 			Monster = {
 				{ Name = "Glutdämon", Rolle = "Stuermer", Farbe = Color3.fromRGB(90, 30, 25), Augen = Color3.fromRGB(255, 200, 50), Anteil = 5, Element = "Glut" },
@@ -288,12 +311,14 @@ local Einstellungen = {
 				Weg = Color3.fromRGB(52, 44, 40), WegMaterial = Enum.Material.CrackedLava,
 				Wetter = "Asche", -- fallende Asche und aufsteigende Glut
 				Huegel = Enum.Material.Basalt,
+				Wand = Color3.fromRGB(58, 50, 48), WandMaterial = Enum.Material.Basalt, -- schwarzer Festungsstein
 				Deko = { "Basalt", "Feuerschale", "Fels", "Lavariss" },
 				Teilchen = Color3.fromRGB(255, 120, 40),
 			},
-			Licht = { Uhrzeit = 19.2, Ambient = Color3.fromRGB(45, 30, 26), Draussen = Color3.fromRGB(80, 50, 40),
-				Nebel = Color3.fromRGB(160, 100, 70), Dichte = 0.5, Toenung = Color3.fromRGB(255, 225, 205),
-				Saettigung = -0.15, Kontrast = 0.22, Dunst = 2.5, Bodennebel = Color3.fromRGB(120, 70, 55) },
+			Licht = { Uhrzeit = 18.4, Ambient = Color3.fromRGB(90, 62, 52), Draussen = Color3.fromRGB(132, 92, 74),
+				Nebel = Color3.fromRGB(175, 115, 85), Dichte = 0.34, Toenung = Color3.fromRGB(255, 230, 212),
+				Saettigung = -0.08, Kontrast = 0.15, Dunst = 1.8, Bodennebel = Color3.fromRGB(135, 85, 65),
+				Helligkeit = 2, Belichtung = 0.25 },
 		},
 	},
 }
