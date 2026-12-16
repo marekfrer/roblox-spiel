@@ -1,13 +1,19 @@
 -- Effekte.luau (ModuleScript)
--- Sichtbare Effekte, die der Server in die Welt setzt (alle Spieler sehen sie):
---   * Funken bei Treffern (Farbe je nach Schadensart)
---   * leuchtende Ringe (Wirbel, Explosionen)
---   * rote BODENWARNUNGEN vor starken Gegner-Angriffen (Kreis oder Linie, füllt sich bis zum Einschlag)
---   * Flächen am Boden (brennender Boden, Eis)
--- Schwebende Schadenszahlen gibt es bewusst nicht: Treffer spürt man an Funken, Zucken und Ton.
+-- Sichtbare Effekte im Kampf. Zwei Arten:
+--   1) SPIELWICHTIGE Effekte baut der Server selbst in die Welt (alle sehen genau dasselbe):
+--      rote BODENWARNUNGEN vor starken Gegner-Angriffen, Flächen am Boden (brennender Boden, Eis).
+--   2) SCHMUCK-Effekte (Funken, Blut, Schockwellen, Steinbrocken, Staub …) schickt der Server
+--      nur als kurze Nachricht über das RemoteEvent "Vfx" an alle Geräte. Jedes Gerät baut sie
+--      dann selbst (VfxSpieler.client.luau). Das ist viel flüssiger und entlastet den Server,
+--      so macht man das auch in großen Roblox-Spielen.
+-- Schwebende Schadenszahlen gibt es nach dem Leitfaden nicht (lassen sich in
+-- Einstellungen.Schadenszahlen einschalten).
 
 local Debris = game:GetService("Debris") -- räumt Dinge nach einer Zeit automatisch weg
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
+
+local vfxRemote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Vfx")
 
 local Effekte = {}
 
@@ -15,53 +21,119 @@ local ordner = Instance.new("Folder")
 ordner.Name = "Effekte"
 ordner.Parent = workspace
 
--- Ein unsichtbares Hilfsteil, an dem Teilchen hängen können
-local function anker(position)
-	local teil = Instance.new("Part")
-	teil.Size = Vector3.new(0.2, 0.2, 0.2)
-	teil.Transparency = 1
-	teil.Anchored = true
-	teil.CanCollide = false
-	teil.CanQuery = false
-	teil.CanTouch = false
-	teil.Position = position
-	teil.Parent = ordner
-	return teil
+-- Schickt einen Schmuck-Effekt an alle Geräte. name = welcher Effekt, danach seine Angaben.
+function Effekte.vfx(name, ...)
+	vfxRemote:FireAllClients(name, ...)
 end
 
--- Funken an einer Stelle (z. B. wo ein Schwert trifft). krit = größer und heller.
+-- Funken an einer Stelle (z. B. wo ein Geschoss einschlägt). krit = größer und heller.
 function Effekte.funken(position, farbe, krit)
-	local teil = anker(position)
-	local funken = Instance.new("ParticleEmitter")
-	funken.Texture = "rbxasset://textures/particles/sparkles_main.dds"
-	funken.Color = ColorSequence.new(farbe)
-	funken.LightEmission = 1
-	funken.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, if krit then 0.7 else 0.45), NumberSequenceKeypoint.new(1, 0) })
-	funken.Lifetime = NumberRange.new(0.2, 0.45)
-	funken.Speed = NumberRange.new(14, 26)
-	funken.SpreadAngle = Vector2.new(180, 180)
-	funken.Drag = 6
-	funken.Rate = 0
-	funken.Parent = teil
-	funken:Emit(if krit then 26 else 12)
-	local licht = Instance.new("PointLight")
-	licht.Color = farbe
-	licht.Range = if krit then 14 else 8
-	licht.Brightness = 3
-	licht.Parent = teil
-	TweenService:Create(licht, TweenInfo.new(0.25), { Brightness = 0 }):Play()
-	Debris:AddItem(teil, 0.6)
+	Effekte.vfx("Funken", position, farbe, krit == true)
 end
 
--- Lässt eine Figur kurz funkeln (z. B. nach einem Kauf)
-function Effekte.funkeln(figur)
+-- Ein Treffer an einem Monster: Funken, Blutspritzer, Element-Effekt.
+-- von = Position des Angreifers (für die Richtung der Spritzer), toetlich = der Treffer hat getötet
+function Effekte.treffer(position, farbe, krit, element, von, toetlich)
+	Effekte.vfx("Treffer", position, farbe, krit == true, element or "Koerper", von, toetlich == true)
+end
+
+-- Lässt eine Figur aufleuchten (z. B. nach einem Kauf oder Stufenaufstieg)
+function Effekte.funkeln(figur, farbe)
 	local wurzel = figur and figur:FindFirstChild("HumanoidRootPart")
 	if wurzel then
-		local funken = Instance.new("Sparkles")
-		funken.SparkleColor = Color3.fromRGB(255, 220, 60)
-		funken.Parent = wurzel
-		Debris:AddItem(funken, 1.5)
+		Effekte.vfx("Funkeln", wurzel, farbe or Color3.fromRGB(255, 220, 90))
 	end
+end
+
+-- Schockwelle, die sich am Boden ausbreitet (Wirbel, Explosionen)
+function Effekte.ring(position, radius, farbe)
+	Effekte.vfx("Ring", position, radius, farbe)
+end
+
+-- Schwerer Einschlag: Schockwelle, Staub, hochfliegende Steinbrocken, glühende Risse, Licht.
+-- (Erdstoß, Boss-Stampfer, Sprung-Landungen)
+function Effekte.einschlag(position, radius, farbe, element)
+	Effekte.vfx("Einschlag", position, radius, farbe, element or "Koerper")
+end
+
+-- Explosion eines Zaubers (Glutgeschoss): Feuerball, Rauch, Funken, Licht, kleine Schockwelle
+function Effekte.explosion(position, radius, farbe, element)
+	Effekte.vfx("Explosion", position, radius, farbe, element or "Glut")
+end
+
+-- Felsbrocken brechen nacheinander entlang einer Linie aus dem Boden (Boss-Bodenlinie)
+function Effekte.linie(cframe, breite, laenge, element)
+	Effekte.vfx("Linie", cframe, breite, laenge, element or "Koerper")
+end
+
+-- Macht ein fliegendes Geschoss hübsch: Lichtschweif, Glutfunken / Frostnebel / Blitzfunken.
+-- Die Teilchen hängen am Geschoss selbst, das der Server bewegt.
+function Effekte.geschossSchmuck(kugel, farbe, element)
+	local laenge = math.max(kugel.Size.X, kugel.Size.Y, kugel.Size.Z)
+	local a0 = Instance.new("Attachment")
+	a0.Position = Vector3.new(0, laenge * 0.3, 0)
+	a0.Parent = kugel
+	local a1 = Instance.new("Attachment")
+	a1.Position = Vector3.new(0, -laenge * 0.3, 0)
+	a1.Parent = kugel
+	local schweif = Instance.new("Trail")
+	schweif.Attachment0 = a0
+	schweif.Attachment1 = a1
+	schweif.Color = ColorSequence.new(farbe:Lerp(Color3.new(1, 1, 1), 0.5), farbe)
+	schweif.LightEmission = 1
+	schweif.LightInfluence = 0
+	schweif.Lifetime = 0.22
+	schweif.MinLength = 0.05
+	schweif.WidthScale = NumberSequence.new(1, 0)
+	schweif.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.1), NumberSequenceKeypoint.new(1, 1) })
+	schweif.FaceCamera = true
+	schweif.Parent = kugel
+
+	-- Heller Kern (leuchtet über "Bloom" weich nach)
+	local mitte = Instance.new("Attachment")
+	mitte.Parent = kugel
+	local kern = Instance.new("ParticleEmitter")
+	kern.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	kern.Color = ColorSequence.new(Color3.new(1, 1, 1), farbe)
+	kern.LightEmission = 1
+	kern.LightInfluence = 0
+	kern.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, laenge * 1.6), NumberSequenceKeypoint.new(1, laenge * 0.4) })
+	kern.Transparency = NumberSequence.new(0.2, 1)
+	kern.Lifetime = NumberRange.new(0.08, 0.12)
+	kern.Rate = 50
+	kern.Speed = NumberRange.new(0)
+	kern.LockedToPart = true
+	kern.Parent = mitte
+
+	local spur = Instance.new("ParticleEmitter")
+	spur.LightEmission = 1
+	spur.LightInfluence = 0
+	spur.Rate = 45
+	spur.SpreadAngle = Vector2.new(180, 180)
+	if element == "Glut" then
+		spur.Texture = "rbxasset://textures/particles/fire_main.dds"
+		spur.Color = ColorSequence.new(Color3.fromRGB(255, 200, 90), Color3.fromRGB(200, 50, 10))
+		spur.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, laenge * 1.1), NumberSequenceKeypoint.new(1, 0) })
+		spur.Lifetime = NumberRange.new(0.2, 0.35)
+		spur.Speed = NumberRange.new(1, 3)
+		spur.Acceleration = Vector3.new(0, 6, 0)
+	elseif element == "Frost" then
+		spur.Texture = "rbxasset://textures/particles/smoke_main.dds"
+		spur.Color = ColorSequence.new(Color3.fromRGB(220, 250, 255))
+		spur.Transparency = NumberSequence.new(0.5, 1)
+		spur.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, laenge * 0.6), NumberSequenceKeypoint.new(1, laenge * 1.6) })
+		spur.Lifetime = NumberRange.new(0.3, 0.5)
+		spur.Speed = NumberRange.new(0.5, 1.5)
+		spur.LightEmission = 0.3
+	else
+		spur.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+		spur.Color = ColorSequence.new(farbe:Lerp(Color3.new(1, 1, 1), 0.3))
+		spur.Size = NumberSequence.new(laenge * 0.35, 0)
+		spur.Lifetime = NumberRange.new(0.1, 0.25)
+		spur.Speed = NumberRange.new(4, 9)
+		spur.Drag = 4
+	end
+	spur.Parent = mitte
 end
 
 -- Flache Scheibe auf dem Boden (Zylinder liegt auf der Seite, um 90° gedreht)
@@ -79,14 +151,6 @@ local function scheibe(position, durchmesser, farbe, transparenz)
 	teil.CFrame = CFrame.new(position) * CFrame.Angles(0, 0, math.rad(90))
 	teil.Parent = ordner
 	return teil
-end
-
--- Ein leuchtender Ring, der sich vom Boden aus ausbreitet (z. B. beim Wirbelschlag)
-function Effekte.ring(position, radius, farbe)
-	local ring = scheibe(position, 1, farbe, 0.3)
-	local info = TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-	TweenService:Create(ring, info, { Size = Vector3.new(0.15, radius * 2, radius * 2), Transparency = 1 }):Play()
-	Debris:AddItem(ring, 0.4)
 end
 
 -- BODENWARNUNG: zeigt, wo gleich ein starker Angriff einschlägt.

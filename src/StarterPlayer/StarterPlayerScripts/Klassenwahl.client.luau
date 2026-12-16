@@ -73,7 +73,7 @@ for _, klasse in Einstellungen.Klassen do
 	end
 	UiStil.text(karte, {
 		Position = UDim2.fromOffset(10, 146), Size = UDim2.new(1, -20, 0, 20),
-		TextSize = 14, RichText = true, Font = Enum.Font.GothamBold, Text = table.concat(attr, "  "),
+		TextSize = 14, RichText = true, Font = Enum.Font.Merriweather, Text = table.concat(attr, "  "),
 	})
 	-- Start-Skill der Klasse
 	local start = Skills.Liste[klasse.StartSkill]

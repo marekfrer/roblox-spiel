@@ -12,7 +12,7 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local UiStil = require(ReplicatedStorage.UiStil)
-local Remotes = ReplicatedStorage:WaitForChild("Remotes")
+local Spielgefuehl = require(script.Parent:WaitForChild("Spielgefuehl"))
 
 local spieler = Players.LocalPlayer
 local kamera = workspace.CurrentCamera
@@ -37,53 +37,9 @@ ecke.Parent = punkt
 
 local warGefangen = false
 
--- KAMERAWACKELN: Wenn man getroffen wird, wackelt die Kamera kurz (stärker bei viel Schaden)
-local wackelnBis = 0
-local wackelStaerke = 0
-local function figurBeobachten(figur)
-	local humanoid = figur:WaitForChild("Humanoid")
-	local letztes = humanoid.Health
-	humanoid.HealthChanged:Connect(function(leben)
-		local verlust = letztes - leben
-		if verlust > 1 then
-			wackelnBis = os.clock() + 0.25
-			wackelStaerke = math.clamp(verlust / humanoid.MaxHealth * 3, 0.15, 0.8)
-		end
-		letztes = leben
-	end)
-end
-spieler.CharacterAdded:Connect(figurBeobachten)
-if spieler.Character then
-	task.spawn(figurBeobachten, spieler.Character)
-end
-
--- TREFFER-GEFÜHL: Wenn DU ein Monster triffst, schickt der Server "Treffer".
---   * kleines Wackeln (stärker bei kritischen und schweren Treffern)
---   * "Hitstop": bei schweren Treffern frieren die Animationen der Figur 0,06 s ein.
---     Das kennt man aus Actionspielen, es macht Schläge viel wuchtiger.
-Remotes.Treffer.OnClientEvent:Connect(function(krit, schwer)
-	local staerke = if schwer then 0.35 elseif krit then 0.22 else 0.08
-	if os.clock() > wackelnBis or staerke > wackelStaerke then
-		wackelStaerke = staerke
-	end
-	wackelnBis = os.clock() + (if schwer then 0.18 else 0.1)
-	if schwer or krit then
-		local figur = spieler.Character
-		local humanoid = figur and figur:FindFirstChildOfClass("Humanoid")
-		local animator = humanoid and humanoid:FindFirstChildOfClass("Animator")
-		if animator then
-			local spuren = animator:GetPlayingAnimationTracks()
-			for _, spur in spuren do
-				spur:AdjustSpeed(0)
-			end
-			task.delay(if schwer then 0.06 else 0.035, function()
-				for _, spur in spuren do
-					spur:AdjustSpeed(1)
-				end
-			end)
-		end
-	end
-end)
+-- KAMERAWACKELN: steckt jetzt in Spielgefuehl.luau ("Trauma"-Wackeln mit weichem Rauschen).
+-- Treffer an DIR und Treffer, die DU landest, geben Trauma (siehe Trefferfeedback.client.luau).
+local GRUND_FOV = 70
 
 -- Läuft jedes Bild direkt NACH der Kamera-Berechnung von Roblox
 RunService:BindToRenderStep("BlickRichtung", Enum.RenderPriority.Camera.Value + 1, function()
@@ -105,10 +61,13 @@ RunService:BindToRenderStep("BlickRichtung", Enum.RenderPriority.Camera.Value + 
 	end
 
 	local imLevel = spieler:GetAttribute("ImLevel") == true
-	local wackeln = Vector3.zero
-	if os.clock() < wackelnBis then
-		wackeln = Vector3.new(math.random() - 0.5, math.random() - 0.5, 0) * wackelStaerke
+	-- Wackeln (Verschiebung), Kippen um die Blickachse und kurzer Zoom-Ruck
+	local wackeln, kippen, fov = Spielgefuehl.kameraWerte()
+	if math.abs(kippen) > 0.0001 then
+		-- Nur um die Blickachse kippen: so verändert sich die Blickrichtung nicht dauerhaft
+		kamera.CFrame = kamera.CFrame * CFrame.Angles(0, 0, kippen)
 	end
+	kamera.FieldOfView = GRUND_FOV + fov
 	-- Ist ein Fenster offen (Inventar, Passivbaum …)? Dann braucht man die Maus frei.
 	local fensterOffen = UiStil.fensterOffen(spieler)
 	local fangen = imLevel and not fensterOffen

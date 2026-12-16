@@ -43,7 +43,7 @@ local links, linksTitel = seite(0, "Inventar")
 local rechts, rechtsTitel = seite(breite + 46, "Truhe")
 UiStil.text(inhalt, {
 	Position = UDim2.fromOffset(breite + 4, 24 + ZEILEN * (ZELLE + 3) / 2 - 20), Size = UDim2.fromOffset(38, 40),
-	Font = Enum.Font.GothamBold, TextSize = 22, TextColor3 = F.Rahmen, Text = "⇄",
+	Font = Enum.Font.Merriweather, TextSize = 22, TextColor3 = F.Rahmen, Text = "⇄",
 })
 UiStil.text(inhalt, {
 	AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 0, 1, 0), Size = UDim2.new(1, 0, 0, 20),

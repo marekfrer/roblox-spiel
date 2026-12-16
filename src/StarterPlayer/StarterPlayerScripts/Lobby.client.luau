@@ -95,6 +95,9 @@ RunService.RenderStepped:Connect(function()
 			versatz = math.random() * 100
 			licht:SetAttribute("Versatz", versatz)
 		end
-		licht.Brightness = basis * (0.8 + 0.15 * math.sin(zeit * 9 + versatz) + 0.1 * math.sin(zeit * 23 + versatz * 2))
+		-- math.noise = weiches Zufallsrauschen: flackert unregelmäßig wie echtes Feuer,
+		-- mit ab und zu einem kurzen "Einknicken" der Flamme
+		local flackern = math.noise(zeit * 4, versatz) * 0.25 + math.noise(zeit * 13, versatz + 50) * 0.12
+		licht.Brightness = basis * math.max(0.4, 0.9 + flackern)
 	end
 end)

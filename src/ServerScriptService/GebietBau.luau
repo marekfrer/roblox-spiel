@@ -1,6 +1,6 @@
 -- GebietBau.luau (ModuleScript)
 -- Baut die Gebiete ("Level") als WEGE durch eine düstere Landschaft:
---   * ein großer dunkler Untergrund (damit niemand herunterfällt)
+--   * ein großer Boden aus Roblox-"Terrain" (Gras, Schlamm, Fels … mit weichen Übergängen und Hügeln)
 --   * ein gewundener Weg aus mehreren Abschnitten, gesäumt von Felsen, toten Bäumen, Gräbern …
 --   * zwei Kontrollpunkte unterwegs (dort startet man nach dem Tod neu)
 --   * am Ende eine runde Boss-Arena mit einem Tor aus Nebel, das sich hinter dir schließt
@@ -164,6 +164,61 @@ function Deko.Lavariss(ordner, pos, z)
 	licht.Parent = riss
 end
 
+-- Laternenpfahl mit warmem, flackerndem Licht (wirft echte Schatten). Licht ist DER Schlüssel
+-- für düstere Stimmung: dunkle Welt, wenige warme Lichtinseln.
+function Deko.Laterne(ordner, pos, z, kalt)
+	local holz = Color3.fromRGB(40, 32, 26)
+	local schief = CFrame.Angles(z:NextNumber(-0.08, 0.08), z:NextNumber(0, 6.28), z:NextNumber(-0.08, 0.08))
+	local fuss = CFrame.new(pos) * schief
+	block({ Name = "Pfahl", Size = Vector3.new(0.6, 9, 0.6), CFrame = fuss * CFrame.new(0, 4.5, 0), Color = holz, Material = Enum.Material.Wood }, ordner)
+	block({ Name = "Arm", Size = Vector3.new(0.35, 0.35, 2.4), CFrame = fuss * CFrame.new(0, 8.6, -1), Color = holz, Material = Enum.Material.Wood, CanCollide = false }, ordner)
+	block({ Name = "Kette", Size = Vector3.new(0.08, 0.8, 0.08), CFrame = fuss * CFrame.new(0, 8, -2), Color = Color3.fromRGB(50, 48, 46), Material = Enum.Material.Metal, CanCollide = false }, ordner)
+	local gehaeuse = block({ Name = "Laterne", Size = Vector3.new(0.8, 1, 0.8), CFrame = fuss * CFrame.new(0, 7.2, -2), Color = Color3.fromRGB(35, 32, 30), Material = Enum.Material.CorrodedMetal, Transparency = 0.2, CanCollide = false }, ordner)
+	local farbe = if kalt then Color3.fromRGB(150, 220, 200) else Color3.fromRGB(255, 170, 90)
+	local flamme = block({ Name = "Flamme", Size = Vector3.new(0.35, 0.5, 0.35), CFrame = gehaeuse.CFrame, Color = farbe, Material = Enum.Material.Neon, CanCollide = false, CastShadow = false }, ordner)
+	local licht = Instance.new("PointLight")
+	licht.Color = farbe
+	licht.Range = 20
+	licht.Brightness = 1.4
+	licht.Shadows = true
+	licht.Parent = flamme
+	licht:AddTag("Flackern")
+end
+
+-- Galgen (nur Holz und ein Strick, schaurig am Wegesrand)
+function Deko.Galgen(ordner, pos, z)
+	local holz = Color3.fromRGB(48, 38, 30)
+	local fuss = CFrame.new(pos) * CFrame.Angles(0, z:NextNumber(0, 6.28), 0)
+	block({ Name = "Pfosten", Size = Vector3.new(0.9, 11, 0.9), CFrame = fuss * CFrame.new(0, 5.5, 0), Color = holz, Material = Enum.Material.Wood }, ordner)
+	block({ Name = "Balken", Size = Vector3.new(0.7, 0.7, 5), CFrame = fuss * CFrame.new(0, 10.6, -2.1), Color = holz, Material = Enum.Material.Wood }, ordner)
+	block({ Name = "Stuetze", Size = Vector3.new(0.4, 0.4, 2.6), CFrame = fuss * CFrame.new(0, 9.3, -0.9) * CFrame.Angles(math.rad(45), 0, 0), Color = holz, Material = Enum.Material.Wood, CanCollide = false }, ordner)
+	block({ Name = "Strick", Size = Vector3.new(0.12, 3, 0.12), CFrame = fuss * CFrame.new(0, 8.9, -4.2) * CFrame.Angles(0, 0, z:NextNumber(-0.1, 0.1)), Color = Color3.fromRGB(110, 95, 70), Material = Enum.Material.Fabric, CanCollide = false }, ordner)
+	block({ Name = "Schlinge", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.12, 0.9, 0.9), CFrame = fuss * CFrame.new(0, 7.2, -4.2) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(110, 95, 70), Material = Enum.Material.Fabric, CanCollide = false }, ordner)
+end
+
+-- Schädel auf einem Pfahl: eine Warnung an Wanderer
+function Deko.Schaedelpfahl(ordner, pos, z)
+	local fuss = CFrame.new(pos) * CFrame.Angles(z:NextNumber(-0.15, 0.15), z:NextNumber(0, 6.28), z:NextNumber(-0.15, 0.15))
+	block({ Name = "Pfahl", Size = Vector3.new(0.4, 5, 0.4), CFrame = fuss * CFrame.new(0, 2.5, 0), Color = Color3.fromRGB(50, 40, 32), Material = Enum.Material.Wood, CanCollide = false }, ordner)
+	local knochen = Color3.fromRGB(201, 185, 154)
+	local schaedel = block({ Name = "Schaedel", Shape = Enum.PartType.Ball, Size = Vector3.new(1.1, 1.1, 1.1), CFrame = fuss * CFrame.new(0, 5.3, 0), Color = knochen, Material = Enum.Material.Slate, CanCollide = false }, ordner)
+	block({ Name = "Kiefer", Size = Vector3.new(0.7, 0.35, 0.6), CFrame = schaedel.CFrame * CFrame.new(0, -0.5, -0.15), Color = knochen, Material = Enum.Material.Slate, CanCollide = false }, ordner)
+	for _, x in { -0.22, 0.22 } do
+		block({ Name = "Augenhoehle", Size = Vector3.new(0.25, 0.25, 0.1), CFrame = schaedel.CFrame * CFrame.new(x, 0.05, -0.52), Color = Color3.fromRGB(15, 10, 10), Material = Enum.Material.SmoothPlastic, CanCollide = false }, ordner)
+	end
+end
+
+-- Eingewickelte Leiche am Wegesrand
+function Deko.Leiche(ordner, pos, z)
+	local dreh = CFrame.new(pos) * CFrame.Angles(0, z:NextNumber(0, 6.28), 0)
+	local tuch = Color3.fromRGB(95, 85, 70):Lerp(Color3.fromRGB(60, 50, 40), z:NextNumber())
+	block({ Name = "Leichentuch", Size = Vector3.new(1.6, 0.9, 5), CFrame = dreh * CFrame.new(0, 0.45, 0) * CFrame.Angles(0, 0, z:NextNumber(-0.15, 0.15)), Color = tuch, Material = Enum.Material.Fabric, CanCollide = false }, ordner)
+	block({ Name = "Kopfende", Shape = Enum.PartType.Ball, Size = Vector3.new(1.3, 1.1, 1.3), CFrame = dreh * CFrame.new(0, 0.55, -2.6), Color = tuch, Material = Enum.Material.Fabric, CanCollide = false }, ordner)
+	for _, zpos in { -1.2, 0.6, 1.8 } do
+		block({ Name = "Schnur", Size = Vector3.new(1.7, 0.95, 0.15), CFrame = dreh * CFrame.new(0, 0.46, zpos), Color = Color3.fromRGB(60, 50, 38), Material = Enum.Material.Fabric, CanCollide = false }, ordner)
+	end
+end
+
 -- Kleine Dinge auf dem Weg (nur Deko, man läuft hindurch)
 local function knochen(ordner, pos, z)
 	for _ = 1, z:NextInteger(2, 4) do
@@ -190,10 +245,15 @@ function GebietBau.bauen(nummer, L)
 	ordner.Name = "Gebiet" .. nummer
 	ordner.Parent = workspace
 
-	-- Untergrund: groß und dunkel, mit unsichtbaren Wänden außen herum
+	-- BODEN aus Terrain: Roblox' Gelände sieht viel natürlicher aus als flache Teile
+	-- (weiche Übergänge zwischen Gras, Schlamm und Fels, Gras wiegt sich im Wind).
+	-- Die Farbe gilt für das ganze Spiel je Material, deshalb hat jedes Gebiet eigene Materialien.
+	local terrain = workspace.Terrain
 	local groesse = 700
 	local mitteUntergrund = o + Vector3.new(0, 0, 60)
-	block({ Name = "Untergrund", Size = Vector3.new(groesse, 4, groesse), Position = mitteUntergrund - Vector3.new(0, 2, 0), Color = a.Boden, Material = a.BodenMaterial }, ordner)
+	terrain:SetMaterialColor(a.BodenMaterial, a.Boden)
+	terrain:SetMaterialColor(a.WegMaterial, a.Weg)
+	terrain:FillBlock(CFrame.new(mitteUntergrund - Vector3.new(0, 6, 0)), Vector3.new(groesse, 12, groesse), a.BodenMaterial)
 	for _, w in {
 		{ Vector3.new(0, 20, groesse / 2), Vector3.new(groesse, 40, 2) }, { Vector3.new(0, 20, -groesse / 2), Vector3.new(groesse, 40, 2) },
 		{ Vector3.new(groesse / 2, 20, 0), Vector3.new(2, 40, groesse) }, { Vector3.new(-groesse / 2, 20, 0), Vector3.new(2, 40, groesse) },
@@ -222,26 +282,17 @@ function GebietBau.bauen(nummer, L)
 	local letzteRichtung = (punkte[#punkte] - punkte[#punkte - 1]).Unit
 	local arenaMitte = punkte[#punkte] + letzteRichtung * (ARENA_RADIUS + 6)
 
-	-- Wegstücke (etwas heller als der Untergrund) und runde Stücke an den Knicken
-	local function wegStueck(von, bis)
+	-- Der WEG wird ins Terrain "gemalt": Die oberste Schicht bekommt das Weg-Material.
+	-- Die Ränder verlaufen dadurch weich ins Gras/den Fels, wie ein ausgetretener Pfad.
+	local function wegStueck(von, bis, breite)
 		local laenge = (bis - von).Magnitude
-		block({
-			Name = "Weg",
-			Size = Vector3.new(WEG_BREITE, 0.4, laenge + 4),
-			CFrame = CFrame.lookAt((von + bis) / 2, bis) + Vector3.new(0, 0.2, 0),
-			Color = a.Weg,
-			Material = a.WegMaterial,
-		}, ordner)
+		terrain:FillBlock(CFrame.lookAt((von + bis) / 2, bis) - Vector3.new(0, 2, 0), Vector3.new(breite, 4, laenge + 4), a.WegMaterial)
 	end
 	for i = 1, #punkte - 1 do
-		wegStueck(punkte[i], punkte[i + 1])
-		block({
-			Name = "WegKnick", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.4, WEG_BREITE, WEG_BREITE),
-			CFrame = CFrame.new(punkte[i + 1] + Vector3.new(0, 0.2, 0)) * CFrame.Angles(0, 0, math.rad(90)),
-			Color = a.Weg, Material = a.WegMaterial,
-		}, ordner)
+		wegStueck(punkte[i], punkte[i + 1], WEG_BREITE - 6)
+		terrain:FillCylinder(CFrame.new(punkte[i + 1] - Vector3.new(0, 2, 0)), 4, (WEG_BREITE - 6) / 2, a.WegMaterial)
 	end
-	wegStueck(punkte[#punkte], arenaMitte - letzteRichtung * ARENA_RADIUS)
+	wegStueck(punkte[#punkte], arenaMitte - letzteRichtung * ARENA_RADIUS, WEG_BREITE - 6)
 
 	-- Ränder: Felsen und Deko links und rechts des Weges (bilden Wände)
 	local dekoOrdner = Instance.new("Folder")
@@ -291,6 +342,48 @@ function GebietBau.bauen(nummer, L)
 			end
 		end
 	end
+	-- HÜGEL abseits des Weges: halb im Boden steckende Kugeln aus Terrain geben dem Land Form
+	for _ = 1, 90 do
+		local p = mitteUntergrund + Vector3.new(z:NextNumber(-300, 300), 0, z:NextNumber(-300, 300))
+		local r = z:NextNumber(8, 22)
+		local naechster = math.huge
+		for i = 1, #punkte - 1 do
+			local s, e = punkte[i], punkte[i + 1]
+			local d = e - s
+			local t = math.clamp((p - s):Dot(d) / d:Dot(d), 0, 1)
+			naechster = math.min(naechster, (p - (s + d * t)).Magnitude)
+		end
+		naechster = math.min(naechster, (p - arenaMitte).Magnitude - ARENA_RADIUS)
+		if naechster > WEG_BREITE / 2 + r + 4 then
+			terrain:FillBall(p - Vector3.new(0, r * z:NextNumber(0.45, 0.7), 0), r, a.Huegel or a.BodenMaterial)
+		end
+	end
+	-- WASSERLÖCHER im Moor (spiegeln das Licht der Laternen)
+	if a.Wasser then
+		for i = 1, #punkte - 1 do
+			local s, e = punkte[i], punkte[i + 1]
+			local richtung = (e - s).Unit
+			local seite = Vector3.new(-richtung.Z, 0, richtung.X)
+			for _, vorzeichen in { -1, 1 } do
+				if z:NextNumber() < 0.7 then
+					local r = z:NextNumber(5, 9)
+					local p = (s + e) / 2 + seite * vorzeichen * (WEG_BREITE / 2 + r + z:NextNumber(3, 8))
+					terrain:FillCylinder(CFrame.new(p - Vector3.new(0, 1.5, 0)), 3, r, Enum.Material.Water)
+				end
+			end
+		end
+	end
+	-- LATERNEN am Wegrand (abwechselnd links und rechts) – in der Höhle hängen stattdessen Fackeln
+	if not a.Decke then
+		for i = 1, #punkte - 1 do
+			local s, e = punkte[i], punkte[i + 1]
+			local richtung = (e - s).Unit
+			local seite = Vector3.new(-richtung.Z, 0, richtung.X)
+			local vorzeichen = if i % 2 == 0 then 1 else -1
+			Deko.Laterne(dekoOrdner, (s + e) / 2 + seite * vorzeichen * (WEG_BREITE / 2 - 1), z, a.Wasser)
+		end
+	end
+
 	-- Fackeln in der Höhle, damit man etwas sieht
 	if a.Decke then
 		for i = 1, #punkte do
@@ -299,22 +392,8 @@ function GebietBau.bauen(nummer, L)
 		end
 	end
 
-	-- Schwebende Teilchen (Staub, Glut, Irrlichter) über dem ganzen Gebiet
-	local himmel = block({
-		Name = "Teilchenquelle", Size = Vector3.new(400, 1, 500), Position = o + Vector3.new(0, 22, 80),
-		Transparency = 1, CanCollide = false, CanTouch = false, CanQuery = false,
-	}, ordner)
-	local teilchen = Instance.new("ParticleEmitter")
-	teilchen.Texture = "rbxasset://textures/particles/sparkles_main.dds"
-	teilchen.Color = ColorSequence.new(a.Teilchen)
-	teilchen.LightEmission = 0.8
-	teilchen.Size = NumberSequence.new(0.18)
-	teilchen.Lifetime = NumberRange.new(8, 12)
-	teilchen.Rate = 120
-	teilchen.Speed = NumberRange.new(0.5, 1.5)
-	teilchen.SpreadAngle = Vector2.new(180, 180)
-	teilchen.EmissionDirection = Enum.NormalId.Bottom
-	teilchen.Parent = himmel
+	-- Schwebende Teilchen, Regen, Asche und Bodennebel macht jetzt jedes Gerät selbst rund um
+	-- die Kamera (Umgebung.client.luau). Das sieht dichter aus und kostet viel weniger.
 
 	-- KONTROLLPUNKTE (bei Knoten 3 und 6): ein Runenstein am Wegrand
 	local kontrollpunkte = {}

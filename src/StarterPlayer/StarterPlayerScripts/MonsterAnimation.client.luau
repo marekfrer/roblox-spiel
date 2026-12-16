@@ -1,36 +1,49 @@
 -- MonsterAnimation.client.luau
--- Bewegt die Monster auf dem Gerät des Spielers, damit sie lebendig wirken:
---   * Erscheinen: blenden sich mit einer Rauchwolke ein
---   * Gehen: Arme schwingen, Kopf wippt (je schneller, desto stärker)
---   * Stehen: leichtes "Atmen"
---   * Angriff: erst AUSHOLEN (Arme weit zurück, roter Umriss = "Achtung, gleich kommt was!"),
---     dann zuschlagen. Wer das Ausholen sieht, kann rechtzeitig wegrollen.
---   * Treffer: blitzen kurz weiß auf
+-- Bewegt die Monster auf dem Gerät des Spielers, damit sie lebendig und bedrohlich wirken:
+--   * Erscheinen: kriechen aus dem Boden (mit Staub), blenden sich dabei ein
+--   * Gehen: Beine schreiten, Arme schwingen gegengleich, der Rumpf wippt und beugt sich nach vorne
+--   * Stehen: geduckte Lauerhaltung, Atmen, Kopf schaut sich um (je nach Rolle anders)
+--   * Angriff: erst deutliches AUSHOLEN (roter Umriss = "Achtung, gleich kommt was!"),
+--     dann ein schneller Schlag mit dem ganzen Körper. Je nach Art: Schlag, Stampfer, Wurf, Ruf, Sprung.
+--     Wer das Ausholen sieht, kann rechtzeitig wegrollen.
+--   * Treffer: blitzen kurz weiß auf und ZUCKEN vom Treffer weg (Feder, die zurückschwingt)
 --   * Zustände: Brennt (Flammen), Unterkühlt (bläulich), Eingefroren (Eis, steif),
 --     Geschockt (Funken), Betäubt (Sterne über dem Kopf), Erschöpft (Boss leuchtet golden)
---   * Sterben je nach Element: Frost = zerspringt in Eissplitter, Glut = zerfällt zu Asche,
---     Sturm = Blitz und weg, sehr viel Schaden = zerplatzt in Stücke, sonst sackt es zusammen
+--   * Sterben je nach Element:
+--       Körper  = fällt als schlaffe Leiche ("Ragdoll") vom Treffer weg um und bleibt kurz liegen
+--       Glut    = verkohlt, glüht und zerfällt zu Asche
+--       Frost   = gefriert und zerspringt in Eissplitter
+--       Sturm   = Blitz, die Leiche raucht
+--       sehr viel Schaden = zerplatzt in Stücke
 --
--- So funktioniert es: Jedes Monster hat Gelenke (Motor6D) für Kopf und Arme.
+-- So funktioniert es: Jedes Monster hat Gelenke (Motor6D) für Rumpf, Kopf, Arme und Beine.
 -- Wir verändern jedes Bild deren "Transform" (eine zusätzliche Drehung/Verschiebung).
 -- Das passiert nur hier auf dem Gerät, deshalb ist es ganz flüssig.
+-- Die Uhr kommt aus Spielgefuehl: Bei einem Hitstop frieren auch die Monster kurz ein.
 
 local CollectionService = game:GetService("CollectionService")
 local Debris = game:GetService("Debris")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local Einstellungen = require(ReplicatedStorage.Einstellungen)
+local Spielgefuehl = require(script.Parent:WaitForChild("Spielgefuehl"))
 
-local AUSHOLEN = Einstellungen.MonsterAusholZeit -- so lange holt ein Monster aus, bevor es trifft
+local spieler = Players.LocalPlayer
+local rad = math.rad
 
 local monster = {} -- monster[model] = { Daten für die Animation }
 
--- Ordner für Effekte, die nur dieser Spieler sieht (Splitter, Asche …)
+-- Ordner für Effekte, die nur dieser Spieler sieht (Splitter, Asche, Leichen …)
 local lokal = Instance.new("Folder")
 lokal.Name = "LokaleEffekte"
 lokal.Parent = workspace
+
+local function R(x, y, z)
+	return CFrame.Angles(rad(x or 0), rad(y or 0), rad(z or 0))
+end
 
 -- Kurze Wolke an einem Teil
 local function wolke(teil, farbe, anzahl, textur, groesse)
@@ -42,10 +55,11 @@ local function wolke(teil, farbe, anzahl, textur, groesse)
 	w.Lifetime = NumberRange.new(0.6, 1.2)
 	w.Speed = NumberRange.new(2, 6)
 	w.SpreadAngle = Vector2.new(180, 180)
+	w.Rotation = NumberRange.new(0, 360)
 	w.Rate = 0 -- nicht dauernd, nur einmal ausstoßen
 	w.Parent = teil
 	w:Emit(anzahl)
-	Debris:AddItem(w, 2)
+	Debris:AddItem(w, 2.5)
 end
 
 -- Splitter / Stücke, die auseinanderfliegen (nur auf diesem Gerät)
@@ -60,7 +74,7 @@ local function splitter(mitte, farbe, anzahl, material, groesse)
 		s.CanCollide = true
 		s.CanQuery = false
 		s.CanTouch = false
-		s.CollisionGroup = "Monster" -- fliegen nicht gegen Spieler
+		s.CollisionGroup = "Monster" -- fliegen nicht gegen Spieler, die gerade rollen
 		s.Parent = lokal
 		s.AssemblyLinearVelocity = Vector3.new(math.random() - 0.5, 0.8 + math.random(), math.random() - 0.5) * 30
 		s.AssemblyAngularVelocity = Vector3.new(math.random(), math.random(), math.random()) * 10
@@ -84,11 +98,179 @@ local function sterneBauen(kopf)
 	text.Text = "✦  ✦  ✦"
 	text.TextColor3 = Color3.fromRGB(255, 225, 90)
 	text.TextScaled = true
-	text.Font = Enum.Font.GothamBold
+	text.Font = Enum.Font.Merriweather
 	text.Parent = schild
 	return schild, text
 end
 
+---------------------------------------------------------------------
+-- LEICHEN ("Ragdoll"): eine Kopie des Monsters, deren Gelenke zu lockeren Kugelgelenken werden.
+-- Die Physik lässt sie dann von selbst umfallen. Nur auf diesem Gerät, höchstens 10 gleichzeitig.
+---------------------------------------------------------------------
+local leichen = {}
+
+local function leicheBauen(model, weg, art)
+	if not Einstellungen.Leichen then
+		return nil
+	end
+	local ok, kopie = pcall(function()
+		return model:Clone()
+	end)
+	if not ok or not kopie then
+		return nil
+	end
+	kopie:RemoveTag("Monster") -- sonst hielte dieses Skript die Leiche für ein neues Monster
+	kopie.Name = "Leiche"
+	for _, ding in kopie:GetDescendants() do
+		if ding:IsA("Humanoid") or ding:IsA("BillboardGui") or ding:IsA("Highlight") or ding:IsA("Fire")
+			or ding:IsA("ParticleEmitter") or ding:IsA("Light") or ding:IsA("Sound") or ding:IsA("Sparkles") then
+			ding:Destroy()
+		end
+	end
+	local wurzel = kopie:FindFirstChild("HumanoidRootPart")
+	local rumpf = kopie:FindFirstChild("Rumpf")
+	if not wurzel then
+		kopie:Destroy()
+		return nil
+	end
+	-- Gelenke ersetzen: Motor6D (fest angetrieben) → Kugelgelenk (locker, mit Grenzen)
+	for _, motor in kopie:GetDescendants() do
+		if motor:IsA("Motor6D") and motor.Part0 and motor.Part1 then
+			if motor.Name == "RumpfGelenk" then
+				local fest = Instance.new("WeldConstraint")
+				fest.Part0 = motor.Part0
+				fest.Part1 = motor.Part1
+				fest.Parent = motor.Part1
+			else
+				local a0 = Instance.new("Attachment")
+				a0.CFrame = motor.C0
+				a0.Parent = motor.Part0
+				local a1 = Instance.new("Attachment")
+				a1.CFrame = motor.C1
+				a1.Parent = motor.Part1
+				local kugel = Instance.new("BallSocketConstraint")
+				kugel.Attachment0 = a0
+				kugel.Attachment1 = a1
+				kugel.LimitsEnabled = true
+				kugel.UpperAngle = 55
+				kugel.TwistLimitsEnabled = true
+				kugel.TwistLowerAngle = -25
+				kugel.TwistUpperAngle = 25
+				kugel.Parent = motor.Part1
+			end
+			motor:Destroy()
+		end
+	end
+	for _, teil in kopie:GetDescendants() do
+		if teil:IsA("BasePart") then
+			teil.Anchored = false
+			teil.LocalTransparencyModifier = 0
+			teil.CanQuery = false
+			teil.CanTouch = false
+			teil.CollisionGroup = "Monster"
+			-- Nur die großen Körperteile stoßen an (der unsichtbare Kasten und Kleinkram nicht)
+			local gross = teil.Name == "Rumpf" or teil.Name == "Head" or teil.Name == "ArmL" or teil.Name == "ArmR"
+				or teil.Name == "LegL" or teil.Name == "LegR"
+			teil.CanCollide = gross
+			if teil == wurzel then
+				teil.Transparency = 1
+				teil.CanCollide = false
+			end
+			if art == "verkohlt" and teil ~= wurzel and teil.Material ~= Enum.Material.Neon then
+				TweenService:Create(teil, TweenInfo.new(0.6), { Color = Color3.fromRGB(28, 22, 20) }):Play()
+				teil.Material = Enum.Material.Basalt
+			elseif teil.Material == Enum.Material.Neon and (teil.Name == "Auge" or teil.Name == "Kugel" or teil.Name == "StabKristall") then
+				-- Augen erlöschen
+				TweenService:Create(teil, TweenInfo.new(0.5), { Color = Color3.fromRGB(30, 25, 25) }):Play()
+				teil.Material = Enum.Material.SmoothPlastic
+			end
+		end
+	end
+	kopie.Parent = lokal
+	-- Schubs vom Treffer weg und nach hinten kippen
+	local schubs = weg * 16 + Vector3.new(0, 9, 0)
+	for _, teil in kopie:GetDescendants() do
+		if teil:IsA("BasePart") then
+			teil.AssemblyLinearVelocity = schubs + Vector3.new(math.random() - 0.5, 0, math.random() - 0.5) * 4
+		end
+	end
+	if rumpf then
+		local achse = Vector3.yAxis:Cross(weg)
+		rumpf.AssemblyAngularVelocity = achse * 7 + Vector3.new(0, (math.random() - 0.5) * 4, 0)
+	end
+	table.insert(leichen, kopie)
+	if #leichen > 10 then
+		local alt = table.remove(leichen, 1)
+		if alt.Parent then
+			alt:Destroy()
+		end
+	end
+	return kopie
+end
+
+-- Leiche nach einer Weile im Boden versinken lassen
+local function leicheVerschwinden(kopie, nach)
+	task.delay(nach, function()
+		if not kopie.Parent then
+			return
+		end
+		for _, teil in kopie:GetDescendants() do
+			if teil:IsA("BasePart") then
+				teil.Anchored = true
+				teil.CanCollide = false
+				TweenService:Create(teil, TweenInfo.new(1.5, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+					CFrame = teil.CFrame - Vector3.new(0, 2.5, 0),
+					Transparency = 1,
+				}):Play()
+			end
+		end
+		Debris:AddItem(kopie, 1.6)
+	end)
+end
+
+-- Verkohlte Leiche zerfällt nach kurzer Zeit zu Asche
+local function zuAscheZerfallen(kopie, nach)
+	task.delay(nach, function()
+		if not kopie.Parent then
+			return
+		end
+		local mitte = kopie:GetPivot().Position
+		local anker = Instance.new("Part")
+		anker.Anchored = true
+		anker.CanCollide = false
+		anker.CanQuery = false
+		anker.Transparency = 1
+		anker.Size = Vector3.new(3, 1, 3)
+		anker.Position = mitte
+		anker.Parent = lokal
+		Debris:AddItem(anker, 3)
+		wolke(anker, Color3.fromRGB(60, 55, 50), 25, nil, 1.5)
+		local glut = Instance.new("ParticleEmitter")
+		glut.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+		glut.Color = ColorSequence.new(Color3.fromRGB(255, 140, 40))
+		glut.LightEmission = 1
+		glut.Size = NumberSequence.new(0.3, 0)
+		glut.Lifetime = NumberRange.new(0.8, 1.6)
+		glut.Speed = NumberRange.new(1, 3)
+		glut.Acceleration = Vector3.new(0, 5, 0)
+		glut.SpreadAngle = Vector2.new(180, 180)
+		glut.Shape = Enum.ParticleEmitterShape.Box
+		glut.Rate = 0
+		glut.Parent = anker
+		glut:Emit(40)
+		for _, teil in kopie:GetDescendants() do
+			if teil:IsA("BasePart") then
+				teil.Anchored = true
+				TweenService:Create(teil, TweenInfo.new(0.5), { Transparency = 1, Size = teil.Size * 0.6 }):Play()
+			end
+		end
+		Debris:AddItem(kopie, 0.6)
+	end)
+end
+
+---------------------------------------------------------------------
+-- MONSTER AUFNEHMEN
+---------------------------------------------------------------------
 local function hinzufuegen(model)
 	local wurzel = model:WaitForChild("HumanoidRootPart", 5)
 	local humanoid = model:WaitForChild("Humanoid", 5)
@@ -96,19 +278,31 @@ local function hinzufuegen(model)
 		return
 	end
 	local kopfTeil = model:FindFirstChild("Kopf") or model:FindFirstChild("Head") or wurzel
+	local jetzt = Spielgefuehl.jetzt()
 	local daten = {
 		wurzel = wurzel,
 		humanoid = humanoid,
+		rumpf = wurzel:WaitForChild("RumpfGelenk", 2),
 		kopf = wurzel:WaitForChild("HeadGelenk", 5),
 		armL = wurzel:WaitForChild("ArmLGelenk", 5),
 		armR = wurzel:WaitForChild("ArmRGelenk", 5),
-		start = os.clock(),
+		beinL = wurzel:FindFirstChild("LegLGelenk"),
+		beinR = wurzel:FindFirstChild("LegRGelenk"),
+		groesse = wurzel.Size.Y / 4,
+		rolle = model:GetAttribute("Rolle") or "Stuermer",
+		boss = model:GetAttribute("Boss") == true,
+		start = jetzt,
 		versatz = math.random() * 10, -- damit nicht alle Monster im Gleichtakt wackeln
+		schrittPhase = math.random() * 6,
 		angriff = -100,
+		angriffArt = "Schlag",
+		angriffDauer = Einstellungen.MonsterAusholZeit,
 		blitz = -100,
 		tot = nil,
 		teile = {},
-		farben = {},
+		zucken = Vector3.zero, -- Treffer-Feder (x = nach hinten, z = seitlich)
+		zuckenTempo = Vector3.zero,
+		blick = 0,
 	}
 	for _, teil in model:GetDescendants() do
 		if teil:IsA("BasePart") then
@@ -117,7 +311,8 @@ local function hinzufuegen(model)
 		end
 	end
 	monster[model] = daten
-	wolke(wurzel, Color3.fromRGB(40, 30, 40), 25)
+	-- Staub, wo es aus dem Boden kriecht
+	wolke(wurzel, Color3.fromRGB(55, 45, 40), 20, nil, 1.5)
 
 	-- EIN Umriss pro Monster für alles (Elite-Farbe, Treffer-Blitz, Zustände).
 	-- Roblox erlaubt nur wenige Umrisse gleichzeitig, deshalb teilen sich alle Effekte einen.
@@ -156,28 +351,53 @@ local function hinzufuegen(model)
 	daten.funken = funken
 	daten.sterne, daten.sterneText = sterneBauen(kopfTeil)
 
-	-- Angriff: Der Server schreibt den Zeitpunkt ins Attribut "Angriff" (Beginn des Ausholens)
+	-- Angriff: Der Server schreibt den Zeitpunkt ins Attribut "Angriff" (Beginn des Ausholen),
+	-- dazu Art und Dauer (MonsterBauer.angriffZeigen)
 	model:GetAttributeChangedSignal("Angriff"):Connect(function()
-		daten.angriff = os.clock()
+		daten.angriff = Spielgefuehl.jetzt()
+		daten.angriffArt = model:GetAttribute("AngriffArt") or "Schlag"
+		daten.angriffDauer = model:GetAttribute("AngriffDauer") or Einstellungen.MonsterAusholZeit
 	end)
 
 	-- Treffer und Tod erkennen wir an den Lebenspunkten
 	local letzteLeben = humanoid.Health
 	humanoid.HealthChanged:Connect(function(leben)
-		if leben < letzteLeben then
+		local verlust = letzteLeben - leben
+		-- Von wo kam der Treffer? Meistens vom eigenen Spieler (der steht am nächsten).
+		local weg = Vector3.new(0, 0, 0)
+		local meine = spieler.Character and spieler.Character:FindFirstChild("HumanoidRootPart")
+		if meine then
+			local d = wurzel.Position - meine.Position
+			d = Vector3.new(d.X, 0, d.Z)
+			if d.Magnitude > 0.1 then
+				weg = d.Unit
+			end
+		end
+		if verlust > 0 then
 			daten.blitz = os.clock()
+			-- ZUCKEN: Stoß in die Feder, vom Treffer weg (in Monster-Richtung umgerechnet)
+			local anteil = math.clamp(verlust / math.max(1, humanoid.MaxHealth), 0, 1)
+			local lokalWeg = wurzel.CFrame:VectorToObjectSpace(if weg.Magnitude > 0 then weg else -wurzel.CFrame.LookVector)
+			local kraft = (if daten.boss then 4 else 10) + anteil * 60
+			daten.zuckenTempo += Vector3.new(lokalWeg.Z, 0, -lokalWeg.X) * kraft
 		end
 		if leben <= 0 and not daten.tot then
-			daten.tot = os.clock()
+			daten.tot = Spielgefuehl.jetzt()
 			daten.todArt = model:GetAttribute("TodElement") or "Koerper"
+			if daten.todArt == "Eis" then
+				daten.todArt = "Frost"
+			end
 			if (model:GetAttribute("Ueberschuss") or 0) > 0.6 then
 				daten.todArt = "Zerplatzt"
 			end
 			local mitte = wurzel.Position
-			local farbe = (daten.teile[1] and daten.teile[1].Color) or Color3.fromRGB(80, 60, 50)
+			local farbe = model:FindFirstChild("Rumpf") and model.Rumpf.Color or wurzel.Color
 			feuer.Enabled = false
 			funken.Enabled = false
 			daten.sterne.Enabled = false
+			if weg.Magnitude < 0.1 then
+				weg = -wurzel.CFrame.LookVector
+			end
 			if daten.todArt == "Zerplatzt" then
 				splitter(mitte, farbe, 14, Enum.Material.SmoothPlastic, 0.9)
 				wolke(wurzel, Color3.fromRGB(90, 10, 10), 20)
@@ -187,7 +407,7 @@ local function hinzufuegen(model)
 					wolke(wurzel, Color3.fromRGB(220, 250, 255), 15)
 				end)
 			elseif daten.todArt == "Glut" then
-				wolke(wurzel, Color3.fromRGB(40, 30, 25), 35)
+				local kopie = leicheBauen(model, weg, "verkohlt")
 				local glut = Instance.new("ParticleEmitter")
 				glut.Texture = "rbxasset://textures/particles/sparkles_main.dds"
 				glut.Color = ColorSequence.new(Color3.fromRGB(255, 140, 40))
@@ -197,9 +417,15 @@ local function hinzufuegen(model)
 				glut.Speed = NumberRange.new(1, 4)
 				glut.Acceleration = Vector3.new(0, 6, 0)
 				glut.SpreadAngle = Vector2.new(180, 180)
-				glut.Rate = 0
-				glut.Parent = wurzel
-				glut:Emit(40)
+				glut.Rate = if kopie then 25 else 0
+				local traeger = (kopie and kopie:FindFirstChild("Rumpf")) or wurzel
+				glut.Parent = traeger
+				glut:Emit(30)
+				if kopie then
+					zuAscheZerfallen(kopie, 1.6)
+				else
+					wolke(wurzel, Color3.fromRGB(40, 30, 25), 35)
+				end
 			elseif daten.todArt == "Sturm" then
 				local licht = Instance.new("PointLight")
 				licht.Color = Color3.fromRGB(190, 220, 255)
@@ -209,8 +435,27 @@ local function hinzufuegen(model)
 				TweenService:Create(licht, TweenInfo.new(0.4), { Brightness = 0 }):Play()
 				funken.Rate = 0
 				funken:Emit(40)
+				local kopie = leicheBauen(model, weg, "verkohlt")
+				if kopie then
+					-- raucht noch ein wenig
+					local rauch = Instance.new("ParticleEmitter")
+					rauch.Texture = "rbxasset://textures/particles/smoke_main.dds"
+					rauch.Color = ColorSequence.new(Color3.fromRGB(70, 70, 75))
+					rauch.Transparency = NumberSequence.new(0.6, 1)
+					rauch.Size = NumberSequence.new(1, 3)
+					rauch.Lifetime = NumberRange.new(1, 2)
+					rauch.Speed = NumberRange.new(1, 2)
+					rauch.Rate = 6
+					rauch.Parent = kopie:FindFirstChild("Rumpf") or kopie.PrimaryPart
+					leicheVerschwinden(kopie, Einstellungen.LeichenDauer or 6)
+				end
 			else
-				wolke(wurzel, Color3.fromRGB(20, 15, 20), 40)
+				local kopie = leicheBauen(model, weg)
+				if kopie then
+					leicheVerschwinden(kopie, Einstellungen.LeichenDauer or 6)
+				else
+					wolke(wurzel, Color3.fromRGB(20, 15, 20), 40)
+				end
 			end
 		end
 		letzteLeben = leben
@@ -230,10 +475,69 @@ local function aktiv(model, name, jetzt)
 	return (model:GetAttribute(name) or 0) > jetzt
 end
 
--- Gelenk-Animation und Zustände: läuft vor jeder Physik-Berechnung
-RunService.Stepped:Connect(function()
-	local jetzt = os.clock()
+---------------------------------------------------------------------
+-- ANGRIFFS-POSEN
+-- a = Sekunden seit Beginn des Ausholens, D = Dauer des Ausholens (bis zum Treffer).
+-- Gibt eine Tabelle mit Posen zurück und ob gerade ausgeholt wird (für den roten Umriss).
+---------------------------------------------------------------------
+local SCHLAG_ZEIT = 0.18 -- so schnell kommt der Schlag nach dem Ausholen
+local ERHOLUNG = 0.4 -- danach zurück in die normale Haltung
+
+local function angriffsPose(art, a, D)
+	local p = {}
+	local holtAus = a < D
+	-- k: wie weit das Ausholen ist (langsam), s: wie weit der Schlag ist (schnell), e: Erholung
+	local k = math.clamp(a / D, 0, 1)
+	k = math.sin(k * math.pi / 2) -- langsam ins Ausholen hinein, oben "hängen" (Spannung!)
+	local s = math.clamp((a - D) / SCHLAG_ZEIT, 0, 1)
+	s = 1 - (1 - s) ^ 3
+	local e = math.clamp((a - D - SCHLAG_ZEIT) / ERHOLUNG, 0, 1)
+	e = e * e * (3 - 2 * e)
+	local function mix(ausgeholt, geschlagen)
+		-- erst zur ausgeholten Pose, dann zur Schlag-Pose, dann (über das Gewicht) zurück
+		return CFrame.identity:Lerp(ausgeholt, k):Lerp(geschlagen, s)
+	end
+	if art == "Wurf" then
+		p.armR = mix(R(-70, 0, 20), R(120, 0, -10))
+		p.armL = mix(R(40, 0, -20), R(-20, 0, -15))
+		p.rumpf = mix(R(8, -35, 0), R(-14, 28, 0))
+		p.kopf = mix(R(-5, 25, 0), R(5, -20, 0))
+	elseif art == "Ruf" then
+		p.armR = mix(R(165, 0, 25), R(170, 0, 45))
+		p.armL = mix(R(165, 0, -25), R(170, 0, -45))
+		p.rumpf = mix(R(16, 0, 0), R(22, 0, 0))
+		p.kopf = mix(R(-25, 0, 0), R(-35, 0, 0))
+	elseif art == "Stampfer" or art == "Sprung" then
+		p.armR = mix(R(170, 0, 15), R(-10, 0, 25))
+		p.armL = mix(R(170, 0, -15), R(-10, 0, -25))
+		p.rumpf = mix(CFrame.new(0, -0.4, 0) * R(18, 0, 0), CFrame.new(0, -0.9, 0) * R(-32, 0, 0))
+		p.kopf = mix(R(-15, 0, 0), R(20, 0, 0))
+		p.beinL = mix(R(-15, 0, -8), R(25, 0, -15))
+		p.beinR = mix(R(-15, 0, 8), R(-25, 0, 15))
+	else -- "Schlag": mit beiden Klauen von oben schräg nach unten
+		p.armR = mix(R(165, 0, 30), R(10, 0, -25))
+		p.armL = mix(R(150, 0, -20), R(25, 0, 25))
+		p.rumpf = mix(R(14, -22, 0), R(-30, 18, 0))
+		p.kopf = mix(R(-12, 15, 0), R(18, -10, 0))
+		p.beinL = mix(R(-10, 0, 0), R(-25, 0, 0))
+		p.beinR = mix(R(10, 0, 0), R(30, 0, 0))
+	end
+	return p, holtAus, 1 - e
+end
+
+---------------------------------------------------------------------
+-- JEDES BILD: Gelenk-Animation und Zustände (läuft vor der Physik-Berechnung)
+---------------------------------------------------------------------
+local letzteZeit = os.clock()
+
+RunService.PreSimulation:Connect(function()
+	local echt = os.clock()
+	local dt = math.min(echt - letzteZeit, 0.1)
+	letzteZeit = echt
+	local jetzt = Spielgefuehl.jetzt()
+	local stopp = Spielgefuehl.imStopp()
 	local server = workspace:GetServerTimeNow()
+
 	for model, d in monster do
 		if not model.Parent then
 			monster[model] = nil
@@ -247,66 +551,111 @@ RunService.Stepped:Connect(function()
 		local geschockt = aktiv(model, "Geschockt", server)
 		local erschoepft = aktiv(model, "Erschoepft", server)
 
-		-- Einblenden in der ersten halben Sekunde
-		local sichtbar = math.clamp((jetzt - d.start) / 0.5, 0, 1)
+		-- Erscheinen: in der ersten 0,7 Sekunden aus dem Boden kriechen und einblenden
+		local auftauchen = math.clamp((jetzt - d.start) / 0.7, 0, 1)
+		local sichtbar = math.clamp(auftauchen * 2, 0, 1)
+		local tiefe = (1 - (1 - (1 - auftauchen) ^ 2)) * -4 * d.groesse -- weich nach oben
 
 		-- Wie schnell läuft das Monster? (nur waagerecht)
 		local v = d.wurzel.AssemblyLinearVelocity
 		local gehen = math.clamp(Vector3.new(v.X, 0, v.Z).Magnitude / 10, 0, 1)
+		if not stopp then
+			-- Schrittfrequenz passt sich dem Tempo an (größere Monster machen langsamere Schritte)
+			d.schrittPhase += dt * (4 + gehen * 6) / math.max(0.7, d.groesse)
+			-- Treffer-Feder
+			local kraft = -d.zucken * 220 - d.zuckenTempo * 16
+			d.zuckenTempo += kraft * dt
+			d.zucken += d.zuckenTempo * dt
+		end
+		local phase = d.schrittPhase
+		local atmen = math.sin(jetzt * 2 + d.versatz)
 
-		local phase = jetzt * 9 + d.versatz
-		local atmen = math.sin(jetzt * 2 + d.versatz) * math.rad(6)
-		local schwung = math.sin(phase) * math.rad(45) * gehen
+		-- GRUNDHALTUNG je nach Rolle
+		local geduckt = if d.rolle == "Stuermer" then -16 elseif d.rolle == "Rufer" then -4 else -8
+		local schwung = math.sin(phase) * 40 * gehen
+		local armL = R(-schwung + atmen * 4 + 10, 0, -6)
+		local armR = R(schwung + atmen * 4 + 10, 0, 6)
+		if d.rolle == "Schildtraeger" then
+			armL = R(55 + atmen * 2, 20, -10) -- Schild vorne halten
+		elseif d.rolle == "Stuermer" then
+			armL = armL * R(25, 0, 0) -- Klauen nach vorne
+			armR = armR * R(25, 0, 0)
+		end
+		local beinL = R(schwung * 0.9, 0, 0)
+		local beinR = R(-schwung * 0.9, 0, 0)
+		local wippen = math.abs(math.sin(phase)) * 0.25 * gehen
+		local rumpf = CFrame.new(0, wippen + tiefe, 0)
+			* R(geduckt - 10 * gehen + atmen * 2, math.sin(phase) * 8 * gehen, math.sin(phase) * 3 * gehen)
+		-- Kopf schaut sich langsam um (im Stehen), beim Laufen nach vorne
+		local umsehen = math.noise(jetzt * 0.3, d.versatz) * 50 * (1 - gehen)
+		local kopf = R(-geduckt * 0.6 + atmen * 3, umsehen, 0)
 
-		local armL = CFrame.Angles(schwung + atmen, 0, math.rad(-5))
-		local armR = CFrame.Angles(-schwung + atmen, 0, math.rad(5))
-		local kopf = CFrame.new(0, math.abs(math.sin(phase)) * 0.15 * gehen, 0)
-			* CFrame.Angles(atmen, math.sin(jetzt * 1.3 + d.versatz) * math.rad(12), 0)
-
-		-- Angriff: AUSHOLEN (Arme weit nach hinten oben), dann schneller SCHLAG nach vorne
+		-- ANGRIFF
 		local a = jetzt - d.angriff
-		local holtAus = a < AUSHOLEN
-		if a < AUSHOLEN + 0.25 then
-			local winkel
-			if holtAus then
-				local k = math.sin(a / AUSHOLEN * math.pi / 2) -- langsam hoch
-				winkel = math.rad(160) * k
-			else
-				local k = (a - AUSHOLEN) / 0.25 -- ganz schnell runter
-				winkel = math.rad(160) - math.rad(220) * math.min(1, k * 2) + math.rad(60) * math.max(0, k * 2 - 1)
+		local holtAus = false
+		if a < d.angriffDauer + SCHLAG_ZEIT + ERHOLUNG then
+			local p, aus, gewicht = angriffsPose(d.angriffArt, a, d.angriffDauer)
+			holtAus = aus
+			if p.armL then armL = armL:Lerp(p.armL, gewicht) end
+			if p.armR then armR = armR:Lerp(p.armR, gewicht) end
+			if p.kopf then kopf = kopf:Lerp(p.kopf, gewicht) end
+			if p.beinL then beinL = beinL:Lerp(p.beinL, gewicht) end
+			if p.beinR then beinR = beinR:Lerp(p.beinR, gewicht) end
+			if p.rumpf then rumpf = CFrame.new(0, tiefe, 0) * (CFrame.new(0, wippen, 0) * R(geduckt, 0, 0)):Lerp(p.rumpf, gewicht) end
+			-- Beim Ausholen leicht zittern: Spannung!
+			if aus then
+				rumpf = rumpf * R(math.noise(jetzt * 25, d.versatz) * 2.5, 0, 0)
 			end
-			armL = CFrame.Angles(winkel, 0, math.rad(-10))
-			armR = CFrame.Angles(winkel, 0, math.rad(10))
-			kopf = kopf * CFrame.Angles(if holtAus then math.rad(10) else math.rad(-20), 0, 0)
+		end
+
+		-- TREFFER-ZUCKEN
+		if d.zucken.Magnitude > 0.01 then
+			rumpf = rumpf * R(d.zucken.X * 2.2, 0, d.zucken.Z * 2.2)
+			kopf = kopf * R(d.zucken.X * 1.5, 0, d.zucken.Z * 1.2)
 		end
 
 		-- Betäubt: wackelt benommen hin und her, Arme hängen
 		if betaeubt then
-			armL = CFrame.Angles(math.rad(-10), 0, math.rad(-15))
-			armR = CFrame.Angles(math.rad(-10), 0, math.rad(15))
-			kopf = CFrame.Angles(math.rad(15), 0, math.sin(jetzt * 4) * math.rad(20))
+			armL = R(-10, 0, -15)
+			armR = R(-10, 0, 15)
+			kopf = R(15, 0, math.sin(jetzt * 4) * 20)
+			rumpf = CFrame.new(0, -0.2, 0) * R(-25, math.sin(jetzt * 2) * 10, math.sin(jetzt * 3) * 8)
+			beinL, beinR = R(10, 0, -6), R(-5, 0, 6)
 			holtAus = false
+		end
+
+		-- Erschöpft (Boss nach einem großen Angriff): schwer atmend nach vorne gebeugt
+		if erschoepft and not betaeubt then
+			local schnaufen = math.sin(jetzt * 5) * 4
+			rumpf = CFrame.new(0, -0.3, 0) * R(-35 + schnaufen, 0, 0)
+			armL = R(-5, 0, -10)
+			armR = R(-5, 0, 10)
+			kopf = R(15 - schnaufen, 0, 0)
 		end
 
 		-- Sterben
 		if d.tot then
 			local k = math.clamp((jetzt - d.tot) / 1, 0, 1)
-			if d.todArt == "Zerplatzt" or d.todArt == "Sturm" then
-				sichtbar = 0 -- sofort weg (die Stücke/der Blitz übernehmen)
-			elseif d.todArt == "Frost" then
+			if d.todArt == "Frost" then
 				sichtbar = if jetzt - d.tot < 0.45 then 1 else 0 -- erst steif, dann zerspringt es
 				eingefroren = true
+			elseif d.todArt == "Zerplatzt" or d.todArt == "Sturm" or Einstellungen.Leichen then
+				sichtbar = 0 -- sofort weg (die Leiche/Stücke übernehmen)
 			else
-				-- Kopf sackt nach vorne, Arme hängen, alles wird durchsichtig
-				kopf = CFrame.new(0, -1.2 * k, -0.5 * k) * CFrame.Angles(math.rad(50) * k, 0, 0)
-				armL = CFrame.Angles(math.rad(-20) * k, 0, math.rad(-30) * k)
-				armR = CFrame.Angles(math.rad(-20) * k, 0, math.rad(30) * k)
+				-- Ohne Leichen: Kopf sackt nach vorne, Arme hängen, alles wird durchsichtig
+				kopf = CFrame.new(0, -1.2 * k, -0.5 * k) * R(50 * k, 0, 0)
+				armL = R(-20 * k, 0, -30 * k)
+				armR = R(-20 * k, 0, 30 * k)
+				rumpf = R(-30 * k, 0, 0)
 				sichtbar = 1 - k
 			end
 		end
 
-		-- Eingefroren: Gelenke bleiben, wie sie sind (steif)
+		-- Gelenke setzen. Eingefroren: Gelenke bleiben, wie sie sind (steif)
 		if not eingefroren then
+			if d.rumpf then
+				d.rumpf.Transform = rumpf
+			end
 			if d.kopf then
 				d.kopf.Transform = kopf
 			end
@@ -315,6 +664,12 @@ RunService.Stepped:Connect(function()
 			end
 			if d.armR then
 				d.armR.Transform = armR
+			end
+			if d.beinL then
+				d.beinL.Transform = CFrame.new(0, tiefe, 0) * beinL
+			end
+			if d.beinR then
+				d.beinR.Transform = CFrame.new(0, tiefe, 0) * beinR
 			end
 		end
 
@@ -335,12 +690,10 @@ RunService.Stepped:Connect(function()
 		local u = d.umriss
 		local fuellung, fuellFarbe = 1, Color3.new(1, 1, 1)
 		local randFarbe, rand = d.eliteFarbe, if d.eliteFarbe then 0.1 else 1
-		if jetzt - d.blitz < 0.08 then
+		if echt - d.blitz < 0.08 then
 			fuellung, fuellFarbe = 0.2, Color3.new(1, 1, 1)
 		elseif eingefroren then
 			fuellung, fuellFarbe = 0.3, Color3.fromRGB(190, 240, 255)
-		elseif d.tot and d.todArt == "Glut" then
-			fuellung, fuellFarbe = 0.2, Color3.fromRGB(30, 20, 15) -- verkohlt
 		elseif erschoepft then
 			fuellung, fuellFarbe = 0.55 + math.sin(jetzt * 8) * 0.15, Color3.fromRGB(255, 230, 130)
 		elseif unterkuehlt then
@@ -351,7 +704,11 @@ RunService.Stepped:Connect(function()
 			fuellung, fuellFarbe = 0.6 + math.random() * 0.3, Color3.fromRGB(220, 235, 255)
 		end
 		if holtAus and lebt then
-			randFarbe, rand = Color3.fromRGB(255, 40, 30), 0 -- Warnung: gleich kommt ein Schlag!
+			-- Warnung: gleich kommt ein Schlag! Der Rand pulsiert immer schneller.
+			local takt = 6 + a / math.max(0.1, d.angriffDauer) * 14
+			randFarbe, rand = Color3.fromRGB(255, 40, 30), 0
+			fuellung = math.min(fuellung, 0.75 + math.sin(jetzt * takt) * 0.12)
+			fuellFarbe = Color3.fromRGB(255, 60, 40)
 		end
 		local brauchtUmriss = fuellung < 1 or rand < 1
 		u.Enabled = brauchtUmriss and sichtbar > 0.05

@@ -104,7 +104,7 @@ for platz = 1, Skills.PlaetzeLeiste do
 	UiStil.text(feld, {
 		Size = UDim2.fromOffset(40, 14),
 		Position = UDim2.fromOffset(3, 1),
-		Font = Enum.Font.GothamBold,
+		Font = Enum.Font.Merriweather,
 		TextSize = 11,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextColor3 = UiStil.Farben.Titel,
@@ -115,7 +115,7 @@ for platz = 1, Skills.PlaetzeLeiste do
 		AnchorPoint = Vector2.new(1, 1),
 		Size = UDim2.fromOffset(30, 14),
 		Position = UDim2.new(1, -3, 1, -1),
-		Font = Enum.Font.GothamBold,
+		Font = Enum.Font.Merriweather,
 		TextSize = 11,
 		TextXAlignment = Enum.TextXAlignment.Right,
 		TextColor3 = Color3.fromRGB(120, 160, 255),
@@ -135,7 +135,7 @@ for platz = 1, Skills.PlaetzeLeiste do
 	schleier.Parent = feld
 	local restText = UiStil.text(feld, {
 		Size = UDim2.fromScale(1, 1),
-		Font = Enum.Font.GothamBold,
+		Font = Enum.Font.Merriweather,
 		TextSize = 18,
 		TextStrokeTransparency = 0.2,
 		ZIndex = 4,
@@ -283,7 +283,7 @@ local function skillBenutzen(platz)
 
 	-- Richtung: dahin, wo das Fadenkreuz in der Bildschirmmitte hinzeigt
 	Remotes.Skill:FireServer(platz, kamera.CFrame.LookVector)
-	Animationen.fuerSkill(w.Typ, zahl, tempo)
+	Animationen.fuerSkill(w, zahl, tempo)
 
 	-- Bewegungs-Skills bewegt das Gerät selbst (fühlt sich ohne Verzögerung an)
 	if w.Typ == "Sprint" then
@@ -366,6 +366,7 @@ local TASTEN = {
 	[Enum.KeyCode.F] = 6,
 }
 local gehalten = {} -- gehalten[platz] = true, solange die Taste unten ist
+local letzterTrunk = 0 -- wann zuletzt die Trink-Animation lief
 
 local function platzVon(eingabe)
 	return TASTEN[eingabe.KeyCode] or TASTEN[eingabe.UserInputType]
@@ -384,10 +385,16 @@ UserInputService.InputBegan:Connect(function(eingabe, schonBenutzt)
 	if not spieler:GetAttribute("ImLevel") then
 		return
 	end
-	if eingabe.KeyCode == Enum.KeyCode.One then
-		Remotes.Trank:FireServer("Leben")
-	elseif eingabe.KeyCode == Enum.KeyCode.Two then
-		Remotes.Trank:FireServer("Mana")
+	if eingabe.KeyCode == Enum.KeyCode.One or eingabe.KeyCode == Enum.KeyCode.Two then
+		local art = if eingabe.KeyCode == Enum.KeyCode.One then "Leben" else "Mana"
+		-- Trink-Animation nur, wenn der Server den Trank auch erlaubt (Ladung da, Leben nicht voll)
+		local figur, humanoid = lebendeFigur()
+		local voll = art == "Leben" and humanoid and humanoid.Health >= humanoid.MaxHealth
+		if figur and (spieler:GetAttribute("Trank" .. art) or 0) >= 1 and not voll and os.clock() - letzterTrunk > 0.5 then
+			letzterTrunk = os.clock()
+			Animationen.trinken(art)
+		end
+		Remotes.Trank:FireServer(art)
 	elseif eingabe.KeyCode == Enum.KeyCode.T then
 		Remotes.ZurStadt:FireServer()
 	end

@@ -10,6 +10,15 @@ local Einstellungen = {
 	SpielName = "Aschenwacht", -- Arbeitstitel (eigener Name, kein fremdes Spiel)
 
 	---------------------------------------------------------------------
+	-- GEFÜHL & AUSSEHEN (nur Anzeige, ändert nichts an den Spielwerten)
+	---------------------------------------------------------------------
+	Schadenszahlen = false, -- true = Schadenszahlen fliegen über getroffenen Monstern hoch
+	Hitstop = true, -- kurzes Anhalten der Animationen bei schweren Treffern
+	Kamerawackeln = 1, -- Stärke des Kamerawackelns (0 = aus, 1 = normal, 1.5 = stark)
+	Leichen = true, -- besiegte Monster fallen um und bleiben ein paar Sekunden liegen
+	LeichenDauer = 6, -- so viele Sekunden
+
+	---------------------------------------------------------------------
 	-- CHARAKTER
 	---------------------------------------------------------------------
 	StartLeben = 100, -- Lebenspunkte ohne Upgrades
@@ -189,13 +198,17 @@ local Einstellungen = {
 			Boss = { Name = "Der Erntebrecher", Farbe = Color3.fromRGB(95, 70, 45), Augen = Color3.fromRGB(255, 70, 20),
 				Angriffe = { "Stampfer", "Bodenlinie", "Sprung" } },
 			Aussehen = {
-				Boden = Color3.fromRGB(74, 68, 54), BodenMaterial = Enum.Material.Mud,
-				Weg = Color3.fromRGB(92, 84, 62), WegMaterial = Enum.Material.Ground,
-				Deko = { "Fels", "ToterBaum", "Zaun", "Grabstein", "Karren" },
+				-- Boden aus Roblox-"Terrain": verdorrtes Gras (wiegt sich im Wind), Weg aus Schlamm
+				Boden = Color3.fromRGB(88, 80, 54), BodenMaterial = Enum.Material.Grass,
+				Weg = Color3.fromRGB(72, 60, 46), WegMaterial = Enum.Material.Mud,
+				Wetter = "Staub", -- schwebender Staub, ein paar Funken von Feuern
+				Huegel = Enum.Material.Ground,
+				Deko = { "Fels", "ToterBaum", "Zaun", "Grabstein", "Karren", "Galgen", "Schaedelpfahl", "Leiche" },
 				Teilchen = Color3.fromRGB(200, 190, 150),
 			},
 			Licht = { Uhrzeit = 18.3, Ambient = Color3.fromRGB(40, 38, 36), Draussen = Color3.fromRGB(70, 66, 60),
-				Nebel = Color3.fromRGB(190, 180, 160), Dichte = 0.42, Toenung = Color3.fromRGB(255, 240, 225) },
+				Nebel = Color3.fromRGB(190, 180, 160), Dichte = 0.42, Toenung = Color3.fromRGB(255, 240, 225),
+				Saettigung = -0.25, Kontrast = 0.18, Dunst = 2.2, Bodennebel = Color3.fromRGB(150, 140, 120) },
 		},
 		{
 			Name = "Nebelmoor",
@@ -212,13 +225,17 @@ local Einstellungen = {
 			Boss = { Name = "Der Moorfürst", Farbe = Color3.fromRGB(55, 70, 50), Augen = Color3.fromRGB(150, 255, 160),
 				Angriffe = { "Stampfer", "Salve", "Adds" }, Element = "Frost" },
 			Aussehen = {
-				Boden = Color3.fromRGB(46, 52, 40), BodenMaterial = Enum.Material.Mud,
-				Weg = Color3.fromRGB(64, 66, 52), WegMaterial = Enum.Material.Ground,
-				Deko = { "Grabstein", "Grabstein", "ToterBaum", "Kerze", "Fels" },
+				Boden = Color3.fromRGB(44, 54, 40), BodenMaterial = Enum.Material.LeafyGrass,
+				Weg = Color3.fromRGB(64, 62, 50), WegMaterial = Enum.Material.Ground,
+				Wetter = "Regen", -- Nieselregen, Irrlichter, Wasserlöcher neben dem Weg
+				Wasser = true,
+				Huegel = Enum.Material.Ground,
+				Deko = { "Grabstein", "Grabstein", "ToterBaum", "Kerze", "Fels", "Schaedelpfahl", "Leiche", "ToterBaum" },
 				Teilchen = Color3.fromRGB(170, 255, 190),
 			},
 			Licht = { Uhrzeit = 20.5, Ambient = Color3.fromRGB(30, 36, 38), Draussen = Color3.fromRGB(55, 66, 70),
-				Nebel = Color3.fromRGB(140, 160, 160), Dichte = 0.55, Toenung = Color3.fromRGB(220, 240, 235) },
+				Nebel = Color3.fromRGB(140, 160, 160), Dichte = 0.55, Toenung = Color3.fromRGB(220, 240, 235),
+				Saettigung = -0.35, Kontrast = 0.2, Dunst = 3, Bodennebel = Color3.fromRGB(150, 175, 170) },
 		},
 		{
 			Name = "Dunkle Höhle",
@@ -237,12 +254,15 @@ local Einstellungen = {
 			Aussehen = {
 				Boden = Color3.fromRGB(48, 46, 54), BodenMaterial = Enum.Material.Slate,
 				Weg = Color3.fromRGB(62, 60, 70), WegMaterial = Enum.Material.Rock,
+				Wetter = "Hoehle", -- Sporen und glitzernder Kristallstaub
+				Huegel = Enum.Material.Slate,
 				Deko = { "Tropfstein", "Kristall", "Fels", "Fels" },
 				Teilchen = Color3.fromRGB(120, 200, 255),
 				Decke = true,
 			},
 			Licht = { Uhrzeit = 0, Ambient = Color3.fromRGB(28, 26, 36), Draussen = Color3.fromRGB(30, 30, 45),
-				Nebel = Color3.fromRGB(60, 60, 90), Dichte = 0.5, Toenung = Color3.fromRGB(220, 225, 255) },
+				Nebel = Color3.fromRGB(60, 60, 90), Dichte = 0.5, Toenung = Color3.fromRGB(220, 225, 255),
+				Saettigung = -0.2, Kontrast = 0.22, Dunst = 1.5, Bodennebel = Color3.fromRGB(70, 70, 105) },
 		},
 		{
 			Name = "Glutfeste",
@@ -262,11 +282,14 @@ local Einstellungen = {
 			Aussehen = {
 				Boden = Color3.fromRGB(34, 30, 30), BodenMaterial = Enum.Material.Basalt,
 				Weg = Color3.fromRGB(52, 44, 40), WegMaterial = Enum.Material.CrackedLava,
+				Wetter = "Asche", -- fallende Asche und aufsteigende Glut
+				Huegel = Enum.Material.Basalt,
 				Deko = { "Basalt", "Feuerschale", "Fels", "Lavariss" },
 				Teilchen = Color3.fromRGB(255, 120, 40),
 			},
 			Licht = { Uhrzeit = 19.2, Ambient = Color3.fromRGB(45, 30, 26), Draussen = Color3.fromRGB(80, 50, 40),
-				Nebel = Color3.fromRGB(160, 100, 70), Dichte = 0.5, Toenung = Color3.fromRGB(255, 225, 205) },
+				Nebel = Color3.fromRGB(160, 100, 70), Dichte = 0.5, Toenung = Color3.fromRGB(255, 225, 205),
+				Saettigung = -0.15, Kontrast = 0.22, Dunst = 2.5, Bodennebel = Color3.fromRGB(120, 70, 55) },
 		},
 	},
 }

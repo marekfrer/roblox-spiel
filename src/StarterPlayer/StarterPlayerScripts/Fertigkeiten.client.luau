@@ -68,7 +68,7 @@ local beschreibung = UiStil.text(details, {
 
 UiStil.text(details, {
 	Position = UDim2.fromOffset(14, 196), Size = UDim2.new(1, -28, 0, 18),
-	Font = Enum.Font.GothamBold, TextSize = 13, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = F.TextLeise,
+	Font = Enum.Font.Merriweather, TextSize = 13, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = F.TextLeise,
 	Text = "Verstärkungen (mehr Plätze ab Skill-Stufe 4 und 7)",
 })
 local verstPlaetze = Instance.new("Frame")
@@ -84,7 +84,7 @@ verstAnordnung.Parent = verstPlaetze
 
 UiStil.text(details, {
 	Position = UDim2.fromOffset(14, 280), Size = UDim2.new(1, -28, 0, 18),
-	Font = Enum.Font.GothamBold, TextSize = 13, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = F.TextLeise,
+	Font = Enum.Font.Merriweather, TextSize = 13, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = F.TextLeise,
 	Text = "Auf die Leiste legen",
 })
 local leistenKnoepfe = Instance.new("Frame")
@@ -101,7 +101,7 @@ leistenAnordnung.Parent = leistenKnoepfe
 -- UNTEN: Verstärkungen
 local untenTitel = UiStil.text(inhalt, {
 	Position = UDim2.new(0, 0, 1, -142), Size = UDim2.new(1, 0, 0, 18),
-	Font = Enum.Font.GothamBold, TextSize = 13, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = F.TextLeise,
+	Font = Enum.Font.Merriweather, TextSize = 13, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = F.TextLeise,
 	Text = "Deine Verstärkungen",
 })
 local verstListe = Instance.new("ScrollingFrame")
@@ -269,7 +269,7 @@ aktualisieren = function()
 				Remotes.SkillLegen:FireServer(platz, gewaehlt)
 			end
 		end, {
-			Size = UDim2.fromOffset(78, 42), LayoutOrder = platz, Font = Enum.Font.GothamBold, TextSize = 15,
+			Size = UDim2.fromOffset(78, 42), LayoutOrder = platz, Font = Enum.Font.Merriweather, TextSize = 15,
 			BackgroundColor3 = if liegtHier then F.KnopfGruen else Color3.fromRGB(28, 22, 18),
 		})
 		k.MouseEnter:Connect(function()
@@ -308,7 +308,7 @@ aktualisieren = function()
 			UiStil.rahmen(k, if passt then Color3.fromRGB(150, 110, 230) else Color3.fromRGB(60, 50, 60), 1)
 			UiStil.text(k, {
 				Position = UDim2.fromOffset(8, 4), Size = UDim2.new(1, -16, 0, 18),
-				Font = Enum.Font.GothamBold, TextSize = 13, TextXAlignment = Enum.TextXAlignment.Left,
+				Font = Enum.Font.Merriweather, TextSize = 13, TextXAlignment = Enum.TextXAlignment.Left,
 				TextColor3 = if passt then Color3.fromRGB(190, 160, 255) else Color3.fromRGB(110, 100, 110),
 				Text = v.Name,
 			})

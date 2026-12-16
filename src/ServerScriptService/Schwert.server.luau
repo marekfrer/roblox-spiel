@@ -60,7 +60,7 @@ local function aussehenAnpassen(schwert, stufe, seltenheitsFarbe)
 	end
 	local spur = klinge:FindFirstChild("Spur")
 	if spur then
-		spur.Color = ColorSequence.new(klinge.Color:Lerp(Color3.new(1, 1, 1), 0.4))
+		spur.Color = ColorSequence.new(Color3.new(1, 1, 1), klinge.Color:Lerp(Color3.new(1, 1, 1), 0.3))
 	end
 
 	-- Griff-Position: Die Hand sitzt in der Mitte des Griffs (wird als Attribut gemerkt)
@@ -127,9 +127,18 @@ local function schwertBauen()
 	spur.Name = "Spur"
 	spur.Attachment0 = oben
 	spur.Attachment1 = unten
-	spur.Lifetime = 0.18
+	-- Leuchtspur ("Smear"): zeigt den Bogen des Schlags. Vorne hell, hinten schnell durchsichtig
+	-- und schmaler, so wirkt der Hieb schnell und scharf.
+	spur.Lifetime = 0.2
+	spur.MinLength = 0.05
 	spur.LightEmission = 1
-	spur.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.2), NumberSequenceKeypoint.new(1, 1) })
+	spur.LightInfluence = 0
+	spur.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.05),
+		NumberSequenceKeypoint.new(0.35, 0.45),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	spur.WidthScale = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(1, 0.25) })
 	spur.Enabled = false
 	spur.Parent = klinge
 	return schwert

@@ -198,9 +198,13 @@ function Kampf.treffen(player, monster, skill, info)
 	end
 
 	-- Funken und Rückmeldung an das Gerät (Trefferstopp, Ton)
+	-- Alle Geräte zeigen den Treffer (Funken, Blut, Element-Effekt). Der Angreifer bekommt
+	-- zusätzlich "Treffer": Hitstop, Kamerawackeln, Ton und (falls eingeschaltet) die Schadenszahl.
 	local farbe = Skills.ElementFarben[staerkstes]
-	Effekte.funken(wurzel.Position + Vector3.new(0, 1, 0), farbe, krit)
-	trefferRemote:FireClient(player, krit, info.Schwer == true or krit)
+	local stelle = wurzel.Position + Vector3.new(0, 1, 0)
+	local toetlich = humanoid.Health <= 0
+	Effekte.treffer(stelle, farbe, krit, staerkstes, info.Von, toetlich)
+	trefferRemote:FireClient(player, krit, info.Schwer == true or krit, stelle, staerkstes, gesamt, toetlich, monster)
 	return gesamt
 end
 
