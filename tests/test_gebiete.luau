@@ -23,3 +23,9 @@ for nummer, L in Einstellungen.Level do
 	end
 end
 print(fehler == 0 and "ALLE GEBIETE OK" or ("FEHLER: " .. fehler))
+-- Karte für die Kartenansicht vorhanden?
+for nummer, L in Einstellungen.Level do
+	local g = GebietBau.bauen(nummer, L)
+	assert(g.karte and #g.karte.orte > 0 and #g.karte.wege > 0 and #g.karte.punkte > 0, "Karte fehlt in Gebiet " .. nummer)
+end
+print("KARTEN OK")

@@ -81,6 +81,18 @@ for nummer, L in Einstellungen.Level do
 	besucher[nummer] = 0
 end
 
+-- Grundrisse für die Kartenansicht (Tab) an alle Geräte geben: ReplicatedStorage > Gebietskarten > "1", "2" …
+local HttpService = game:GetService("HttpService")
+local karten = Instance.new("Folder")
+karten.Name = "Gebietskarten"
+for nummer, gebiet in gebiete do
+	local wert = Instance.new("StringValue")
+	wert.Name = tostring(nummer)
+	wert.Value = HttpService:JSONEncode(gebiet.karte)
+	wert.Parent = karten
+end
+karten.Parent = ReplicatedStorage
+
 local function gebietZeigen(nummer, an)
 	besucher[nummer] = math.max(0, besucher[nummer] + (if an then 1 else -1))
 	gebiete[nummer].ordner.Parent = if besucher[nummer] > 0 then workspace else lager

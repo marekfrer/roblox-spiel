@@ -80,6 +80,7 @@ Wo was steckt:
 | `.../Weltkarte.client.luau`, `ServerScriptService/Wegpunkt.server.luau` | Weltkarte (N oder Wegpunkt-Stein in der Stadt): Wegpunkte anklicken und reisen. |
 | `.../Kamera.client.luau`, `Stimmung.client.luau` | Schulterkamera mit Treffer-Wackeln, Licht je Gebiet und Laterne an der Figur. |
 | `.../MonsterAnimation.client.luau`, `Lobby.client.luau`, `Beute.client.luau`, `Oberflaeche.client.luau` | Monster-Animationen und Zustände, Portale, schwebende Beute (Alt = alle Namen), Nachrichten und Menü. |
+| `.../Gebietskarte.client.luau` | Kartenansicht im Gebiet (Tab): durchsichtiger Grundriss, deckt sich beim Erkunden auf, zeigt Wegpunkt, Kontrollpunkte, Truhen, Schreine, Boss-Arena und dich. |
 | `.../Raumleiste.client.luau` | Leiste oben rechts: erreichte Kontrollpunkte, gefundene Nebenpfade, Boss-Arena. |
 | `.../Aktionshinweise.client.luau`, `Namensschilder.client.luau` | Eigene „[F] Handeln“-Plaketten statt der Roblox-Anzeige, umgestaltete Monster-Namensschilder. |
 
