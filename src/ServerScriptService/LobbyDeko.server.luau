@@ -261,8 +261,8 @@ local function zypresse(position)
 	block({ Name = "Stamm", Size = Vector3.new(0.8, 3, 0.8), Position = position + Vector3.new(0, 1.5, 0), Color = Color3.fromRGB(60, 44, 32), Material = Enum.Material.Wood }, deko)
 	-- Krone aus drei übereinander gestapelten, nach oben schmaler werdenden Zylindern
 	-- (eine "Ball"-Form bleibt in Roblox immer rund, deshalb schwebten früher Kugeln)
-	local gruen = Color3.fromRGB(46, 64, 40):Lerp(Color3.fromRGB(30, 44, 28), zufall:NextNumber())
-	for i, breite in { 4.2, 3.2, 2 } do
+	local gruen = Color3.fromRGB(78, 104, 62):Lerp(Color3.fromRGB(58, 82, 48), zufall:NextNumber())
+	for i, breite in { 4.6, 3.4, 1.8 } do
 		local stueck = h / 3
 		block({
 			Name = "Krone", Shape = Enum.PartType.Cylinder, Size = Vector3.new(stueck + 0.5, breite, breite),
@@ -383,15 +383,24 @@ end
 ---------------------------------------------------------------------
 do
 	local terrain = workspace.Terrain
-	-- Grasland unter und um die Stadt (die Oberkante liegt knapp unter der Wiese)
-	terrain:FillBlock(CFrame.new(0, BODEN - 6.1, -5), Vector3.new(760, 12, 760), Enum.Material.LeafyGrass)
-	-- sanfte Hügel zwischen Stadt und Bergen
-	for _ = 1, 50 do
+	-- Grasland um die Stadt. WICHTIG: deutlich UNTER dem Marmorboden, sonst wächst das Gelände
+	-- (Terrain rechnet in 4er-Blöcken) über den Boden der Stadt (so war es am 16.12.).
+	local gelaende = BODEN - 2.5
+	terrain:FillBlock(CFrame.new(0, gelaende - 6, -5), Vector3.new(800, 12, 800), Enum.Material.Grass)
+	-- Felsbrocken und sanfte Hügel zwischen Stadt und Bergen
+	for _ = 1, 40 do
 		local winkel = zufall:NextNumber(0, math.pi * 2)
-		local abstand = zufall:NextNumber(110, 170)
-		local r = zufall:NextNumber(10, 22)
-		terrain:FillBall(Vector3.new(math.cos(winkel) * abstand, BODEN - r * 0.6, -5 + math.sin(winkel) * abstand), r, Enum.Material.LeafyGrass)
+		local abstand = zufall:NextNumber(115, 175)
+		local r = zufall:NextNumber(8, 18)
+		terrain:FillBall(Vector3.new(math.cos(winkel) * abstand, gelaende - r * 0.6, -5 + math.sin(winkel) * abstand), r, Enum.Material.Grass)
 	end
-	-- hoher Bergkranz aus hellem Kalkstein (passt zum Marmor)
-	Bauhelfer.bergring(Vector3.new(0, BODEN - 1, -5), 110, 110, 85, zufall, Enum.Material.Limestone, 1.6)
+	for _ = 1, 30 do
+		local winkel = zufall:NextNumber(0, math.pi * 2)
+		local abstand = zufall:NextNumber(120, 190)
+		local b = zufall:NextNumber(6, 14)
+		terrain:FillBlock(CFrame.new(math.cos(winkel) * abstand, gelaende + b * 0.2, -5 + math.sin(winkel) * abstand)
+			* CFrame.Angles(zufall:NextNumber(-0.5, 0.5), zufall:NextNumber(0, 6.28), zufall:NextNumber(-0.5, 0.5)), Vector3.new(b, b, b), Enum.Material.Rock)
+	end
+	-- Schroffes Gebirge aus dunklem Fels mit Schnee auf den hohen Gipfeln
+	Bauhelfer.bergring(Vector3.new(0, gelaende, -5), 110, 110, 90, zufall, Enum.Material.Rock, 1.3, true)
 end
