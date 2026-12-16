@@ -180,25 +180,36 @@ function Modelle.waffeAusrichten(model, klinge, unten, oben)
 	end
 	-- Größe auf "Normalmaß" zurücksetzen, damit das Ausrichten bei jedem Aufruf gleich rechnet
 	model:ScaleTo(1)
-	local box, groesse = model:GetBoundingBox()
-	-- Welche Achse ist die längste? Die drehen wir nach oben (Y).
-	local nachOben
-	if groesse.X >= groesse.Y and groesse.X >= groesse.Z then
-		nachOben = CFrame.Angles(0, 0, math.rad(90)) -- X wird zu Y
-	elseif groesse.Z >= groesse.Y then
-		nachOben = CFrame.Angles(math.rad(-90), 0, 0) -- Z wird zu Y
-	else
-		nachOben = CFrame.new()
+	local _, groesse = model:GetBoundingBox()
+	-- Achsen nach Länge sortieren: die längste wird die Klinge (nach oben, Y),
+	-- die mittlere die Breite der Klinge (Z, wie beim Schwert aus Teilen), die kürzeste die Dicke (X).
+	local achsen = {
+		{ laenge = groesse.X, name = "X" },
+		{ laenge = groesse.Y, name = "Y" },
+		{ laenge = groesse.Z, name = "Z" },
+	}
+	table.sort(achsen, function(a, b)
+		return a.laenge < b.laenge
+	end)
+	-- ziel.X = wohin die X-Achse des Modells zeigen soll (usw.)
+	local ziel = {}
+	ziel[achsen[1].name] = Vector3.xAxis
+	ziel[achsen[2].name] = Vector3.zAxis
+	ziel[achsen[3].name] = Vector3.yAxis
+	local spalteX, spalteY, spalteZ = ziel.X, ziel.Y, ziel.Z
+	if spalteX:Cross(spalteY):Dot(spalteZ) < 0 then
+		spalteX = -spalteX -- sonst wäre das Modell gespiegelt
 	end
-	local laenge = math.max(groesse.X, groesse.Y, groesse.Z)
-	local ziel = oben - unten
-	model:ScaleTo(ziel / laenge * (model:GetAttribute("Groesse") or 1))
-	box, groesse = model:GetBoundingBox()
+	local ausrichten = CFrame.fromMatrix(Vector3.zero, spalteX, spalteY, spalteZ)
+
+	local laenge = achsen[3].laenge
+	model:ScaleTo((oben - unten) / laenge * (model:GetAttribute("Groesse") or 1))
+	local box = model:GetBoundingBox()
 	local pivotZuBox = model:GetPivot():ToObjectSpace(box)
 
 	local umdrehen = if model:GetAttribute("Umdrehen") then CFrame.Angles(math.pi, 0, 0) else CFrame.new()
 	local mitte = klinge.CFrame * CFrame.new(0, (oben + unten) / 2, 0)
-	local zielBox = mitte * umdrehen * drehungVon(model) * nachOben:Inverse()
+	local zielBox = mitte * umdrehen * drehungVon(model) * ausrichten
 	model:PivotTo(zielBox * pivotZuBox:Inverse())
 	nurAussehen(model)
 	for _, teil in teileVon(model) do
