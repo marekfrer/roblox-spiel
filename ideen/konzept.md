@@ -23,6 +23,17 @@ Monster kämpfen  →  Gold bekommen  →  Upgrade kaufen  →  nächste, härte
 - **Wann hat man verloren?** Wenn das eigene Leben auf 0 fällt.
 - **Wann hat man gewonnen?** Es gibt kein Ende. Ziel ist, einen neuen Rekord (höchste Welle) zu schaffen.
 
+## Das Wichtigste: Stärkerwerden muss sich toll anfühlen
+
+Die Schleife bleibt einfach, aber das **Stärkerwerden** ist der Spaß-Kern. Dafür diese Regeln:
+
+- **Oft belohnen:** Das erste Upgrade ist schon nach 1–2 Monstern bezahlbar. Kleine Belohnungen, aber häufig.
+- **Man muss es sehen:** Schadenszahlen fliegen über den Monstern hoch („-12“). Nach einem Schaden-Upgrade wird die Zahl sichtbar größer.
+- **Man muss es spüren:** Am Anfang braucht ein Monster 4 Schläge, nach ein paar Upgrades nur noch 1. Dieses „Früher war das schwer, jetzt zerlege ich alles“ ist das Ziel.
+- **Die Figur verändert sich:** Mit jedem Schaden-Upgrade wird das Schwert ein Stück größer und leuchtet stärker.
+- **Feiern:** Beim Kauf ein kurzer Effekt und Sound („Level up!“).
+- **Gleichgewicht:** Die Monster werden pro Welle etwas stärker, aber anfangs langsamer, als der Spieler aufrüsten kann. So fühlt man sich mächtig, bevor es schwer wird.
+
 ## Annahmen (bitte prüfen)
 
 - **[Annahme] Lauf-basiert:** Nach dem Tod sind Gold und Upgrades weg, nur der Rekord bleibt. Das ist das klassische Roguelike und am einfachsten zu bauen (kein Speichern nötig).
@@ -40,7 +51,7 @@ Nur das hier, sonst nichts:
 - Eine Sorte Monster, die auf den Spieler zuläuft und Schaden macht.
 - Gold für jedes besiegte Monster, oben rechts angezeigt.
 - Wellen, die immer mehr Monster bringen.
-- Zwei Upgrades zum Kaufen: **Schaden +** und **Leben +**.
+- Zwei Upgrades zum Kaufen: **Schaden +** und **Leben +**, deren Wirkung man deutlich sieht.
 - Tod = Neustart bei Welle 1, Anzeige „Rekord: Welle X“.
 
 Wenn das läuft, ist es schon ein richtiges kleines Spiel. Alles andere kommt danach.
@@ -57,8 +68,10 @@ Wenn das läuft, ist es schon ein richtiges kleines Spiel. Alles andere kommt da
 | 6 | **Wellen:** Monster erscheinen in Wellen (Welle 1 = 3 Monster, jede Welle mehr). Anzeige „Welle 1“. | Alle Monster besiegen: nächste Welle startet. |
 | 7 | **Shop:** Zwischen den Wellen zwei Knöpfe: „Schaden +“ und „Leben +“, kosten Gold, werden teurer. | Knopf drücken: Gold sinkt, Monster sterben schneller. |
 | 8 | **Lauf vorbei:** Tod → Gold, Upgrades und Welle zurück auf Anfang, Rekord wird angezeigt. | Absichtlich sterben: Neustart bei Welle 1, „Rekord: Welle X“. |
+| 9 | **Stärke sichtbar machen:** Schadenszahlen über Monstern, Schwert wächst mit jedem Schaden-Upgrade, kurzer Effekt beim Kauf. | Upgrade kaufen: Schwert größer, Zahlen größer, es „blitzt“. |
+| 10 | **Feintuning:** Preise und Monsterstärke in `Einstellungen.luau` sammeln und so einstellen, dass Aufrüsten sich gut anfühlt. | 5 Minuten spielen: Fühlt sich jedes Upgrade lohnend an? |
 
-Nach Aufgabe 8 ist die MVP fertig. Dann zuerst **selbst spielen** und schauen, was Spaß macht, bevor Neues dazukommt.
+Nach Aufgabe 10 ist die MVP fertig. Dann zuerst **selbst spielen** und schauen, was Spaß macht, bevor Neues dazukommt.
 
 ## Später-Liste (bewusst noch nicht)
 
