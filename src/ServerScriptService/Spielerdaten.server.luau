@@ -18,6 +18,7 @@ local PhysicsService = game:GetService("PhysicsService")
 
 local Einstellungen = require(ReplicatedStorage.Einstellungen)
 local Inventar = require(ReplicatedStorage.Inventar)
+local Passivbaum = require(ReplicatedStorage.Passivbaum)
 local Werte = require(ReplicatedStorage.Werte)
 local Charakter = require(script.Parent.Charakter)
 local werteAnwenden = Charakter.werteAnwenden
@@ -198,6 +199,16 @@ local function spielerBeigetreten(player)
 		if daten.Ausgeruestet and (not daten.Ausruestung or daten.Ausruestung == "{}") then
 			player:SetAttribute("Ausgeruestet", daten.Ausgeruestet)
 		end
+	end
+	-- Der Passivbaum wurde umgebaut (Dezember: großes Netz mit Knotengruppen). Passen die
+	-- gespeicherten Knoten nicht mehr zum neuen Baum, bekommt der Spieler alle Punkte zurück.
+	if not Passivbaum.gueltig(Werte.passiv(player)) then
+		player:SetAttribute("Passiv", "[]")
+		task.delay(6, function()
+			if player.Parent then
+				ReplicatedStorage.Remotes.Nachricht:FireClient(player, "Der Passivbaum ist neu!\nDeine Punkte sind zurück. Verteile sie mit Taste P.")
+			end
+		end)
 	end
 	stufeAnzeige.Value = player:GetAttribute("Stufe")
 	skillsVorbereiten(player)
