@@ -20,7 +20,6 @@
 -- Dieses Modul liegt in ReplicatedStorage: Server UND Gerät können es benutzen.
 
 local RunService = game:GetService("RunService")
-local SoundService = game:GetService("SoundService")
 local TweenService = game:GetService("TweenService")
 
 local UiStil = {}
@@ -75,27 +74,20 @@ UiStil.Farben = {
 local F = UiStil.Farben
 
 ---------------------------------------------------------------------
--- KLÄNGE (eingebaute Roblox-Töne, ganz leise). false = aus.
+-- KLÄNGE der Fenster (Dateien und Lautstärke in ReplicatedStorage/Klaenge.luau). false = aus.
 ---------------------------------------------------------------------
 UiStil.KlaengeAn = true
 local KLAENGE = {
-	Oeffnen = { "rbxasset://sounds/swoosh.wav", 0.18, 1.35 },
-	Klick = { "rbxasset://sounds/clickfast.wav", 0.35, 1 },
+	Oeffnen = { "UiOeffnen", 0.6, 1 }, -- Name in Klaenge.luau, Lautstärke, Tonhöhe
+	Klick = { "UiKlick", 0.6, 1 },
 }
 function UiStil.klang(name)
 	local k = KLAENGE[name]
 	if not k or not UiStil.KlaengeAn or not RunService:IsClient() then
 		return
 	end
-	local ton = Instance.new("Sound")
-	ton.SoundId = k[1]
-	ton.Volume = k[2]
-	ton.PlaybackSpeed = k[3]
-	ton.Parent = SoundService
-	SoundService:PlayLocalSound(ton)
-	task.delay(2, function()
-		ton:Destroy()
-	end)
+	local Klaenge = require(script.Parent:WaitForChild("Klaenge"))
+	Klaenge.spielen(k[1], { lautstaerke = k[2], tempo = k[3] })
 end
 
 ---------------------------------------------------------------------

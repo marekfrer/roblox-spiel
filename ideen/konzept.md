@@ -56,27 +56,28 @@ Wo was steckt:
 
 | Datei | Was sie macht |
 |---|---|
-| `src/ReplicatedStorage/Einstellungen.luau` | Alle Zahlen: Klassen, Zustände, Tränke, Rolle, Drop-Chancen, die 4 Gebiete (Monster, Boss, Aussehen, Licht). Hier wird feingetunt. |
+| `src/ReplicatedStorage/Einstellungen.luau` | Alle Zahlen: Klassen, Zustände, Tränke, Rolle, Drop-Chancen, Räume und Wellen, die 4 Gebiete (Räume, Monster, Boss, Aussehen, Licht). Hier wird feingetunt. |
 | `src/ReplicatedStorage/Skills.luau` | Alle Skills (Runensteine) und Verstärkungen, Skill-Werte je Stufe. |
 | `src/ReplicatedStorage/Items.luau` | Ausrüstungsplätze, Grundtypen, Eigenschaften (Vorsilben/Nachsilben), Handwerks-Materialien. |
 | `src/ReplicatedStorage/Werte.luau` | Rechnet alle Charakterwerte zusammen (Klasse, Attribute, Items, Passivbaum, Regelknoten). |
 | `src/ReplicatedStorage/Passivbaum.luau` | Aufbau des Passivbaums (~180 Knoten, 6 Bereiche, 6 Regelknoten, 4 Startpunkte). |
 | `src/ReplicatedStorage/Inventar.luau`, `UiStil.luau`, `Upgrades.luau` | Spielerdaten lesen/schreiben, gemeinsamer Fensterstil, Preise der Ausbildung. |
 | `src/ServerScriptService/Spielerdaten.server.luau` | Laden/Speichern (mit Sitzungssperre und Autosave), Regeneration von Mana, Schild und Leben. |
-| `src/ServerScriptService/Gebiete.server.luau` + `GebietBau.luau` | Lobby-Portale, baut die 4 Gebiete (Weg, Packs, Kontrollpunkte, Boss-Arena), steuert einen Lauf. |
+| `src/ServerScriptService/Gebiete.server.luau` + `GebietBau.luau` | Portale der Stadt, baut die 4 Gebiete als Raumfolge (Vorhof → Wellenräume mit Fallgittern → Vorraum mit Brunnen → Bossraum), steuert Wellen, Kontrollpunkte und Boss. Plan: `ideen/level-masterprompt.md`. |
 | `src/ServerScriptService/SkillDienst.server.luau` | Führt Skills aus, Rolle, Tränke, Leiste belegen, Verstärkungen einsetzen. |
 | `src/ServerScriptService/Kampf.luau` + `Zustaende.luau` | Schadensformel, Widerstände, Rüstung, Schild, Brand/Kälte/Schock/Wucht/Gebrochen. |
 | `src/ServerScriptService/MonsterBauer.luau`, `Bosse.luau`, `Gefahren.luau` | Monster mit Rollen und Seltenheit, Boss-Phasen, Geschosse und rote Bodenwarnungen. |
 | `src/ServerScriptService/Beute.luau` + `ItemWuerfel.luau` | Beute würfeln und fallen lassen (Items, Runensteine, Verstärkungen, Materialien, Gold). |
 | `src/ServerScriptService/Shop.server.luau`, `Handwerk.server.luau` | Anlegen, Verkaufen, Klasse, Passivbaum, Händler, Amboss, Truhe (alles vom Server geprüft). |
 | `src/ServerScriptService/Charakter.luau`, `Schwert.server.luau`, `Effekte.luau` | Werte anwenden und Stufenaufstieg, Schwert in der Hand, Funken/Ringe/Warnungen. |
-| `src/ServerScriptService/Stimmung.server.luau`, `LobbyDeko.server.luau`, `Bauhelfer.luau` | Licht der Lobby, Lagerstadt mit Händler, Truhe, Amboss, Zelten. |
+| `src/ServerScriptService/Stimmung.server.luau`, `LobbyDeko.server.luau`, `Bauhelfer.luau` | Licht der Stadt, „Goldene Halle“ aus Marmor, Teppichen und Gold mit Händler, Truhe, Amboss und Portalhalle. |
 | `.../StarterPlayerScripts/Leiste.client.luau` + `Animationen.luau` | Skill-Leiste mit 6 Plätzen, alle Kampftasten, Bewegungen der Figur. |
 | `.../Kugeln.client.luau`, `Hud.client.luau` | Lebens-/Manakugel mit Schutzschild, Tränke, Erfahrung; Zielanzeige, Boss-Balken, Gebietsname, Wirkungen, Vignette. |
 | `.../Inventar.client.luau`, `ItemAnzeige.luau`, `Truhe.client.luau`, `Handwerk.client.luau`, `Haendler.client.luau` | Inventar mit Figur und Gitter, Item-Infokästen, Truhe, Amboss, Händler. |
 | `.../Fertigkeiten.client.luau`, `Passivbaum.client.luau`, `Klassenwahl.client.luau` | Skills und Verstärkungen verwalten (G), Passivbaum mit Zoom (P), Klassenwahl. |
 | `.../Kamera.client.luau`, `Stimmung.client.luau` | Schulterkamera mit Treffer-Wackeln, Licht je Gebiet und Laterne an der Figur. |
 | `.../MonsterAnimation.client.luau`, `Lobby.client.luau`, `Beute.client.luau`, `Oberflaeche.client.luau` | Monster-Animationen und Zustände, Portale, schwebende Beute (Alt = alle Namen), Nachrichten und Menü. |
+| `.../Raumleiste.client.luau` | Raumleiste oben rechts: geschaffte Räume, aktuelle Welle, verbleibende Gegner, Bossraum. |
 | `.../Aktionshinweise.client.luau`, `Namensschilder.client.luau` | Eigene „[F] Handeln“-Plaketten statt der Roblox-Anzeige, umgestaltete Monster-Namensschilder. |
 
 > **UI-Überarbeitung „Eisen & Bronze“** (PR nach #11): Plan und Stilregeln stehen in

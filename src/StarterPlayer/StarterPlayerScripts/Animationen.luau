@@ -30,7 +30,7 @@
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
-local SoundService = game:GetService("SoundService")
+local Klaenge = require(game:GetService("ReplicatedStorage"):WaitForChild("Klaenge")) -- alle Töne
 local TweenService = game:GetService("TweenService")
 local Debris = game:GetService("Debris")
 
@@ -374,22 +374,9 @@ function Animationen.spur(dauer, verzoegerung)
 	end)
 end
 
--- Ein Ton aus den eingebauten Roblox-Tönen
+-- Ein Ton (Name aus ReplicatedStorage/Klaenge.luau oder direkt eine Ton-Adresse)
 function Animationen.ton(id, tempo, lautstaerke, verzoegerung)
-	local function spielen()
-		local t = Instance.new("Sound")
-		t.SoundId = id
-		t.Volume = lautstaerke or 0.6
-		t.PlaybackSpeed = tempo or 1
-		t.Parent = SoundService
-		SoundService:PlayLocalSound(t)
-		Debris:AddItem(t, 3)
-	end
-	if verzoegerung and verzoegerung > 0 then
-		task.delay(verzoegerung, spielen)
-	else
-		spielen()
-	end
+	Klaenge.spielen(id, { tempo = tempo or 1, lautstaerke = lautstaerke or 0.6, verzoegerung = verzoegerung })
 end
 
 -- Leuchten in einer Hand beim Zaubern (Teilchen + Licht, nur auf diesem Gerät)
@@ -447,10 +434,14 @@ end
 ---------------------------------------------------------------------
 -- DIE ANIMATIONEN
 ---------------------------------------------------------------------
+-- Namen der Töne in ReplicatedStorage/Klaenge.luau (dort kann man die Dateien tauschen)
 local TOENE = {
-	hieb = "rbxasset://sounds/swordslash.wav",
-	stoss = "rbxasset://sounds/swordlunge.wav",
-	wusch = "rbxasset://sounds/swoosh.wav",
+	hieb = "Schwerthieb",
+	stoss = "Wucht",
+	wusch = "Schwung",
+	zauber = "Zauber",
+	rolle = "Rolle",
+	trank = "Trank",
 }
 
 -- SCHWERTHIEB: drei verschiedene Schläge für die Combo.
@@ -611,7 +602,7 @@ function Animationen.zauber(tempo, farbe, art)
 		})
 	end
 	Animationen.handLeuchten("LeftHand", farbe, aufladen + 0.05)
-	Animationen.ton(TOENE.wusch, 0.65 + math.random() * 0.1, 0.5, aufladen * 0.7)
+	Animationen.ton(TOENE.zauber, 0.9 + math.random() * 0.1, 0.5, aufladen * 0.7)
 end
 
 -- WIRBEL: mit ausgestrecktem Schwert einmal blitzschnell im Kreis drehen
@@ -758,7 +749,8 @@ function Animationen.rolle(dauer, richtung)
 		halten = 0,
 		aus = 0.14,
 	})
-	Animationen.ton(TOENE.wusch, 1.2, 0.5)
+	Animationen.ton(TOENE.rolle, 1, 0.55)
+	Animationen.ton(TOENE.wusch, 1.2, 0.3)
 end
 
 -- TRINKEN: Fläschchen in die linke Hand, zum Mund führen, Kopf in den Nacken
@@ -818,7 +810,7 @@ function Animationen.trinken(art)
 		halten = 0.02,
 		aus = 0.2,
 	})
-	Animationen.ton("rbxasset://sounds/swoosh.wav", 0.5, 0.25, 0.3)
+	Animationen.ton(TOENE.trank, 1, 0.6, 0.3)
 end
 
 -- Passende Animation für einen Skill.

@@ -36,6 +36,7 @@ local CollectionService = game:GetService("CollectionService")
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Klaenge = require(ReplicatedStorage:WaitForChild("Klaenge")) -- alle Töne
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
@@ -331,20 +332,9 @@ local function lichtBlitz(p, farbe, reichweite, helligkeit, dauer)
 end
 
 -- 3D-Ton an einer Stelle
+-- (Name aus ReplicatedStorage/Klaenge.luau, dort kann man die Datei tauschen)
 local function ton(p, id, lautstaerke, hoehe)
-	local a = punktHolen(p)
-	local t = Instance.new("Sound")
-	t.SoundId = id
-	t.Volume = lautstaerke
-	t.PlaybackSpeed = hoehe * (0.94 + math.random() * 0.12)
-	t.RollOffMinDistance = 12
-	t.RollOffMaxDistance = 140
-	t.Parent = a
-	t:Play()
-	task.delay(3, function()
-		t:Destroy()
-		punktWeg(a)
-	end)
+	Klaenge.spielen(id, { ort = p, lautstaerke = lautstaerke, tempo = hoehe })
 end
 
 local function flach(v)
@@ -767,8 +757,8 @@ end)
 --   o.winkel = Liste der Arm-Winkel in Grad (Standard { 45, 135, 225, 315 } = X)
 --   o.stark  = false für eine kleinere Version (ohne Ring, weniger Wackeln)
 ---------------------------------------------------------------------
-local TON_EINSCHLAG = "rbxasset://sounds/collide.wav"
-local TON_SPLITTER = "rbxasset://sounds/glassbreak.wav"
+local TON_EINSCHLAG = "Einschlag" -- Namen in Klaenge.luau
+local TON_SPLITTER = "Splitter"
 
 function SchwertVfx.bodenbruch(mitte, richtung, groesse, pal, o)
 	o = o or {}

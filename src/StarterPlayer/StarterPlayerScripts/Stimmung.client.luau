@@ -2,8 +2,8 @@
 -- Jedes Gebiet hat sein eigenes Licht: Uhrzeit, Farbe im Schatten, Nebel und Farbton.
 -- Die Werte stehen in Einstellungen.Level[n].Licht. Weil sich das nur auf DEINEM Gerät
 -- ändert, könnte ein Freund gleichzeitig in einem anderen Gebiet mit anderem Licht sein.
--- Außerdem trägt die Figur in den Gebieten ein kleines warmes Licht (wie eine Laterne),
--- damit man auch in der dunklen Höhle etwas sieht.
+-- Außerdem trägt die Figur in den Gebieten ein warmes Licht (wie eine Laterne),
+-- damit man auch in der Höhle und in Ecken ohne Feuerschale alles gut sieht.
 
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
@@ -21,6 +21,8 @@ local farben = Lighting:WaitForChild("Farben", 10)
 task.wait(1)
 local lobby = {
 	Uhrzeit = Lighting.ClockTime,
+	Helligkeit = Lighting.Brightness,
+	Belichtung = Lighting.ExposureCompensation,
 	Ambient = Lighting.Ambient,
 	Draussen = Lighting.OutdoorAmbient,
 	Nebel = if dunst then dunst.Color else Color3.new(0.7, 0.7, 0.7),
@@ -36,7 +38,11 @@ local UEBERGANG = TweenInfo.new(1.5, Enum.EasingStyle.Sine)
 
 local function lichtSetzen(l)
 	Lighting.ClockTime = l.Uhrzeit -- Uhrzeit springt (ein Übergang würde den ganzen Tag durchlaufen)
-	TweenService:Create(Lighting, UEBERGANG, { Ambient = l.Ambient, OutdoorAmbient = l.Draussen }):Play()
+	-- Helligkeit (Sonne/Mond) und Belichtung (wie bei einer Kamera: alles etwas heller) je Gebiet
+	TweenService:Create(Lighting, UEBERGANG, {
+		Ambient = l.Ambient, OutdoorAmbient = l.Draussen,
+		Brightness = l.Helligkeit or lobby.Helligkeit, ExposureCompensation = l.Belichtung or 0,
+	}):Play()
 	if dunst then
 		TweenService:Create(dunst, UEBERGANG, { Color = l.Nebel, Density = l.Dichte, Haze = l.Dunst or 2 }):Play()
 	end
@@ -73,13 +79,13 @@ local function laterne(figur)
 	local licht = Instance.new("PointLight")
 	licht.Name = "Laterne"
 	licht.Color = Color3.fromRGB(255, 210, 160)
-	licht.Range = 20
+	licht.Range = 28
 	licht.Brightness = 0
 	licht.Shadows = false
 	licht.Parent = wurzel
 	local function an()
 		local imLevel = spieler:GetAttribute("ImLevel") == true
-		TweenService:Create(licht, TweenInfo.new(0.8), { Brightness = if imLevel then 0.9 else 0 }):Play()
+		TweenService:Create(licht, TweenInfo.new(0.8), { Brightness = if imLevel then 1.3 else 0 }):Play()
 	end
 	spieler:GetAttributeChangedSignal("ImLevel"):Connect(an)
 	an()

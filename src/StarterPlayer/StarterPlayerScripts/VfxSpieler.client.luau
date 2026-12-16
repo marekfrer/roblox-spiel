@@ -13,8 +13,7 @@
 --   Funkeln    goldenes Glitzern um eine Figur (Kauf, Handwerk)
 --   Stufe      Lichtsäule und Funkenregen beim Stufenaufstieg
 --
--- Tipp für später: Die Töne stehen oben in TOENE. Wenn du eigene Töne hochlädst, trag hier
--- einfach die neue "rbxassetid://..."-Nummer ein.
+-- Tipp: Die Töne kommen aus ReplicatedStorage/Klaenge.luau. Dort kannst du die Nummern tauschen.
 --
 -- Technik-Ideen (eigene Umsetzung): ParticleEmitter mit LightEmission = 1 zum Leuchten,
 -- "Squash" + VelocityParallel für Funkenstreifen, Emit(n) für einmalige Ausbrüche statt Rate.
@@ -25,6 +24,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
+local Klaenge = require(ReplicatedStorage:WaitForChild("Klaenge")) -- alle Töne
 local Spielgefuehl = require(script.Parent:WaitForChild("Spielgefuehl"))
 local SchwertVfx = require(script.Parent:WaitForChild("SchwertVfx")) -- Schwertbögen, Bodenbruch, Schnitt
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
@@ -37,14 +37,15 @@ local TEX = {
 	feuer = "rbxasset://textures/particles/fire_main.dds",
 }
 
+-- Namen der Töne in ReplicatedStorage/Klaenge.luau
 local TOENE = {
-	treffer = "rbxasset://sounds/hit.wav",
-	blut = "rbxasset://sounds/splat.wav",
-	eis = "rbxasset://sounds/glassbreak.wav",
-	einschlag = "rbxasset://sounds/collide.wav",
-	explosion = "rbxasset://sounds/impact_explosion_03.mp3",
-	blitz = "rbxasset://sounds/snap.wav",
-	stufe = "rbxasset://sounds/electronicpingshort.wav",
+	treffer = "Treffer",
+	blut = "Blut",
+	eis = "Eis",
+	einschlag = "Einschlag",
+	explosion = "Explosion",
+	blitz = "Blitz",
+	stufe = "Stufe",
 }
 
 local ELEMENT_FARBE = {
@@ -107,15 +108,7 @@ end
 
 -- 3D-Ton an einer Stelle (wird mit Abstand leiser)
 local function ton(eltern, id, lautstaerke, hoehe)
-	local t = Instance.new("Sound")
-	t.SoundId = id
-	t.Volume = lautstaerke or 0.5
-	t.PlaybackSpeed = (hoehe or 1) * (0.92 + math.random() * 0.16) -- etwas Abwechslung
-	t.RollOffMinDistance = 10
-	t.RollOffMaxDistance = 120
-	t.Parent = eltern
-	t:Play()
-	Debris:AddItem(t, 3)
+	Klaenge.spielen(id, { ort = eltern, lautstaerke = lautstaerke or 0.5, tempo = hoehe or 1, nah = 10, reichweite = 120 })
 end
 
 -- Was liegt unter einer Stelle? Gibt Bodenpunkt, Farbe und Material zurück.
