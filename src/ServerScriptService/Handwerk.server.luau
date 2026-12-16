@@ -1,98 +1,50 @@
 -- Handwerk.server.luau
 -- Amboss und Truhe in der Lobby:
---   * HANDWERK: ein Material auf ein Item anwenden (siehe Items.Materialien) oder ein Item ZERLEGEN
---     (gibt Materialien zurück, je seltener das Item, desto mehr)
+--   * HANDWERK: eine Währung auf ein Item anwenden (Liste: Waehrung.luau, Wirkung: Handwerkskunst.luau)
+--     oder ein Item ZERLEGEN (gibt Splitter und Qualitäts-Währung zurück, je seltener, desto mehr)
 --   * TRUHE: Items einlagern und wieder herausholen (gespeichert wie das Inventar)
--- Alles nur in der Lobby. Der Server prüft, ob der Spieler genug Material hat.
+-- Alles nur in der Lobby. Der Server prüft, ob der Spieler die Währung wirklich hat.
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Einstellungen = require(ReplicatedStorage.Einstellungen)
 local Inventar = require(ReplicatedStorage.Inventar)
-local Items = require(ReplicatedStorage.Items)
-local ItemWuerfel = require(script.Parent.ItemWuerfel)
+local Waehrung = require(ReplicatedStorage.Waehrung)
+local Handwerkskunst = require(script.Parent.Handwerkskunst)
 local Effekte = require(script.Parent.Effekte)
 
 local Remotes = ReplicatedStorage.Remotes
 local nachricht = Remotes.Nachricht
 
--- Was ein zerlegtes Item zurückgibt (je Seltenheit)
-local ZERLEGEN = {
-	{ Haerteoel = 1 },
-	{ Funkenstaub = 1, Haerteoel = 1 },
-	{ Funkenstaub = 2, Wandelsand = 1 },
-	{ Funkenstaub = 3, Wandelsand = 1, Runenkern = 1 },
-}
-
--- Namen nach einer Seltenheits-Änderung neu vergeben
-local function neuBenennen(item)
-	item.Name = ItemWuerfel.name(item.Seltenheit, item.Basis or Items.PlatzNamen[item.Typ] or "Gegenstand")
+-- Schickt die Nachricht "neu zusammengesetzt" (Splitter → ganze Währung)
+local function zusammengesetztMelden(player, neu)
+	for _, eintrag in neu or {} do
+		nachricht:FireClient(player, eintrag.menge .. "× " .. Waehrung.Liste[eintrag.id].Name .. " aus Splittern zusammengesetzt!")
+	end
 end
 
--- Wendet ein Material an. Gibt (geklappt, Text) zurück.
-local function anwenden(item, material)
-	-- Einzigartige Boss-Items haben feste Eigenschaften: nur die Qualität lässt sich verbessern
-	if item.Einzigartig and material ~= "Haerteoel" then
-		return false, "Einzigartige Items lassen sich nicht umwandeln (nur Härteöl wirkt)."
-	end
-	if material == "Funkenstaub" then
-		if item.Seltenheit >= 3 then
-			return false, "Funkenstaub wirkt nur auf gewöhnliche und magische Items."
-		end
-		item.Seltenheit += 1
-		if item.Seltenheit == 2 then
-			ItemWuerfel.modsNeu(item, math.random(1, 2))
-		else
-			-- Magisch → Selten: Eigenschaften bleiben, mindestens 3 werden es
-			repeat
-				local ok = ItemWuerfel.modHinzufuegen(item)
-			until not ok or #item.Mods >= 3
-		end
-		neuBenennen(item)
-		return true, item.Name .. " ist jetzt " .. Einstellungen.Seltenheiten[item.Seltenheit].Name .. "!"
-	elseif material == "Wandelsand" then
-		if item.Seltenheit < 2 then
-			return false, "Wandelsand wirkt nur auf magische und seltene Items."
-		end
-		ItemWuerfel.modsNeu(item)
-		return true, "Eigenschaften neu gewürfelt."
-	elseif material == "Runenkern" then
-		if #item.Mods == 0 then
-			return false, "Das Item hat keine Eigenschaften."
-		end
-		-- Schwächste Eigenschaft = die mit dem kleinsten Wert im Verhältnis zu ihrem Höchstwert
-		local schwaechste, kleinster = 1, math.huge
-		for i, mod in item.Mods do
-			local def = Items.Mods[mod.A]
-			local anteil = mod.W / math.max(1, def and def.Max or 1)
-			if anteil < kleinster then
-				schwaechste, kleinster = i, anteil
-			end
-		end
-		table.remove(item.Mods, schwaechste)
-		ItemWuerfel.modHinzufuegen(item)
-		return true, "Schwächste Eigenschaft ersetzt."
-	elseif material == "Haerteoel" then
-		if (item.Qualitaet or 0) >= Items.MaxQualitaet then
-			return false, "Qualität ist schon am Maximum."
-		end
-		item.Qualitaet = math.min(Items.MaxQualitaet, (item.Qualitaet or 0) + 5)
-		return true, "Qualität jetzt " .. item.Qualitaet .. " %."
-	end
-	return false, "Unbekanntes Material."
-end
+-- Merkt sich kurz, wer gerade handwerkt: Wer sehr schnell klickt, wird gebremst
+-- (sonst könnten zwei Klicks gleichzeitig dieselbe Währung zweimal ausgeben)
+local letzterKlick = {}
 
-Remotes.Handwerk.OnServerEvent:Connect(function(player, itemId, material)
-	if player:GetAttribute("ImLevel") or typeof(itemId) ~= "string" or typeof(material) ~= "string" then
+Remotes.Handwerk.OnServerEvent:Connect(function(player, itemId, waehrung)
+	if player:GetAttribute("ImLevel") or typeof(itemId) ~= "string" or typeof(waehrung) ~= "string" then
 		return
 	end
+	local jetzt = os.clock()
+	if jetzt - (letzterKlick[player] or 0) < 0.12 then
+		return
+	end
+	letzterKlick[player] = jetzt
+
 	local liste = Inventar.lesen(player)
 	local item, position = Inventar.finden(liste, itemId)
 	if not item then
 		return
 	end
 
-	if material == "Zerlegen" then
+	if waehrung == "Zerlegen" then
 		if Inventar.istAngelegt(player, itemId) then
 			nachricht:FireClient(player, "Lege das Item zuerst ab.")
 			return
@@ -100,28 +52,43 @@ Remotes.Handwerk.OnServerEvent:Connect(function(player, itemId, material)
 		table.remove(liste, position)
 		Inventar.schreiben(player, liste)
 		local text = {}
-		for name, menge in ZERLEGEN[item.Seltenheit] or ZERLEGEN[1] do
-			Inventar.materialAendern(player, name, menge)
-			table.insert(text, menge .. "× " .. Items.Materialien[name].Name)
+		for id, menge in Handwerkskunst.zerlegen(item) do
+			zusammengesetztMelden(player, Inventar.materialAendern(player, id, menge))
+			table.insert(text, menge .. "× " .. Waehrung.Liste[id].Name)
 		end
 		nachricht:FireClient(player, "Zerlegt: " .. table.concat(text, ", "))
 		return
 	end
 
-	if not Items.Materialien[material] then
+	local def = Waehrung.Liste[waehrung]
+	if not def then
 		return
 	end
-	if (Inventar.material(player)[material] or 0) < 1 then
-		nachricht:FireClient(player, "Du hast kein " .. Items.Materialien[material].Name .. ".")
+	if (Inventar.material(player)[waehrung] or 0) < 1 then
+		nachricht:FireClient(player, "Du hast kein " .. def.Name .. ".")
 		return
 	end
-	local ok, text = anwenden(item, material)
+	-- Schicksalsmünze kann das Item zerstören: angelegte Items vorher ablegen
+	if waehrung == "Schicksalsmuenze" and Inventar.istAngelegt(player, itemId) then
+		nachricht:FireClient(player, "Lege das Item zuerst ab, die Schicksalsmünze könnte es zerstören.")
+		return
+	end
+	local ok, text, zerstoert = Handwerkskunst.anwenden(item, waehrung)
 	if ok then
-		Inventar.materialAendern(player, material, -1)
+		Inventar.materialAendern(player, waehrung, -1)
+		if zerstoert then
+			table.remove(liste, position)
+		end
 		Inventar.schreiben(player, liste)
 		Effekte.funkeln(player.Character)
+		-- das Gerät spielt einen passenden Klang und lässt das Item im Amboss aufleuchten
+		Remotes.HandwerkErgebnis:FireClient(player, itemId, waehrung, zerstoert == true, text)
 	end
 	nachricht:FireClient(player, text)
+end)
+
+Players.PlayerRemoving:Connect(function(player)
+	letzterKlick[player] = nil
 end)
 
 Remotes.Truhe.OnServerEvent:Connect(function(player, aktion, itemId)

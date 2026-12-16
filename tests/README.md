@@ -17,3 +17,13 @@ einen Boss ohne eigenen Eintrag, die einzigartigen Items und baut die neuen Bode
 python3 tests/buendeln.py . tests/test_bosse.luau > /tmp/bosse.luau
 luau /tmp/bosse.luau
 ```
+
+## Währung und Handwerk
+
+Würfelt tausende Items, wendet alle Währungen zufällig an und prüft die Regeln
+(Vorsilben/Nachsilben, Stufen passend zum Item-Level, Werte in ihrer Spanne, Splitter, Beutefilter).
+
+```
+python3 tests/handwerk_buendeln.py . > /tmp/handwerk.luau
+luau /tmp/handwerk.luau
+```

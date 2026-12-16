@@ -2,7 +2,7 @@
 -- Der Händler in der Lobby (hingehen und F drücken, oder Knopf im Menü).
 -- Drei Bereiche:
 --   * Ausbildung: dauerhafte Verbesserungen für Schaden und Leben (werden teurer)
---   * Materialien: für den Amboss
+--   * Währung: die einfachen Sorten für den Amboss (Funkenstaub, Glimmsplitter, Härteöl, Nietblech)
 --   * Runensteine: neue Skills, die man noch nicht hat
 
 local Players = game:GetService("Players")
@@ -12,6 +12,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Einstellungen = require(ReplicatedStorage.Einstellungen)
 local Inventar = require(ReplicatedStorage.Inventar)
 local Items = require(ReplicatedStorage.Items)
+local Waehrung = require(ReplicatedStorage.Waehrung)
 local Skills = require(ReplicatedStorage.Skills)
 local UiStil = require(ReplicatedStorage.UiStil)
 local Upgrades = require(ReplicatedStorage.Upgrades)
@@ -61,7 +62,7 @@ local function spalte(x, breite, titel)
 end
 
 local ausbildung = spalte(0, 230, "Ausbildung")
-local materialien = spalte(244, 230, "Materialien")
+local materialien = spalte(244, 230, "Währung")
 local runen = spalte(488, 248, "Runensteine")
 
 local angebote = {} -- { knopf, preis = function() }
@@ -100,13 +101,13 @@ for i, art in { "Schaden", "Leben" } do
 	end)
 end
 
--- MATERIALIEN
-for i, name in Items.MaterialReihenfolge do
-	local def = Items.Materialien[name]
+-- WÄHRUNG: nur die einfachen Sorten (alles mit Preis in Waehrung.luau). Kostbare Währung gibt es nur als Beute.
+for i, name in Waehrung.Haendler do
+	local def = Waehrung.Liste[name]
 	angebot(materialien, i, function()
 		return def.Name .. "  (hast " .. (Inventar.material(spieler)[name] or 0) .. ")"
 	end, def.Farbe, function()
-		return Items.MaterialPreise[name]
+		return Waehrung.Preise[name]
 	end, function()
 		Remotes.HaendlerKaufen:FireServer("Material", name)
 	end, function()

@@ -69,7 +69,9 @@ Wo was steckt:
 | `src/ServerScriptService/SkillDienst.server.luau` | Führt Skills aus, Rolle, Tränke, Leiste belegen, Verstärkungen einsetzen. |
 | `src/ServerScriptService/Kampf.luau` + `Zustaende.luau` | Schadensformel, Widerstände, Rüstung, Schild, Brand/Kälte/Schock/Wucht/Gebrochen. |
 | `src/ServerScriptService/MonsterBauer.luau`, `Bosse.luau`, `Gefahren.luau` | Monster mit Rollen und Seltenheit, Boss-Phasen, Geschosse und rote Bodenwarnungen. |
-| `src/ServerScriptService/Beute.luau` + `ItemWuerfel.luau` | Beute würfeln und fallen lassen (Items, Runensteine, Verstärkungen, Materialien, Gold). |
+| `src/ServerScriptService/Beute.luau` + `ItemWuerfel.luau` | Beute würfeln und fallen lassen (Items mit Item-Level, Runensteine, Verstärkungen, Währung, Gold). |
+| `src/ReplicatedStorage/Waehrung.luau`, `HandwerkRegeln.luau`, `ServerScriptService/Handwerkskunst.luau` | Währung (22 Sorten, Symbole, Drops, Splitter), Regeln und Wirkung am Amboss, Beutefilter-Einstellungen. Anleitung: [`ideen/waehrung-handwerk.md`](waehrung-handwerk.md). |
+| `.../Beutefilter.client.luau`, `ServerScriptService/Beutefilter.server.luau` | Beutefilter-Fenster (Taste O), wird mitgespeichert. |
 | `src/ServerScriptService/Shop.server.luau`, `Handwerk.server.luau` | Anlegen, Verkaufen, Klasse, Passivbaum, Händler, Amboss, Truhe (alles vom Server geprüft). |
 | `src/ServerScriptService/Charakter.luau`, `Schwert.server.luau`, `Effekte.luau` | Werte anwenden und Stufenaufstieg, Schwert in der Hand, Funken/Ringe/Warnungen. |
 | `src/ServerScriptService/Stimmung.server.luau`, `LobbyDeko.server.luau`, `Bauhelfer.luau` | Licht der Stadt, „Goldene Halle“ aus Marmor, Teppichen und Gold mit Händler, Truhe, Amboss und Portalhalle. |
@@ -100,7 +102,8 @@ Wo was steckt:
 | I / G / P | Inventar / Fertigkeiten / Passivbaum |
 | N | Weltkarte (Klick auf grünen Wegpunkt = reisen) |
 | F (in der Lobby) | Händler, Truhe, Amboss benutzen |
-| Alt (gedrückt) | Namen aller Beute am Boden zeigen |
+| Alt (gedrückt) | Namen aller Beute am Boden zeigen (auch ausgeblendete) |
+| O | Beutefilter (welche Beute angezeigt wird) |
 | Esc | Alle Fenster schließen |
 
 ## Kleinste spielbare Version (MVP)

@@ -54,6 +54,7 @@ local GESPEICHERT = {
 	Erfahrung = 0,
 	Passiv = "[]",
 	Klasse = "",
+	Beutefilter = "", -- Einstellungen des Beutefilters (Taste O), siehe Waehrung.luau
 }
 
 local SPERRE_SEKUNDEN = 300 -- so lange gilt eine Sitzung als "belegt", wenn ein Server abstürzt
