@@ -1,22 +1,30 @@
 -- Leiste.client.luau
--- Die Fähigkeiten-Leiste unten in der Mitte und die Tasten dazu:
---   Q                 = Wirbelschlag (trifft alle Monster ringsum, kostet Mana)
---   Rechtsklick oder F = Glutgeschoss (fliegt in Blickrichtung, explodiert, kostet Mana)
---   E                 = Ausweichrolle (schneller Satz nach vorne, kurz unverwundbar)
---   R                 = Heiltrank (Ladungen füllen sich durch besiegte Monster)
--- Jedes Feld zeigt mit einem dunklen Schleier, wie lange die Fähigkeit noch lädt,
--- und wird rötlich, wenn das Mana nicht reicht.
+-- Die Skill-Leiste unten rechts (links neben der Manakugel) und alle Kampf-Tasten.
+-- Nur in den Gebieten aktiv, in der Lobby wird nicht gekämpft.
+--
+--   Linke Maustaste  = Skill auf Platz 1 (gedrückt halten = immer wieder)
+--   Rechte Maustaste = Skill auf Platz 2 (gedrückt halten = immer wieder)
+--   Q / E / R / F    = Skills auf den Plätzen 3 bis 6
+--   Leertaste        = Ausweichrolle (durch Gegner hindurch)
+--   1 / 2            = Lebenstrank / Manatrank
+--   T                = Stadtportal (zurück in die Lobby)
+--
+-- Welcher Skill auf welchem Platz liegt, stellt man im Fertigkeiten-Fenster (Taste G) ein.
+-- Den Schaden macht immer der Server. Hier passieren nur Anzeige, Animation und Bewegung,
+-- damit sich alles sofort anfühlt.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
-local SoundService = game:GetService("SoundService")
 local UserInputService = game:GetService("UserInputService")
+local ContextActionService = game:GetService("ContextActionService")
 local Debris = game:GetService("Debris")
 
 local Einstellungen = require(ReplicatedStorage.Einstellungen)
+local Skills = require(ReplicatedStorage.Skills)
+local Inventar = require(ReplicatedStorage.Inventar)
 local UiStil = require(ReplicatedStorage.UiStil)
-local Werte = require(ReplicatedStorage.Werte)
+local Animationen = require(script.Parent:WaitForChild("Animationen"))
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 
 local spieler = Players.LocalPlayer
@@ -28,57 +36,92 @@ gui.ResetOnSpawn = false
 gui.IgnoreGuiInset = true
 gui.Parent = spieler:WaitForChild("PlayerGui")
 
-local FELD = 68
+---------------------------------------------------------------------
+-- AUSSEHEN DER LEISTE
+---------------------------------------------------------------------
+local FELD = 58
+local ABSTAND = 6
 local leiste = Instance.new("Frame")
-leiste.AnchorPoint = Vector2.new(0.5, 1)
-leiste.Position = UDim2.new(0.5, 0, 1, -26) -- über der Erfahrungsleiste
-leiste.Size = UDim2.fromOffset(4 * FELD + 3 * 8, FELD)
+leiste.Name = "Skills"
+leiste.AnchorPoint = Vector2.new(1, 1)
+leiste.Position = UDim2.new(1, -164, 1, -24) -- links neben der Manakugel
+leiste.Size = UDim2.fromOffset(Skills.PlaetzeLeiste * FELD + (Skills.PlaetzeLeiste - 1) * ABSTAND, FELD)
 leiste.BackgroundTransparency = 1
 leiste.Parent = gui
 local anordnung = Instance.new("UIListLayout")
 anordnung.FillDirection = Enum.FillDirection.Horizontal
-anordnung.Padding = UDim.new(0, 8)
+anordnung.Padding = UDim.new(0, ABSTAND)
 anordnung.SortOrder = Enum.SortOrder.LayoutOrder
 anordnung.Parent = leiste
 
--- Baut ein Feld der Leiste
-local function feldBauen(reihenfolge, taste, name, farbe, mana)
+local info = UiStil.infoKasten(gui)
+
+-- Kurzname für ein kleines Feld: "Glutgeschoss" -> "Glut-\ngeschoss"
+local function kurzName(name)
+	if #name > 9 then
+		local mitte = math.floor(#name / 2)
+		-- an einer Stelle trennen, die kein Umlaut-Byte zerschneidet
+		while mitte < #name and string.byte(name, mitte + 1) >= 128 and string.byte(name, mitte + 1) < 192 do
+			mitte += 1
+		end
+		return string.sub(name, 1, mitte) .. "-\n" .. string.sub(name, mitte + 1)
+	end
+	return name
+end
+
+local felder = {}
+for platz = 1, Skills.PlaetzeLeiste do
 	local feld = Instance.new("Frame")
 	feld.Size = UDim2.fromOffset(FELD, FELD)
-	feld.BackgroundColor3 = Color3.fromRGB(25, 20, 18)
-	feld.LayoutOrder = reihenfolge
+	feld.BackgroundColor3 = Color3.fromRGB(18, 15, 13)
+	feld.LayoutOrder = platz
 	feld.Parent = leiste
-	UiStil.ecken(feld, 10)
-	UiStil.rahmen(feld, farbe, 2)
+	UiStil.ecken(feld, 4)
+	local rahmen = UiStil.rahmen(feld, UiStil.Farben.Rahmen, 2)
 
-	local text = UiStil.text(feld, {
+	-- Farbiger Edelstein-Schimmer innen (Farbe des Elements)
+	local schimmer = Instance.new("Frame")
+	schimmer.AnchorPoint = Vector2.new(0.5, 0.5)
+	schimmer.Position = UDim2.fromScale(0.5, 0.5)
+	schimmer.Size = UDim2.new(1, -8, 1, -8)
+	schimmer.BackgroundTransparency = 0.75
+	schimmer.BorderSizePixel = 0
+	schimmer.Parent = feld
+	UiStil.ecken(schimmer, 3)
+	local verlauf = Instance.new("UIGradient")
+	verlauf.Rotation = 90
+	verlauf.Transparency = NumberSequence.new(0.2, 0.9)
+	verlauf.Parent = schimmer
+
+	local name = UiStil.text(feld, {
 		Size = UDim2.new(1, -4, 0.6, 0),
 		Position = UDim2.new(0, 2, 0.22, 0),
-		Font = Enum.Font.Fantasy,
-		TextSize = 14,
-		Text = name,
+		Font = Enum.Font.Garamond,
+		TextSize = 13,
+		TextStrokeTransparency = 0.4,
+		Text = "",
 	})
 	UiStil.text(feld, {
-		Size = UDim2.fromOffset(40, 18),
-		Position = UDim2.fromOffset(4, 1),
+		Size = UDim2.fromOffset(40, 14),
+		Position = UDim2.fromOffset(3, 1),
 		Font = Enum.Font.GothamBold,
-		TextSize = 13,
+		TextSize = 11,
 		TextXAlignment = Enum.TextXAlignment.Left,
-		TextColor3 = farbe,
-		Text = taste,
+		TextColor3 = UiStil.Farben.Titel,
+		TextStrokeTransparency = 0.3,
+		Text = Skills.Tasten[platz],
 	})
-	if mana then
-		UiStil.text(feld, {
-			AnchorPoint = Vector2.new(1, 1),
-			Size = UDim2.fromOffset(30, 16),
-			Position = UDim2.new(1, -4, 1, -1),
-			Font = Enum.Font.GothamBold,
-			TextSize = 12,
-			TextXAlignment = Enum.TextXAlignment.Right,
-			TextColor3 = Color3.fromRGB(110, 150, 255),
-			Text = tostring(mana),
-		})
-	end
+	local manaText = UiStil.text(feld, {
+		AnchorPoint = Vector2.new(1, 1),
+		Size = UDim2.fromOffset(30, 14),
+		Position = UDim2.new(1, -3, 1, -1),
+		Font = Enum.Font.GothamBold,
+		TextSize = 11,
+		TextXAlignment = Enum.TextXAlignment.Right,
+		TextColor3 = Color3.fromRGB(120, 160, 255),
+		TextStrokeTransparency = 0.3,
+		Text = "",
+	})
 
 	-- Dunkler Schleier von unten: so hoch, wie noch Abklingzeit übrig ist
 	local schleier = Instance.new("Frame")
@@ -88,53 +131,80 @@ local function feldBauen(reihenfolge, taste, name, farbe, mana)
 	schleier.BackgroundColor3 = Color3.new(0, 0, 0)
 	schleier.BackgroundTransparency = 0.35
 	schleier.BorderSizePixel = 0
+	schleier.ZIndex = 3
 	schleier.Parent = feld
-	UiStil.ecken(schleier, 10)
+	local restText = UiStil.text(feld, {
+		Size = UDim2.fromScale(1, 1),
+		Font = Enum.Font.GothamBold,
+		TextSize = 18,
+		TextStrokeTransparency = 0.2,
+		ZIndex = 4,
+		Text = "",
+	})
 
-	return { feld = feld, text = text, schleier = schleier, bereitAb = 0, dauer = 1, mana = mana }
+	-- Maus drüber: Infokasten mit allen Werten des Skills
+	feld.MouseEnter:Connect(function()
+		local f = felder[platz]
+		if f.werte then
+			info.zeigen("<b>" .. f.werte.Name .. "</b>  (Stufe " .. f.werte.Stufe .. ")\n" .. Skills.werteText(f.werte), rahmen.Color)
+		end
+	end)
+	feld.MouseLeave:Connect(info.verstecken)
+
+	felder[platz] = {
+		feld = feld, rahmen = rahmen, schimmer = schimmer, name = name, manaText = manaText,
+		schleier = schleier, restText = restText, skillId = "", werte = nil,
+	}
 end
 
-local felder = {
-	Wirbel = feldBauen(1, "Q", "Wirbel-\nschlag", Color3.fromRGB(255, 190, 90), Einstellungen.WirbelMana),
-	Geschoss = feldBauen(2, "RMT/F", "Glut-\ngeschoss", Color3.fromRGB(255, 110, 40), Einstellungen.GeschossMana),
-	Rolle = feldBauen(3, "E", "Rolle", Color3.fromRGB(120, 200, 255)),
-	Trank = feldBauen(4, "R", "Heiltrank", Color3.fromRGB(220, 50, 50)),
-}
-
-local function abklingenStarten(name, dauer)
-	felder[name].bereitAb = os.clock() + dauer
-	felder[name].dauer = dauer
-end
-
-local function istBereit(name)
-	local f = felder[name]
-	if os.clock() < f.bereitAb then
-		return false
+---------------------------------------------------------------------
+-- LEISTE AUS DEN SPIELERDATEN LESEN
+-- (Server speichert Leiste und Skills als Text-Attribute)
+---------------------------------------------------------------------
+local function leisteAktualisieren()
+	local liste = Inventar.leiste(spieler)
+	local skills = Inventar.skills(spieler)
+	for platz, f in felder do
+		local id = liste[platz] or ""
+		local daten = skills[id]
+		f.skillId = id
+		f.werte = if daten then Skills.werte(id, daten.S, daten.V) else nil
+		if f.werte then
+			local element = next(f.werte.Elemente) or "Koerper"
+			-- Das Element mit dem größten Anteil bestimmt die Farbe
+			local groesster = 0
+			for el, anteil in f.werte.Elemente do
+				if anteil > groesster then
+					groesster, element = anteil, el
+				end
+			end
+			local farbe = Skills.ElementFarben[element] or UiStil.Farben.Text
+			f.schimmer.BackgroundColor3 = farbe
+			f.schimmer.Visible = true
+			f.name.Text = kurzName(f.werte.Name)
+			f.name.TextColor3 = farbe:Lerp(Color3.new(1, 1, 1), 0.4)
+			f.manaText.Text = if f.werte.Mana > 0 then tostring(f.werte.Mana) else ""
+		else
+			f.schimmer.Visible = false
+			f.name.Text = ""
+			f.name.TextColor3 = UiStil.Farben.TextLeise
+			f.manaText.Text = ""
+		end
 	end
-	if f.mana and (spieler:GetAttribute("Mana") or 0) < f.mana then
-		return false
-	end
-	return true
 end
+spieler:GetAttributeChangedSignal("Leiste"):Connect(leisteAktualisieren)
+spieler:GetAttributeChangedSignal("Skills"):Connect(leisteAktualisieren)
+leisteAktualisieren()
 
--- Ein Wert der eigenen Klasse (z. B. "RolleAbklingFaktor"), sonst 1
-local function klassenFaktor(name)
-	local klasse = Werte.klasse(spieler:GetAttribute("Klasse"))
-	return (klasse and klasse[name]) or 1
-end
+---------------------------------------------------------------------
+-- HILFEN
+---------------------------------------------------------------------
+local beschaeftigtBis = 0 -- bis wann der letzte Skill noch läuft (Uhr des Geräts)
+local abklingBis = {} -- abklingBis[skillId] = Zeitpunkt
+local abklingDauer = {} -- für die Höhe des Schleiers
+local combo = { zahl = 0, zeit = 0 }
+local letzteRolle = -99
 
--- Töne (in Roblox eingebaut)
-local function ton(id, tempo)
-	local t = Instance.new("Sound")
-	t.SoundId = id
-	t.Volume = 0.6
-	t.PlaybackSpeed = tempo or 1
-	t.Parent = gui
-	SoundService:PlayLocalSound(t)
-	Debris:AddItem(t, 3)
-end
-
--- Gibt Figur, Humanoid und Mittelpunkt zurück, wenn der Spieler lebt
 local function lebendeFigur()
 	local figur = spieler.Character
 	local humanoid = figur and figur:FindFirstChildOfClass("Humanoid")
@@ -145,143 +215,225 @@ local function lebendeFigur()
 	return nil
 end
 
--- Leuchtspur des Schwerts kurz einschalten
-local function spurAufblitzen(figur, dauer)
-	local schwert = figur:FindFirstChild("Schwert")
-	local spur = schwert and schwert:FindFirstChild("Handle") and schwert.Handle:FindFirstChild("Spur")
-	if spur then
-		spur.Enabled = true
-		task.delay(dauer, function()
-			spur.Enabled = false
-		end)
-	end
+-- Darf man gerade kämpfen? (im Gebiet, kein Fenster offen)
+local function kampfErlaubt()
+	return spieler:GetAttribute("ImLevel") == true and not UiStil.fensterOffen(spieler)
 end
 
-local function wirbel()
-	local figur = lebendeFigur()
-	if not figur or not istBereit("Wirbel") then
-		return
-	end
-	abklingenStarten("Wirbel", Einstellungen.WirbelAbklingzeit)
-	Remotes.Faehigkeit:FireServer("Wirbel") -- den Schaden macht der Server
-	ton("rbxasset://sounds/swordlunge.wav", 0.8)
-	spurAufblitzen(figur, 0.4)
-	-- Figur dreht sich einmal schnell im Kreis (über das Gelenk zwischen Körper und Beinen)
-	local unterkoerper = figur:FindFirstChild("LowerTorso")
-	local gelenk = unterkoerper and unterkoerper:FindFirstChild("Root")
-	if gelenk then
-		local start = os.clock()
-		local verbindung
-		verbindung = RunService.Stepped:Connect(function()
-			local t = (os.clock() - start) / 0.35
-			if t >= 1 or not gelenk.Parent then
-				verbindung:Disconnect()
-				gelenk.Transform = CFrame.new() -- wieder gerade
-				return
-			end
-			gelenk.Transform = CFrame.Angles(0, t * math.pi * 2, 0)
-		end)
-	end
-end
-
-local function geschoss()
-	local figur = lebendeFigur()
-	if not figur or not istBereit("Geschoss") then
-		return
-	end
-	abklingenStarten("Geschoss", Einstellungen.GeschossAbklingzeit)
-	-- Richtung: dahin, wo die Kamera hinschaut (dort ist das Fadenkreuz)
-	Remotes.Faehigkeit:FireServer("Geschoss", kamera.CFrame.LookVector)
-	ton("rbxasset://sounds/swoosh.wav", 0.7)
-end
-
-local function rolle()
-	local figur, humanoid, wurzel = lebendeFigur()
-	if not figur or not istBereit("Rolle") then
-		return
-	end
-	abklingenStarten("Rolle", Einstellungen.SprungAbklingzeit * klassenFaktor("RolleAbklingFaktor"))
-	Remotes.Faehigkeit:FireServer("Rolle") -- der Server macht uns kurz unverwundbar
-
-	-- Richtung: in Laufrichtung, oder nach vorne, wenn man steht
-	local richtung = humanoid.MoveDirection
-	if richtung.Magnitude < 0.1 then
-		local blick = wurzel.CFrame.LookVector
-		richtung = Vector3.new(blick.X, 0, blick.Z)
-	end
-	richtung = richtung.Unit
-
-	-- Für einen kurzen Moment eine feste Geschwindigkeit erzwingen
+-- Schiebt die Figur für "dauer" Sekunden mit fester Geschwindigkeit
+local function schieben(wurzel, geschwindigkeit, dauer)
 	local punkt = Instance.new("Attachment")
 	punkt.Parent = wurzel
 	local schub = Instance.new("LinearVelocity")
 	schub.Attachment0 = punkt
-	schub.MaxForce = math.huge
-	schub.VelocityConstraintMode = Enum.VelocityConstraintMode.Vector
+	schub.MaxForce = 1e6
+	schub.VelocityConstraintMode = Enum.VelocityConstraintMode.Line
+	schub.LineDirection = geschwindigkeit.Unit
+	schub.LineVelocity = geschwindigkeit.Magnitude
 	schub.RelativeTo = Enum.ActuatorRelativeTo.World
-	schub.VectorVelocity = richtung * Einstellungen.SprungTempo
 	schub.Parent = wurzel
-	Debris:AddItem(schub, 0.2)
-	Debris:AddItem(punkt, 0.2)
-
-	-- Figur macht eine Rolle (Drehung nach vorne über das Körpergelenk)
-	local unterkoerper = figur:FindFirstChild("LowerTorso")
-	local gelenk = unterkoerper and unterkoerper:FindFirstChild("Root")
-	if gelenk then
-		local start = os.clock()
-		local verbindung
-		verbindung = RunService.Stepped:Connect(function()
-			local t = (os.clock() - start) / 0.3
-			if t >= 1 or not gelenk.Parent then
-				verbindung:Disconnect()
-				gelenk.Transform = CFrame.new() -- wieder gerade
-				return
-			end
-			gelenk.Transform = CFrame.new(0, -math.sin(t * math.pi) * 1.2, 0) * CFrame.Angles(-t * math.pi * 2, 0, 0)
-		end)
-	end
-
-	ton("rbxasset://sounds/swoosh.wav", 1.2)
-	spurAufblitzen(figur, 0.3)
+	Debris:AddItem(schub, dauer)
+	Debris:AddItem(punkt, dauer)
 end
 
-local function trank()
-	local figur = lebendeFigur()
-	if not figur or not istBereit("Trank") or (spieler:GetAttribute("Traenke") or 0) <= 0 then
+local function flach(v)
+	local f = Vector3.new(v.X, 0, v.Z)
+	return if f.Magnitude > 0.01 then f.Unit else Vector3.new(0, 0, -1)
+end
+
+---------------------------------------------------------------------
+-- SKILL BENUTZEN
+---------------------------------------------------------------------
+local function skillBenutzen(platz)
+	if not kampfErlaubt() then
 		return
 	end
-	abklingenStarten("Trank", Einstellungen.TrankAbklingzeit)
-	Remotes.Faehigkeit:FireServer("Trank") -- heilen macht der Server
-	ton("rbxasset://sounds/electronicpingshort.wav", 0.6)
+	local figur, humanoid, wurzel = lebendeFigur()
+	if not figur then
+		return
+	end
+	local f = felder[platz]
+	local w = f.werte
+	if not w then
+		return
+	end
+	local jetzt = os.clock()
+	if jetzt < beschaeftigtBis or jetzt < (abklingBis[f.skillId] or 0) then
+		return
+	end
+	-- Genug Mana? (mit "Blutpreis" zahlt man mit Leben, das prüft dann der Server)
+	if w.Mana > 0 and (spieler:GetAttribute("W_R_Blutpreis") or 0) <= 0 and (spieler:GetAttribute("Mana") or 0) < w.Mana then
+		f.feld.BackgroundColor3 = Color3.fromRGB(70, 15, 15)
+		return
+	end
+
+	local tempo = w.TempoFaktor * (if Skills.hatTag(w, "Angriff") then (spieler:GetAttribute("W_Angriffstempo") or 1) else 1)
+	beschaeftigtBis = jetzt + w.Dauer / tempo
+	if w.Abklingzeit > 0 then
+		abklingBis[f.skillId] = jetzt + w.Abklingzeit
+		abklingDauer[f.skillId] = w.Abklingzeit
+	end
+
+	-- Combo zählen (genau wie der Server), damit die richtige Schlag-Animation kommt
+	local zahl = 1
+	if w.Typ == "Hieb" then
+		zahl = if jetzt - combo.zeit < 1.0 + w.Dauer / tempo then (combo.zahl % 3) + 1 else 1
+		combo.zahl, combo.zeit = zahl, jetzt
+	end
+
+	-- Richtung: dahin, wo das Fadenkreuz in der Bildschirmmitte hinzeigt
+	Remotes.Skill:FireServer(platz, kamera.CFrame.LookVector)
+	Animationen.fuerSkill(w.Typ, zahl, tempo)
+
+	-- Bewegungs-Skills bewegt das Gerät selbst (fühlt sich ohne Verzögerung an)
+	if w.Typ == "Sprint" then
+		local dauer = 0.28
+		schieben(wurzel, flach(wurzel.CFrame.LookVector) * (w.Strecke / dauer), dauer)
+	elseif w.Typ == "Hieb" and zahl == 3 then
+		schieben(wurzel, flach(wurzel.CFrame.LookVector) * 18, 0.12) -- kleiner Schritt in den Finisher
+	end
+end
+
+---------------------------------------------------------------------
+-- AUSWEICHROLLE (Leertaste)
+---------------------------------------------------------------------
+local function rollen()
+	if not kampfErlaubt() then
+		return
+	end
+	local figur, humanoid, wurzel = lebendeFigur()
+	if not figur then
+		return
+	end
+	local jetzt = os.clock()
+	if jetzt - letzteRolle < Einstellungen.RolleDauer + Einstellungen.RolleErholung then
+		return
+	end
+	letzteRolle = jetzt
+	beschaeftigtBis = jetzt + Einstellungen.RolleDauer -- die Rolle bricht laufende Skills ab
+	Remotes.Rolle:FireServer()
+
+	-- Richtung: dahin, wohin man gerade läuft, sonst nach vorne
+	local richtung = humanoid.MoveDirection
+	if richtung.Magnitude < 0.1 then
+		richtung = wurzel.CFrame.LookVector
+	end
+	richtung = flach(richtung)
+	schieben(wurzel, richtung * (Einstellungen.RolleStrecke / Einstellungen.RolleDauer), Einstellungen.RolleDauer)
+
+	-- Auch auf dem Gerät durch Monster hindurch (der Server stellt das ebenfalls um)
+	for _, teil in figur:GetDescendants() do
+		if teil:IsA("BasePart") then
+			teil.CollisionGroup = "Rollend"
+		end
+	end
+	task.delay(Einstellungen.RolleDauer + 0.05, function()
+		for _, teil in figur:GetDescendants() do
+			if teil:IsA("BasePart") and teil.CollisionGroup == "Rollend" then
+				teil.CollisionGroup = "Default"
+			end
+		end
+	end)
+
+	-- Die Rolle geht in Laufrichtung: Animation entsprechend drehen
+	local lokal = wurzel.CFrame:VectorToObjectSpace(richtung)
+	Animationen.rolle(Einstellungen.RolleDauer, Vector3.new(lokal.X, 0, lokal.Z))
+	-- Leuchtspur kurz an
+	Animationen.spur(Einstellungen.RolleDauer)
+end
+
+-- Leertaste über ContextActionService: so springt die Figur nicht (Sprung ist ohnehin aus)
+-- und die Taste gehört im Gebiet ganz der Rolle.
+ContextActionService:BindActionAtPriority("Ausweichrolle", function(_, zustand)
+	if not spieler:GetAttribute("ImLevel") then
+		return Enum.ContextActionResult.Pass
+	end
+	if zustand == Enum.UserInputState.Begin then
+		rollen()
+	end
+	return Enum.ContextActionResult.Sink
+end, false, Enum.ContextActionPriority.High.Value + 10, Enum.KeyCode.Space)
+
+---------------------------------------------------------------------
+-- TASTEN
+---------------------------------------------------------------------
+local TASTEN = {
+	[Enum.UserInputType.MouseButton1] = 1,
+	[Enum.UserInputType.MouseButton2] = 2,
+	[Enum.KeyCode.Q] = 3,
+	[Enum.KeyCode.E] = 4,
+	[Enum.KeyCode.R] = 5,
+	[Enum.KeyCode.F] = 6,
+}
+local gehalten = {} -- gehalten[platz] = true, solange die Taste unten ist
+
+local function platzVon(eingabe)
+	return TASTEN[eingabe.KeyCode] or TASTEN[eingabe.UserInputType]
 end
 
 UserInputService.InputBegan:Connect(function(eingabe, schonBenutzt)
 	if schonBenutzt then
-		return -- z. B. wenn man gerade im Chat tippt
+		return -- z. B. beim Tippen im Chat oder Klick auf einen Knopf
 	end
-	if eingabe.KeyCode == Enum.KeyCode.Q then
-		wirbel()
-	elseif eingabe.KeyCode == Enum.KeyCode.F then
-		geschoss()
-	elseif eingabe.UserInputType == Enum.UserInputType.MouseButton2 and spieler:GetAttribute("ImLevel") then
-		geschoss() -- Rechtsklick nur im Level (in der Lobby dreht man damit die Kamera)
-	elseif eingabe.KeyCode == Enum.KeyCode.E then
-		rolle()
-	elseif eingabe.KeyCode == Enum.KeyCode.R then
-		trank()
+	local platz = platzVon(eingabe)
+	if platz then
+		gehalten[platz] = true
+		skillBenutzen(platz)
+		return
+	end
+	if not spieler:GetAttribute("ImLevel") then
+		return
+	end
+	if eingabe.KeyCode == Enum.KeyCode.One then
+		Remotes.Trank:FireServer("Leben")
+	elseif eingabe.KeyCode == Enum.KeyCode.Two then
+		Remotes.Trank:FireServer("Mana")
+	elseif eingabe.KeyCode == Enum.KeyCode.T then
+		Remotes.ZurStadt:FireServer()
 	end
 end)
 
--- Jedes Bild: Schleier, Mana-Färbung und Trank-Anzeige aktualisieren
+UserInputService.InputEnded:Connect(function(eingabe)
+	local platz = platzVon(eingabe)
+	if platz then
+		gehalten[platz] = nil
+	end
+end)
+
+-- Wird die Leiste (oder das Gebiet) gewechselt, nichts mehr "festhalten"
+spieler:GetAttributeChangedSignal("ImLevel"):Connect(function()
+	table.clear(gehalten)
+	leiste.Visible = spieler:GetAttribute("ImLevel") == true
+end)
+leiste.Visible = spieler:GetAttribute("ImLevel") == true
+
+---------------------------------------------------------------------
+-- JEDES BILD: gehaltene Tasten wiederholen, Schleier und Mana-Färbung
+---------------------------------------------------------------------
 RunService.RenderStepped:Connect(function()
 	local jetzt = os.clock()
-	local mana = spieler:GetAttribute("Mana") or 0
-	for _, f in felder do
-		local rest = math.max(0, f.bereitAb - jetzt)
-		f.schleier.Size = UDim2.fromScale(1, rest / f.dauer)
-		local zuWenigMana = f.mana and mana < f.mana
-		f.feld.BackgroundColor3 = if zuWenigMana then Color3.fromRGB(60, 15, 15) else Color3.fromRGB(25, 20, 18)
+	-- Gehaltene Tasten feuern, sobald der Skill wieder bereit ist
+	if next(gehalten) and jetzt >= beschaeftigtBis then
+		for platz in gehalten do
+			skillBenutzen(platz)
+			if os.clock() < beschaeftigtBis then
+				break
+			end
+		end
 	end
-	local ladungen = spieler:GetAttribute("Traenke") or 0
-	felder.Trank.text.Text = "Heiltrank\n" .. string.rep("●", ladungen) .. string.rep("○", Einstellungen.TrankMax - ladungen)
+
+	local mana = spieler:GetAttribute("Mana") or 0
+	local blutpreis = (spieler:GetAttribute("W_R_Blutpreis") or 0) > 0
+	for _, f in felder do
+		local rest = math.max(0, (abklingBis[f.skillId] or 0) - jetzt)
+		local dauer = abklingDauer[f.skillId] or 1
+		f.schleier.Size = UDim2.fromScale(1, if f.werte then math.clamp(rest / dauer, 0, 1) else 0)
+		f.restText.Text = if rest > 0.05 then string.format(if rest < 1 then "%.1f" else "%d", rest) else ""
+		local zuWenig = f.werte and f.werte.Mana > 0 and not blutpreis and mana < f.werte.Mana
+		local ziel = if zuWenig then Color3.fromRGB(55, 14, 14) else Color3.fromRGB(18, 15, 13)
+		f.feld.BackgroundColor3 = f.feld.BackgroundColor3:Lerp(ziel, 0.25)
+		-- Gedrückte Taste: Rahmen leuchtet heller
+		local gedrueckt = gehalten[f.feld.LayoutOrder]
+		f.rahmen.Color = if gedrueckt then UiStil.Farben.Titel else UiStil.Farben.Rahmen
+	end
 end)

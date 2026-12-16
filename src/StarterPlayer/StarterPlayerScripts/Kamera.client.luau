@@ -2,12 +2,17 @@
 -- Kamera über der Schulter: Die Figur schaut IMMER in die Richtung, in die die Kamera schaut.
 --   * In den Leveln: Maus ist in der Bildschirmmitte gefangen (Fadenkreuz),
 --     Kamera sitzt leicht rechts hinter der Schulter. Maus bewegen = umsehen.
---   * In der Lobby: Maus ist frei (für den Shop). Umsehen mit gedrückter rechter Maustaste.
+--   * In der Lobby: Maus ist frei (für Händler und Menü). Umsehen mit gedrückter rechter Maustaste.
+--   * Ist ein Fenster offen (Inventar, Fertigkeiten …), ist die Maus auch im Gebiet frei.
 --     Die Figur dreht sich trotzdem mit der Kamera.
 
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
+
+local UiStil = require(ReplicatedStorage.UiStil)
+local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 
 local spieler = Players.LocalPlayer
 local kamera = workspace.CurrentCamera
@@ -30,7 +35,7 @@ local ecke = Instance.new("UICorner")
 ecke.CornerRadius = UDim.new(1, 0)
 ecke.Parent = punkt
 
-local warImLevel = false
+local warGefangen = false
 
 -- KAMERAWACKELN: Wenn man getroffen wird, wackelt die Kamera kurz (stärker bei viel Schaden)
 local wackelnBis = 0
@@ -51,6 +56,34 @@ spieler.CharacterAdded:Connect(figurBeobachten)
 if spieler.Character then
 	task.spawn(figurBeobachten, spieler.Character)
 end
+
+-- TREFFER-GEFÜHL: Wenn DU ein Monster triffst, schickt der Server "Treffer".
+--   * kleines Wackeln (stärker bei kritischen und schweren Treffern)
+--   * "Hitstop": bei schweren Treffern frieren die Animationen der Figur 0,06 s ein.
+--     Das kennt man aus Actionspielen, es macht Schläge viel wuchtiger.
+Remotes.Treffer.OnClientEvent:Connect(function(krit, schwer)
+	local staerke = if schwer then 0.35 elseif krit then 0.22 else 0.08
+	if os.clock() > wackelnBis or staerke > wackelStaerke then
+		wackelStaerke = staerke
+	end
+	wackelnBis = os.clock() + (if schwer then 0.18 else 0.1)
+	if schwer or krit then
+		local figur = spieler.Character
+		local humanoid = figur and figur:FindFirstChildOfClass("Humanoid")
+		local animator = humanoid and humanoid:FindFirstChildOfClass("Animator")
+		if animator then
+			local spuren = animator:GetPlayingAnimationTracks()
+			for _, spur in spuren do
+				spur:AdjustSpeed(0)
+			end
+			task.delay(if schwer then 0.06 else 0.035, function()
+				for _, spur in spuren do
+					spur:AdjustSpeed(1)
+				end
+			end)
+		end
+	end
+end)
 
 -- Läuft jedes Bild direkt NACH der Kamera-Berechnung von Roblox
 RunService:BindToRenderStep("BlickRichtung", Enum.RenderPriority.Camera.Value + 1, function()
@@ -76,17 +109,18 @@ RunService:BindToRenderStep("BlickRichtung", Enum.RenderPriority.Camera.Value + 
 	if os.clock() < wackelnBis then
 		wackeln = Vector3.new(math.random() - 0.5, math.random() - 0.5, 0) * wackelStaerke
 	end
-	if imLevel then
+	-- Ist ein Fenster offen (Inventar, Passivbaum …)? Dann braucht man die Maus frei.
+	local fensterOffen = UiStil.fensterOffen(spieler)
+	local fangen = imLevel and not fensterOffen
+	if fangen then
 		-- Maus in der Mitte festhalten und Kamera über die rechte Schulter schieben
 		UserInputService.MouseBehavior = Enum.MouseBehavior.LockCenter
-		humanoid.CameraOffset = Vector3.new(1.75, 0.5, 0) + wackeln
-	else
-		if warImLevel then
-			-- Gerade zurück in die Lobby gekommen: Maus wieder freigeben
-			UserInputService.MouseBehavior = Enum.MouseBehavior.Default
-		end
-		humanoid.CameraOffset = wackeln
+	elseif warGefangen then
+		-- Gerade zurück in die Lobby gekommen oder Fenster geöffnet: Maus wieder freigeben
+		UserInputService.MouseBehavior = Enum.MouseBehavior.Default
 	end
-	warImLevel = imLevel
-	punkt.Visible = imLevel
+	UserInputService.MouseIconEnabled = not fangen
+	humanoid.CameraOffset = (if imLevel then Vector3.new(1.75, 0.5, 0) else Vector3.zero) + wackeln
+	warGefangen = fangen
+	punkt.Visible = fangen
 end)

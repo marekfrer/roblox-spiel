@@ -1,33 +1,28 @@
 -- Oberflaeche.client.luau
--- Läuft auf dem Gerät des Spielers und baut alles, was man auf dem Bildschirm sieht:
---   * den SHOP links (nur in der Lobby sichtbar)
---   * NACHRICHTEN in der Mitte ("Welle 1 von 3", "Level geschafft!" …)
+-- Läuft auf dem Gerät des Spielers und baut:
+--   * NACHRICHTEN in der Mitte ("Kontrollpunkt erreicht", "Gebiet geschafft!" …)
 --   * einen großen Jubel-Effekt mit Ton, wenn man ein Upgrade kauft
+--   * das MENÜ links in der Lobby (die anderen Skripte legen dort ihre Knöpfe hinein)
+--   * Esc schließt alle Fenster
+-- Händler, Zielanzeige und Boss-Balken liegen jetzt in Haendler.client.luau und Hud.client.luau.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SoundService = game:GetService("SoundService")
 local TweenService = game:GetService("TweenService")
 
-local Upgrades = require(ReplicatedStorage.Upgrades)
-local Einstellungen = require(ReplicatedStorage.Einstellungen)
+local UserInputService = game:GetService("UserInputService")
+
+local UiStil = require(ReplicatedStorage.UiStil)
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 
 local spieler = Players.LocalPlayer
-local gold = spieler:WaitForChild("leaderstats"):WaitForChild("Gold")
 
 -- Eine "ScreenGui" ist eine Ebene, auf der Knöpfe und Texte liegen
 local gui = Instance.new("ScreenGui")
 gui.Name = "Oberflaeche"
 gui.ResetOnSpawn = false -- nach dem Sterben nicht neu bauen
 gui.Parent = spieler:WaitForChild("PlayerGui")
-
--- Kleine Hilfe: runde Ecken für ein Element
-local function rundeEcken(element, radius)
-	local ecke = Instance.new("UICorner")
-	ecke.CornerRadius = UDim.new(0, radius)
-	ecke.Parent = element
-end
 
 ---------------------------------------------------------------------
 -- NACHRICHTEN IN DER MITTE
@@ -61,83 +56,6 @@ local function zeigeNachricht(text)
 end
 
 Remotes.Nachricht.OnClientEvent:Connect(zeigeNachricht)
-
----------------------------------------------------------------------
--- SHOP (links)
----------------------------------------------------------------------
-
-local shop = Instance.new("Frame")
-shop.Size = UDim2.fromOffset(240, 190)
-shop.Position = UDim2.new(0, 16, 0.5, -200)
-shop.BackgroundColor3 = Color3.fromRGB(20, 16, 14)
-shop.BackgroundTransparency = 0.15
-shop.Parent = gui
-rundeEcken(shop, 12)
--- Bronzefarbener Rahmen
-local rahmen = Instance.new("UIStroke")
-rahmen.Color = Color3.fromRGB(150, 110, 50)
-rahmen.Thickness = 2
-rahmen.Parent = shop
-
-local titel = Instance.new("TextLabel")
-titel.Size = UDim2.new(1, 0, 0, 36)
-titel.BackgroundTransparency = 1
-titel.Text = "HÄNDLER"
-titel.Font = Enum.Font.Fantasy
-titel.TextSize = 28
-titel.TextColor3 = Color3.fromRGB(210, 170, 90)
-titel.Parent = shop
-
--- Baut einen Upgrade-Knopf. art = "Schaden" oder "Leben"
-local function knopfBauen(art, y)
-	local knopf = Instance.new("TextButton")
-	knopf.Size = UDim2.new(1, -20, 0, 66)
-	knopf.Position = UDim2.fromOffset(10, y)
-	knopf.Font = Enum.Font.GothamBold
-	knopf.TextSize = 15
-	knopf.TextColor3 = Color3.new(1, 1, 1)
-	knopf.TextWrapped = true
-	knopf.AutoButtonColor = true
-	knopf.Parent = shop
-	rundeEcken(knopf, 8)
-
-	-- Klick: dem Server sagen "ich will kaufen". Der Server prüft das Gold.
-	knopf.Activated:Connect(function()
-		Remotes.UpgradeKaufen:FireServer(art)
-	end)
-	return knopf
-end
-
-local schadenKnopf = knopfBauen("Schaden", 44)
-local lebenKnopf = knopfBauen("Leben", 116)
-
--- Schreibt aktuelle Werte und Preise auf die Knöpfe
-local function shopAktualisieren()
-	local schadenStufe = spieler:GetAttribute("SchadenStufe") or 0
-	local lebenStufe = spieler:GetAttribute("LebenStufe") or 0
-	local schadenPreis = Upgrades.preis("Schaden", schadenStufe)
-	local lebenPreis = Upgrades.preis("Leben", lebenStufe)
-
-	schadenKnopf.Text = "⚔ Schaden +" .. Einstellungen.SchadenProStufe .. "  (" .. schadenPreis .. " Gold)\n"
-		.. "Stufe " .. schadenStufe .. " · Schaden gesamt: " .. (spieler:GetAttribute("W_Schaden") or 0)
-	lebenKnopf.Text = "❤ Leben +" .. Einstellungen.LebenProStufe .. "  (" .. lebenPreis .. " Gold)\n"
-		.. "Stufe " .. lebenStufe .. " · Leben gesamt: " .. (spieler:GetAttribute("W_Leben") or 0)
-
-	-- Bronze = kaufbar, dunkelgrau = zu wenig Gold
-	local kaufbar = Color3.fromRGB(120, 80, 30)
-	local zuTeuer = Color3.fromRGB(50, 46, 44)
-	schadenKnopf.BackgroundColor3 = if gold.Value >= schadenPreis then kaufbar else zuTeuer
-	lebenKnopf.BackgroundColor3 = if gold.Value >= lebenPreis then kaufbar else zuTeuer
-
-	-- Shop nur in der Lobby zeigen
-	shop.Visible = not spieler:GetAttribute("ImLevel")
-end
-
-gold.Changed:Connect(shopAktualisieren)
-spieler:GetAttributeChangedSignal("W_Schaden"):Connect(shopAktualisieren)
-spieler:GetAttributeChangedSignal("W_Leben"):Connect(shopAktualisieren)
-spieler:GetAttributeChangedSignal("ImLevel"):Connect(shopAktualisieren)
-shopAktualisieren()
 
 ---------------------------------------------------------------------
 -- JUBEL BEIM KAUFEN
@@ -177,7 +95,6 @@ end
 
 for _, art in { "Schaden", "Leben" } do
 	spieler:GetAttributeChangedSignal(art .. "Stufe"):Connect(function()
-		shopAktualisieren()
 		-- Beim Laden des Spielstands nicht jubeln, nur bei echten Käufen
 		if spieler:GetAttribute("DatenGeladen") then
 			local stufe = spieler:GetAttribute(art .. "Stufe")
@@ -199,14 +116,14 @@ spieler:GetAttributeChangedSignal("Freigeschaltet"):Connect(function()
 end)
 
 ---------------------------------------------------------------------
--- MENÜ unter dem Shop (nur in der Lobby). Andere Skripte (Inventar, Passivbaum,
--- Klassenwahl) legen hier ihre Knöpfe hinein: Sie suchen den Rahmen "Menue".
+-- MENÜ links (nur in der Lobby). Andere Skripte (Händler, Inventar, Fertigkeiten,
+-- Passivbaum, Klassenwahl) legen hier ihre Knöpfe hinein: Sie suchen den Rahmen "Menue".
 ---------------------------------------------------------------------
 
 local menue = Instance.new("Frame")
 menue.Name = "Menue"
-menue.Size = UDim2.fromOffset(240, 140)
-menue.Position = UDim2.new(0, 16, 0.5, 0)
+menue.Size = UDim2.fromOffset(220, 260)
+menue.Position = UDim2.new(0, 16, 0.5, -130)
 menue.BackgroundTransparency = 1
 menue.Parent = gui
 local menueListe = Instance.new("UIListLayout")
@@ -214,66 +131,17 @@ menueListe.Padding = UDim.new(0, 6)
 menueListe.SortOrder = Enum.SortOrder.LayoutOrder
 menueListe.Parent = menue
 
-spieler:GetAttributeChangedSignal("ImLevel"):Connect(function()
+local function menueZeigen()
 	menue.Visible = not spieler:GetAttribute("ImLevel")
-end)
-
----------------------------------------------------------------------
--- BOSS-LEBENSBALKEN (oben in der Mitte, solange ein Boss lebt)
----------------------------------------------------------------------
-
-local CollectionService = game:GetService("CollectionService")
-
-local bossRahmen = Instance.new("Frame")
-bossRahmen.AnchorPoint = Vector2.new(0.5, 0)
-bossRahmen.Position = UDim2.new(0.5, 0, 0, 12)
-bossRahmen.Size = UDim2.fromOffset(520, 46)
-bossRahmen.BackgroundColor3 = Color3.fromRGB(15, 10, 10)
-bossRahmen.Visible = false
-bossRahmen.Parent = gui
-rundeEcken(bossRahmen, 6)
-local bossStrich = Instance.new("UIStroke")
-bossStrich.Color = Color3.fromRGB(150, 110, 50)
-bossStrich.Thickness = 2
-bossStrich.Parent = bossRahmen
-
-local bossFuellung = Instance.new("Frame")
-bossFuellung.Size = UDim2.fromScale(1, 1)
-bossFuellung.BackgroundColor3 = Color3.fromRGB(150, 20, 20)
-bossFuellung.BorderSizePixel = 0
-bossFuellung.Parent = bossRahmen
-rundeEcken(bossFuellung, 6)
-
-local bossName = Instance.new("TextLabel")
-bossName.Size = UDim2.fromScale(1, 1)
-bossName.BackgroundTransparency = 1
-bossName.Font = Enum.Font.Fantasy
-bossName.TextSize = 24
-bossName.TextColor3 = Color3.fromRGB(240, 220, 180)
-bossName.TextStrokeTransparency = 0
-bossName.Parent = bossRahmen
-
-local function bossBeobachten(monster)
-	if not monster:GetAttribute("Boss") then
-		return
-	end
-	local humanoid = monster:WaitForChild("Humanoid", 5)
-	if not humanoid then
-		return
-	end
-	local function aktualisieren()
-		local anteil = math.clamp(humanoid.Health / humanoid.MaxHealth, 0, 1)
-		TweenService:Create(bossFuellung, TweenInfo.new(0.2), { Size = UDim2.fromScale(anteil, 1) }):Play()
-		bossName.Text = humanoid.DisplayName .. "   " .. math.ceil(humanoid.Health) .. " / " .. humanoid.MaxHealth
-		bossRahmen.Visible = humanoid.Health > 0
-	end
-	humanoid.HealthChanged:Connect(aktualisieren)
-	aktualisieren()
 end
+spieler:GetAttributeChangedSignal("ImLevel"):Connect(menueZeigen)
+menueZeigen()
 
-CollectionService:GetInstanceAddedSignal("Monster"):Connect(bossBeobachten)
-CollectionService:GetInstanceRemovedSignal("Monster"):Connect(function(monster)
-	if monster:GetAttribute("Boss") then
-		bossRahmen.Visible = false
+---------------------------------------------------------------------
+-- ESC schließt alle offenen Fenster (Inventar, Passivbaum, Truhe …)
+---------------------------------------------------------------------
+UserInputService.InputBegan:Connect(function(eingabe)
+	if eingabe.KeyCode == Enum.KeyCode.Escape then
+		UiStil.alleSchliessen(spieler)
 	end
 end)
