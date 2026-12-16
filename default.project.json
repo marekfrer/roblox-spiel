@@ -9,6 +9,12 @@
     "ServerScriptService": {
       "$path": "src/ServerScriptService"
     },
+    "ServerStorage": {
+      "Modelle": {
+        "$path": "assets/modelle",
+        "$ignoreUnknownInstances": true
+      }
+    },
     "ReplicatedStorage": {
       "$path": "src/ReplicatedStorage"
     },

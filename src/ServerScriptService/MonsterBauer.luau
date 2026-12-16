@@ -23,6 +23,7 @@ local Charakter = require(script.Parent.Charakter)
 local Effekte = require(script.Parent.Effekte)
 local Gefahren = require(script.Parent.Gefahren)
 local Kampf = require(script.Parent.Kampf)
+local Modelle = require(script.Parent.Modelle)
 local Zustaende = require(script.Parent.Zustaende)
 
 local MonsterBauer = {}
@@ -55,6 +56,7 @@ local NAME_B = { "zahn", "fresser", "schlund", "klaue", "wühler", "seele", "sch
 -- Macht aus einer Monster-Beschreibung ein magisches (2) oder seltenes (3) Monster
 function MonsterBauer.eliteMachen(def, stufe)
 	local d = table.clone(def)
+	d.Art = def.Art or def.Name -- Originalname merken (für das 3D-Modell), der Name ändert sich gleich evtl.
 	d.Res = table.clone(def.Res or {})
 	d.Elite = stufe
 	d.EliteMods = {}
@@ -220,6 +222,17 @@ local function koerperBauen(def)
 		ankleben(kopf, "HornL", Vector3.new(0.4, 1.8, 0.4), CFrame.new(-0.8, 1.4, 0) * CFrame.Angles(0, 0, math.rad(25)), knochen, Enum.Material.Slate)
 		ankleben(kopf, "HornR", Vector3.new(0.4, 1.8, 0.4), CFrame.new(0.8, 1.4, 0) * CFrame.Angles(0, 0, math.rad(-25)), knochen, Enum.Material.Slate)
 		ankleben(rumpf, "Schulterplatte", Vector3.new(4.2, 0.8, 2.4), CFrame.new(0, 1.9, 0), Color3.fromRGB(50, 45, 42), Enum.Material.CorrodedMetal)
+	end
+
+	-- ECHTES 3D-MODELL (falls vorhanden): Gesucht wird zuerst nach dem Monsternamen (z. B. "Moderling"),
+	-- dann nach der Rolle (z. B. "Stuermer"). Bosse: erst ihr Name (z. B. "Der Erntebrecher"), dann "Boss".
+	-- Gibt es keins, bleibt der Körper aus Teilen sichtbar (siehe Modelle.luau).
+	local hoehe = 7.4 * g -- Füße bis Kopf: Beine 1.4 + Rumpf 4 + Kopf 2
+	local fuesse = koerper.CFrame * CFrame.new(0, -(2 + 1.4) * g, 0)
+	if def.Boss then
+		Modelle.monsterEinbauen(monster, rumpf, fuesse, hoehe, def.Name, "Boss")
+	else
+		Modelle.monsterEinbauen(monster, rumpf, fuesse, hoehe, def.Art or def.Name, def.Rolle or "Stuermer")
 	end
 	return monster, koerper, kopf
 end

@@ -13,6 +13,7 @@
 --  ringsum: Ruinensäulen (Abstand 38) und tote Bäume (Abstand 44)
 
 local Bauhelfer = require(script.Parent.Bauhelfer)
+local Modelle = require(script.Parent.Modelle) -- echte 3D-Modelle, falls vorhanden (sonst Bausteine)
 local block = Bauhelfer.block
 
 local BODEN = 0.5 -- Oberkante der Wiese
@@ -151,6 +152,15 @@ for i = 1, 12 do
 	local position = Vector3.new(math.cos(winkel) * 38, BODEN, math.sin(winkel) * 38)
 
 	local neigung = if kaputt then CFrame.Angles(math.rad(zufall:NextNumber(10, 25)), 0, 0) else CFrame.new()
+	-- Mit Modell "Saeule" (ServerStorage > Modelle > Deko) steht dort eine echte Ruinensäule
+	local modell = Modelle.dekoAufstellen("Saeule", deko, position, hoehe, -winkel)
+	if modell then
+		if kaputt then
+			-- Umgekippte Säulen: das Modell genauso schräg stellen wie die Bausteine
+			modell:PivotTo(CFrame.new(position) * CFrame.Angles(0, -winkel, 0) * neigung * CFrame.Angles(0, winkel, 0) * CFrame.new(position):Inverse() * modell:GetPivot())
+		end
+		continue
+	end
 	block({
 		Name = "Saeule",
 		Size = Vector3.new(2.5, hoehe, 2.5),
@@ -172,6 +182,10 @@ end
 -- TOTE BÄUME
 ---------------------------------------------------------------------
 local function toterBaum(position)
+	-- Mit Modell "ToterBaum" (ServerStorage > Modelle > Deko) steht hier ein echter Baum
+	if Modelle.dekoAufstellen("ToterBaum", deko, position, zufall:NextNumber(10, 16), zufall:NextNumber(0, math.pi * 2)) then
+		return
+	end
 	local modell = Instance.new("Model")
 	modell.Name = "ToterBaum"
 	modell.Parent = deko
@@ -361,6 +375,10 @@ do
 
 	-- Zwei Zelte hinter dem Lager
 	local function zelt(pos, drehung, farbe)
+		-- Mit Modell "Zelt" (ServerStorage > Modelle > Deko) steht hier ein echtes Zelt
+		if Modelle.dekoAufstellen("Zelt", deko, pos, 7, drehung) then
+			return
+		end
 		local cf = CFrame.new(pos) * CFrame.Angles(0, drehung, 0)
 		for _, seite in { -1, 1 } do
 			block({

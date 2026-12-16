@@ -8,6 +8,7 @@
 -- Gibt eine Beschreibung zurück (Startpunkt, Lagerplätze der Gegner, Arena …), die Gebiete.server.luau benutzt.
 
 local Bauhelfer = require(script.Parent.Bauhelfer)
+local Modelle = require(script.Parent.Modelle)
 local block = Bauhelfer.block
 
 local GebietBau = {}
@@ -216,6 +217,25 @@ function Deko.Leiche(ordner, pos, z)
 	block({ Name = "Kopfende", Shape = Enum.PartType.Ball, Size = Vector3.new(1.3, 1.1, 1.3), CFrame = dreh * CFrame.new(0, 0.55, -2.6), Color = tuch, Material = Enum.Material.Fabric, CanCollide = false }, ordner)
 	for _, zpos in { -1.2, 0.6, 1.8 } do
 		block({ Name = "Schnur", Size = Vector3.new(1.7, 0.95, 0.15), CFrame = dreh * CFrame.new(0, 0.46, zpos), Color = Color3.fromRGB(60, 50, 38), Material = Enum.Material.Fabric, CanCollide = false }, ordner)
+	end
+end
+
+-- ECHTE 3D-MODELLE: Liegt in ServerStorage > Modelle > Deko ein Modell mit dem Namen eines
+-- Deko-Stücks (z. B. "Grabstein"), wird das Modell aufgestellt statt der Bausteine.
+-- Zahl = ungefähre Höhe in Studs (wird je Stück etwas zufällig verändert).
+-- Laternen, Kerzen, Feuerschalen und Lavarisse bleiben aus Teilen, weil an ihnen Licht und Feuer hängen.
+local MODELL_HOEHE = {
+	Fels = 5, ToterBaum = 12, Zaun = 3, Grabstein = 3.5, Karren = 4, Tropfstein = 8,
+	Kristall = 5, Basalt = 8, Galgen = 10, Schaedelpfahl = 6, Leiche = 1.5,
+}
+for name, hoehe in MODELL_HOEHE do
+	local ausTeilen = Deko[name]
+	Deko[name] = function(ordner, pos, z, ...)
+		local h = hoehe * z:NextNumber(0.8, 1.25)
+		if Modelle.dekoAufstellen(name, ordner, pos, h, z:NextNumber(0, math.pi * 2)) then
+			return
+		end
+		return ausTeilen(ordner, pos, z, ...)
 	end
 end
 

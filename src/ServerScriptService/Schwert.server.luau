@@ -11,6 +11,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Einstellungen = require(ReplicatedStorage.Einstellungen)
 local Inventar = require(ReplicatedStorage.Inventar)
+local Modelle = require(script.Parent.Modelle)
 
 local GRIFF_LAENGE = 1.2
 
@@ -61,6 +62,20 @@ local function aussehenAnpassen(schwert, stufe, seltenheitsFarbe)
 	local spur = klinge:FindFirstChild("Spur")
 	if spur then
 		spur.Color = ColorSequence.new(Color3.new(1, 1, 1), klinge.Color:Lerp(Color3.new(1, 1, 1), 0.3))
+	end
+
+	-- ECHTES 3D-MODELL (falls vorhanden): Die Teile oben werden unsichtbar, bleiben aber da
+	-- (Leuchtspur und Licht hängen an der Klinge). Das Modell wird auf die gleiche Länge gebracht
+	-- und wächst so mit jeder Schaden-Stufe mit.
+	local aussehen = schwert:FindFirstChild("Aussehen")
+	if aussehen then
+		for _, name in { "Handle", "Parierstange", "Griff", "Knauf" } do
+			local teil = schwert:FindFirstChild(name)
+			if teil then
+				teil.Transparency = 1
+			end
+		end
+		Modelle.waffeAusrichten(aussehen, klinge, unten - 0.3 - GRIFF_LAENGE - 0.4, laenge / 2)
 	end
 
 	-- Griff-Position: Die Hand sitzt in der Mitte des Griffs (wird als Attribut gemerkt)
@@ -141,6 +156,13 @@ local function schwertBauen()
 	spur.WidthScale = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(1, 0.25) })
 	spur.Enabled = false
 	spur.Parent = klinge
+
+	-- Gibt es ein Schwert-Modell (ServerStorage > Modelle > Waffen > "Schwert")? Dann kommt es dazu.
+	local modell = Modelle.holen("Waffen", "Schwert")
+	if modell then
+		modell.Name = "Aussehen"
+		modell.Parent = schwert
+	end
 	return schwert
 end
 

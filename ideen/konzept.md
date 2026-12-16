@@ -198,6 +198,14 @@ Neue Dateien: `Spielgefuehl.luau` (Hitstop-Uhr, Kamera-Trauma), `Trefferfeedback
 `VfxSpieler.client.luau`, `Umgebung.client.luau` (alle in StarterPlayerScripts) und `Remotes/Vfx`.
 Schalter in `Einstellungen.luau` ganz oben: `Schadenszahlen`, `Hitstop`, `Kamerawackeln`, `Leichen`, `LeichenDauer`.
 
+### Echte 3D-Modelle (16.12.)
+
+Monster, Schwert und Deko können jetzt echte 3D-Modelle (Meshes) bekommen. Die Modelle liegen als
+`.rbxm`-Dateien in `assets/modelle/Monster|Waffen|Deko`, Rojo legt sie in Studio unter **ServerStorage > Modelle**.
+`src/ServerScriptService/Modelle.luau` sucht sie per Namen, entfernt alle Skripte (Schutz vor Backdoors),
+skaliert und klebt sie an. Fehlt ein Modell, bleibt alles aus Bausteinen. Anleitung und Namensliste:
+`ideen/3d-modelle-anleitung.md`.
+
 ## Später-Liste (bewusst noch nicht)
 
 - Mehr Level (Wüste, Eis …) mit eigenem Aussehen
