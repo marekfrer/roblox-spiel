@@ -1,12 +1,65 @@
--- Gemeinsame Werte, die Server UND Client lesen können.
--- Verwenden mit: local Einstellungen = require(game.ReplicatedStorage.Einstellungen)
+-- Einstellungen.luau
+-- Alle wichtigen Zahlen des Spiels an EINER Stelle.
+-- Server und Spieler-Geräte lesen sie mit:
+--   local Einstellungen = require(game.ReplicatedStorage.Einstellungen)
+--
+-- Tipp: Hier kannst du gefahrlos Zahlen ändern, um das Spiel leichter
+-- oder schwerer zu machen. Speichern, und Rojo schickt es nach Studio.
 
 local Einstellungen = {
-	StartLeben = 100,
 	SpielName = "Mein erstes Spiel",
 
-	-- Gold, mit dem jeder Spieler startet
-	StartGold = 0,
+	-- SPIELER
+	StartLeben = 100, -- Lebenspunkte ohne Upgrades
+	StartGold = 0, -- Gold, mit dem ein neuer Spieler startet
+
+	-- SCHWERT
+	SchwertSchaden = 25, -- Schaden pro Schlag ohne Upgrades (100 Leben / 25 = 4 Schläge)
+	SchwertReichweite = 7, -- wie weit das Schwert reicht (in Studs, 1 Stud ≈ Breite eines Legosteins)
+	SchwertAbklingzeit = 0.35, -- Sekunden Pause zwischen zwei Schlägen
+
+	-- UPGRADES (im Shop in der Lobby)
+	SchadenProStufe = 10, -- so viel mehr Schaden bringt jede Schaden-Stufe
+	LebenProStufe = 25, -- so viel mehr Leben bringt jede Leben-Stufe
+	SchadenPreisStart = 10, -- Preis der ersten Schaden-Stufe (nach 2 Monstern bezahlbar)
+	LebenPreisStart = 10, -- Preis der ersten Leben-Stufe
+	PreisFaktor = 1.5, -- jede Stufe kostet so viel mal mehr als die davor
+
+	-- MONSTER (gilt für alle Level)
+	MonsterAbklingzeit = 1, -- Sekunden zwischen zwei Treffern eines Monsters
+	MonsterSichtweite = 90, -- ab dieser Entfernung bemerkt es dich
+
+	-- WELLEN
+	WellenProLevel = 3, -- so viele Wellen muss man schaffen
+	PauseZwischenWellen = 3, -- Sekunden Pause nach einer Welle
+
+	-- LEVEL
+	-- Jedes Level hat eigene Monster-Werte. Ein neues Level = ein neuer Eintrag hier
+	-- (und in Level.server.luau ein Aussehen dafür).
+	Level = {
+		{
+			Name = "Wiesenland",
+			MonsterName = "Schleimling",
+			MonsterLeben = 100,
+			MonsterSchaden = 10,
+			MonsterTempo = 10, -- ein Spieler läuft 16
+			MonsterFarbe = Color3.fromRGB(200, 40, 40),
+			MonsterProWelle = 3, -- Welle 1 = 3 Monster, Welle 2 = 4, Welle 3 = 5
+			GoldProMonster = 5,
+			BonusGold = 20, -- Extra-Gold, wenn man das Level schafft
+		},
+		{
+			Name = "Dunkle Höhle",
+			MonsterName = "Höhlengeist",
+			MonsterLeben = 300,
+			MonsterSchaden = 20,
+			MonsterTempo = 12,
+			MonsterFarbe = Color3.fromRGB(120, 50, 170),
+			MonsterProWelle = 4,
+			GoldProMonster = 15,
+			BonusGold = 75,
+		},
+	},
 }
 
 return Einstellungen
