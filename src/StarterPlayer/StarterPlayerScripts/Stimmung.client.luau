@@ -8,6 +8,7 @@
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local SoundService = game:GetService("SoundService")
 local TweenService = game:GetService("TweenService")
 
 local Einstellungen = require(ReplicatedStorage.Einstellungen)
@@ -25,6 +26,10 @@ local lobby = {
 	Nebel = if dunst then dunst.Color else Color3.new(0.7, 0.7, 0.7),
 	Dichte = if dunst then dunst.Density else 0.4,
 	Toenung = if farben then farben.TintColor else Color3.new(1, 1, 1),
+	Saettigung = if farben then farben.Saturation else -0.25,
+	Kontrast = if farben then farben.Contrast else 0.15,
+	Dunst = if dunst then dunst.Haze else 2,
+	Hall = Enum.ReverbType.Plain,
 }
 
 local UEBERGANG = TweenInfo.new(1.5, Enum.EasingStyle.Sine)
@@ -33,18 +38,24 @@ local function lichtSetzen(l)
 	Lighting.ClockTime = l.Uhrzeit -- Uhrzeit springt (ein Übergang würde den ganzen Tag durchlaufen)
 	TweenService:Create(Lighting, UEBERGANG, { Ambient = l.Ambient, OutdoorAmbient = l.Draussen }):Play()
 	if dunst then
-		TweenService:Create(dunst, UEBERGANG, { Color = l.Nebel, Density = l.Dichte }):Play()
+		TweenService:Create(dunst, UEBERGANG, { Color = l.Nebel, Density = l.Dichte, Haze = l.Dunst or 2 }):Play()
 	end
 	if farben then
-		TweenService:Create(farben, UEBERGANG, { TintColor = l.Toenung }):Play()
+		TweenService:Create(farben, UEBERGANG, {
+			TintColor = l.Toenung, Saturation = l.Saettigung or -0.25, Contrast = l.Kontrast or 0.15,
+		}):Play()
 	end
+	-- Hall: In der Höhle klingt alles nach (SoundService.AmbientReverb gilt nur auf diesem Gerät)
+	SoundService.AmbientReverb = l.Hall or Enum.ReverbType.Plain
 end
 
 local function aktualisieren()
 	local n = spieler:GetAttribute("Gebiet") or 0
 	local level = Einstellungen.Level[n]
 	if spieler:GetAttribute("ImLevel") and level and level.Licht then
-		lichtSetzen(level.Licht)
+		local l = table.clone(level.Licht)
+		l.Hall = if level.Aussehen and level.Aussehen.Decke then Enum.ReverbType.Cave else Enum.ReverbType.Forest
+		lichtSetzen(l)
 	else
 		lichtSetzen(lobby)
 	end

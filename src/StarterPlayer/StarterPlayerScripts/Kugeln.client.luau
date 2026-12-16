@@ -42,6 +42,7 @@ gui.IgnoreGuiInset = true
 gui.Parent = spieler:WaitForChild("PlayerGui")
 
 local GROESSE = 128
+local alleWellen = {} -- alleWellen[füllung] = { Streifen, ... }
 
 -- Baut eine Kugel. Eine "CanvasGroup" schneidet alles Innere rund ab,
 -- so wird die Füllung von unten zu einer runden Flüssigkeit.
@@ -70,16 +71,36 @@ local function kugelBauen(seite, farbe)
 		verlauf.Rotation = 90
 		verlauf.Color = ColorSequence.new(f:Lerp(Color3.new(1, 1, 1), 0.25), f:Lerp(Color3.new(0, 0, 0), 0.45))
 		verlauf.Parent = fuellung
-		-- Helle Oberfläche der Flüssigkeit (ein dünner Strich, der leicht wogt)
+		-- Wellen auf der Oberfläche: viele schmale Streifen, deren Höhe sich wie eine Welle
+		-- bewegt (siehe "JEDES BILD" unten). Sie ragen oben aus der Füllung heraus.
+		local wellen = {}
+		local STREIFEN = 22
+		for i = 0, STREIFEN - 1 do
+			local w = Instance.new("Frame")
+			w.AnchorPoint = Vector2.new(0, 1)
+			w.Position = UDim2.fromScale(i / STREIFEN, 0)
+			w.Size = UDim2.new(1 / STREIFEN, 1, 0, 3)
+			w.BackgroundColor3 = f:Lerp(Color3.new(1, 1, 1), 0.15)
+			w.BackgroundTransparency = durchsichtig or 0
+			w.BorderSizePixel = 0
+			w.Parent = fuellung
+			table.insert(wellen, w)
+		end
+		-- Heller Schaum-Strich direkt an der Oberfläche
 		local oberflaeche = Instance.new("Frame")
 		oberflaeche.Size = UDim2.new(1, 0, 0, 2)
 		oberflaeche.BackgroundColor3 = f:Lerp(Color3.new(1, 1, 1), 0.5)
-		oberflaeche.BackgroundTransparency = 0.3
+		oberflaeche.BackgroundTransparency = 0.4
 		oberflaeche.BorderSizePixel = 0
 		oberflaeche.Parent = fuellung
+		alleWellen[fuellung] = wellen
 		return fuellung
 	end
+	-- "Geister-Füllung": zeigt kurz, wie viel man gerade verloren hat (hell, sinkt langsam nach)
+	local geist = fuellungBauen(Color3.fromRGB(235, 190, 150), 0.35)
+	geist.ZIndex = 1
 	local fuellung = fuellungBauen(farbe)
+	fuellung.ZIndex = 2
 
 	-- Glanzlicht oben links, damit es wie eine Glaskugel wirkt
 	local glanz = Instance.new("Frame")
@@ -112,19 +133,20 @@ local function kugelBauen(seite, farbe)
 
 	local zahl = UiStil.text(ring, {
 		Size = UDim2.fromScale(1, 1),
-		Font = Enum.Font.GothamBold,
+		Font = Enum.Font.Merriweather,
 		TextSize = 15,
 		TextStrokeTransparency = 0.2,
 		RichText = true,
 	})
-	return { kugel = kugel, fuellung = fuellung, zahl = zahl, ring = ring, fuellungBauen = fuellungBauen }
+	return { kugel = kugel, fuellung = fuellung, geist = geist, geistStand = 1, geistZeit = 0, zahl = zahl, ring = ring, fuellungBauen = fuellungBauen }
 end
 
 local leben = kugelBauen("links", Color3.fromRGB(165, 18, 22))
 local mana = kugelBauen("rechts", Color3.fromRGB(30, 65, 185))
+mana.geist.Visible = false -- die Geister-Füllung gibt es nur beim Leben
 -- Schutzschild: hellblauer, halb durchsichtiger Schleier über dem Leben
 local schild = leben.fuellungBauen(Color3.fromRGB(150, 215, 255), 0.45)
-schild.ZIndex = 2
+schild.ZIndex = 3
 
 ---------------------------------------------------------------------
 -- TRÄNKE neben der Lebenskugel
@@ -168,11 +190,11 @@ for i, art in { "Leben", "Mana" } do
 	hals.Parent = rahmen
 	UiStil.text(rahmen, {
 		AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 1, 2), Size = UDim2.fromOffset(30, 14),
-		Font = Enum.Font.GothamBold, TextSize = 12, TextColor3 = UiStil.Farben.Titel, TextStrokeTransparency = 0.3,
+		Font = Enum.Font.Merriweather, TextSize = 12, TextColor3 = UiStil.Farben.Titel, TextStrokeTransparency = 0.3,
 		Text = tostring(i),
 	})
 	local ladungen = UiStil.text(rahmen, {
-		Size = UDim2.fromScale(1, 1), Font = Enum.Font.GothamBold, TextSize = 14, TextStrokeTransparency = 0.2,
+		Size = UDim2.fromScale(1, 1), Font = Enum.Font.Merriweather, TextSize = 14, TextStrokeTransparency = 0.2,
 	})
 	traenke[art] = { fuell = fuell, strich = strich, ladungen = ladungen, max = Einstellungen.Traenke[art].Max }
 end
@@ -232,6 +254,12 @@ randVerlauf.Transparency = NumberSequence.new({
 })
 randVerlauf.Parent = trefferRand
 
+-- Bei wenig Leben pulsiert ein dunkelroter Rand wie ein Herzschlag
+local niedrigRand = trefferRand:Clone()
+niedrigRand.Name = "WenigLeben"
+niedrigRand.BackgroundColor3 = Color3.fromRGB(120, 0, 0)
+niedrigRand.Parent = gui
+
 local function trefferBlitz(staerke)
 	trefferRand.BackgroundTransparency = 1 - staerke
 	TweenService:Create(trefferRand, TweenInfo.new(0.4), { BackgroundTransparency = 1 }):Play()
@@ -274,6 +302,32 @@ RunService.RenderStepped:Connect(function()
 	if humanoid then
 		local anteil = math.clamp(humanoid.Health / math.max(1, humanoid.MaxHealth), 0, 1)
 		leben.fuellung.Size = leben.fuellung.Size:Lerp(UDim2.fromScale(1, anteil), 0.2)
+		-- Geister-Füllung: springt bei Heilung sofort mit, sinkt bei Schaden erst nach 0,5 s langsam nach
+		if anteil < (leben.letzterAnteil or anteil) - 0.001 then
+			leben.geistZeit = zeit -- neuer Treffer: Wartezeit beginnt von vorne
+		end
+		leben.letzterAnteil = anteil
+		if anteil >= leben.geistStand then
+			leben.geistStand = anteil
+		elseif zeit - leben.geistZeit > 0.5 then
+			leben.geistStand = math.max(anteil, leben.geistStand - 0.6 * (1 / 60))
+		end
+		leben.geist.Size = UDim2.fromScale(1, leben.geistStand)
+		-- Herzschlag bei weniger als 30 % Leben
+		if anteil < 0.3 and humanoid.Health > 0 then
+			local schlag = math.max(0, math.sin(zeit * 7)) ^ 3
+			niedrigRand.BackgroundTransparency = 0.82 - schlag * 0.25
+			local strich = leben.ring:FindFirstChildOfClass("UIStroke")
+			if strich then
+				strich.Color = UiStil.Farben.Rahmen:Lerp(Color3.fromRGB(220, 40, 30), schlag)
+			end
+		else
+			niedrigRand.BackgroundTransparency = 1
+			local strich = leben.ring:FindFirstChildOfClass("UIStroke")
+			if strich then
+				strich.Color = UiStil.Farben.Rahmen
+			end
+		end
 		local text = math.ceil(humanoid.Health) .. " / " .. math.floor(humanoid.MaxHealth)
 		if schildMax > 0 then
 			text = '<font color="#a8dcff">' .. math.floor(schildJetzt) .. " / " .. schildMax .. "</font>\n" .. text
@@ -290,11 +344,24 @@ RunService.RenderStepped:Connect(function()
 	mana.fuellung.Size = mana.fuellung.Size:Lerp(UDim2.fromScale(1, math.clamp(manaJetzt / manaMax, 0, 1)), 0.2)
 	mana.zahl.Text = math.floor(manaJetzt) .. " / " .. math.floor(manaMax)
 
-	-- Leichtes Wogen der Flüssigkeit: Verlauf dreht sich ein wenig
+	-- Leichtes Wogen der Flüssigkeit: Verlauf dreht sich ein wenig, Wellen laufen über die Oberfläche
 	for _, k in { leben, mana } do
 		local verlauf = k.fuellung:FindFirstChildOfClass("UIGradient")
 		if verlauf then
 			verlauf.Rotation = 90 + math.sin(zeit * 1.5) * 6
+		end
+	end
+	for fuellung, wellen in alleWellen do
+		local anzahl = #wellen
+		for i, w in wellen do
+			local x = i / anzahl
+			local hoehe = 3 + math.sin(zeit * 2.2 + x * 9) * 2 + math.sin(zeit * 3.7 - x * 14) * 1.2
+			w.Size = UDim2.new(1 / anzahl, 1, 0, math.max(0, hoehe))
+		end
+		-- Bei ganz voller Kugel keine Wellen über den Rand
+		local voll = fuellung.Size.Y.Scale > 0.98
+		for _, w in wellen do
+			w.Visible = not voll and fuellung.Visible
 		end
 	end
 

@@ -200,21 +200,8 @@ function Arten.Stoss(player, w, figur, wurzel, tempo)
 		for _, monster in monsterImUmkreis(punkt + Vector3.new(0, 2, 0), w.Radius) do
 			Kampf.treffen(player, monster, w, { Faktor = faktor, Von = wurzel.Position, Rueckstoss = 30, Schwer = true })
 		end
-		Effekte.ring(punkt + Vector3.new(0, 0.2, 0), w.Radius, Color3.fromRGB(200, 160, 110))
-		-- Risse im Boden und Steinbrocken
-		for i = 1, 6 do
-			local winkel = i / 6 * math.pi * 2
-			local riss = Instance.new("Part")
-			riss.Anchored = true
-			riss.CanCollide = false
-			riss.CanQuery = false
-			riss.Size = Vector3.new(0.5, 0.2, w.Radius * 0.9)
-			riss.Color = Color3.fromRGB(255, 140, 60)
-			riss.Material = Enum.Material.Neon
-			riss.CFrame = CFrame.new(punkt) * CFrame.Angles(0, winkel, 0) * CFrame.new(0, 0.1, -w.Radius * 0.45)
-			riss.Parent = workspace.Effekte
-			Debris:AddItem(riss, 0.8)
-		end
+		-- Schockwelle, Staub, Steinbrocken und glühende Risse (baut jedes Gerät selbst)
+		Effekte.einschlag(punkt, w.Radius, Color3.fromRGB(255, 140, 60), "Koerper")
 	end)
 end
 
@@ -243,18 +230,14 @@ local function geschossFliegen(player, w, figur, start, richtung, art, faktor, g
 	kugel.CanTouch = false
 	kugel.CFrame = CFrame.lookAt(start, start + richtung)
 	kugel.Parent = geschossOrdner
+	-- Bewegtes Licht: Das Geschoss beleuchtet Boden und Wände, an denen es vorbeifliegt
 	local licht = Instance.new("PointLight")
 	licht.Color = farbe
-	licht.Range = 14
+	licht.Range = 16
 	licht.Brightness = 3
+	licht.Shadows = true
 	licht.Parent = kugel
-	if art ~= "Lanze" then
-		local feuer = Instance.new("Fire")
-		feuer.Size = 3
-		feuer.Heat = 0
-		feuer.Color = farbe
-		feuer.Parent = kugel
-	end
+	Effekte.geschossSchmuck(kugel, farbe, next(w.Elemente))
 
 	local ausschluss = ausschlussListe(figur)
 	local filter = RaycastParams.new()
@@ -294,13 +277,13 @@ local function geschossFliegen(player, w, figur, start, richtung, art, faktor, g
 			getroffen[monster] = true
 			Kampf.treffen(player, monster, w, { Faktor = faktor, Von = punkt, Rueckstoss = 25, ZusatzGlut = zusatzGlut })
 		end
-		Effekte.ring(punkt, radius, farbe)
+		Effekte.explosion(punkt, radius, farbe, next(w.Elemente))
 		if w.Nachhall then
 			task.delay(0.5, function()
 				for _, monster in monsterImUmkreis(punkt, radius) do
 					Kampf.treffen(player, monster, w, { Faktor = faktor * 0.5, Von = punkt, ZusatzGlut = zusatzGlut })
 				end
-				Effekte.ring(punkt, radius, farbe)
+				Effekte.explosion(punkt, radius * 0.8, farbe, next(w.Elemente))
 			end)
 		end
 	end

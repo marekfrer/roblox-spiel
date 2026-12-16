@@ -79,6 +79,15 @@ function MonsterBauer.eliteMachen(def, stufe)
 	return d
 end
 
+-- Zeigt allen Geräten: "Dieses Monster holt jetzt aus!"
+-- art = welche Bewegung (Schlag, Stampfer, Wurf, Ruf, Sprung), dauer = Sekunden bis zum Treffer.
+-- Die Animation (MonsterAnimation.client.luau) richtet sich nach beidem.
+function MonsterBauer.angriffZeigen(monster, art, dauer)
+	monster:SetAttribute("AngriffArt", art)
+	monster:SetAttribute("AngriffDauer", dauer)
+	monster:SetAttribute("Angriff", workspace:GetServerTimeNow()) -- zuletzt setzen: löst die Animation aus
+end
+
 -- Nächster lebender Spieler (Wurzel, Spieler, Abstand) innerhalb von maxAbstand
 local function naechsterSpieler(position, maxAbstand)
 	local bester, besterSpieler, besterAbstand = nil, nil, maxAbstand
@@ -99,15 +108,21 @@ local function koerperBauen(def)
 	local monster = Instance.new("Model")
 	monster.Name = "Monster"
 
+	-- Die WURZEL ("HumanoidRootPart") ist ein unsichtbarer Kasten: Sie stößt mit der Welt zusammen
+	-- und wird vom Humanoid bewegt. Sichtbar sind die Körperteile, die mit Gelenken (Motor6D)
+	-- daran hängen. So kann das Gerät den Rumpf nach vorne beugen, die Beine laufen lassen usw.
 	local koerper = Instance.new("Part")
 	koerper.Name = "HumanoidRootPart"
 	koerper.Size = Vector3.new(3, 4, 2) * g
 	koerper.Color = farbe
 	koerper.Material = Enum.Material.Rock
+	koerper.Transparency = 1
 	koerper.CollisionGroup = "Monster"
 	koerper.Parent = monster
+	-- So weit stehen die Beine unter dem Rumpf hervor (der Humanoid hält die Wurzel so hoch)
+	koerper:SetAttribute("Beinhoehe", 1.4 * g)
 
-	local function koerperteil(name, groesse, gelenkPos, teilPos, teilFarbe, material)
+	local function koerperteil(name, groesse, gelenkPos, teilPos, teilFarbe, material, an)
 		local teil = Instance.new("Part")
 		teil.Name = name
 		groesse *= g
@@ -119,11 +134,12 @@ local function koerperBauen(def)
 		teil.CanCollide = false
 		teil.Massless = true
 		teil.CollisionGroup = "Monster"
-		teil.CFrame = koerper.CFrame * CFrame.new(gelenkPos) * CFrame.new(teilPos):Inverse()
+		an = an or koerper
+		teil.CFrame = an.CFrame * CFrame.new(gelenkPos) * CFrame.new(teilPos):Inverse()
 		teil.Parent = monster
 		local gelenk = Instance.new("Motor6D")
 		gelenk.Name = name .. "Gelenk"
-		gelenk.Part0 = koerper
+		gelenk.Part0 = an
 		gelenk.Part1 = teil
 		gelenk.C0 = CFrame.new(gelenkPos)
 		gelenk.C1 = CFrame.new(teilPos)
@@ -152,9 +168,28 @@ local function koerperBauen(def)
 	end
 
 	local dunkler = farbe:Lerp(Color3.new(0, 0, 0), 0.35)
-	local kopf = koerperteil("Head", Vector3.new(2, 2, 2), Vector3.new(0, 2, 0), Vector3.new(0, -1, 0), dunkler)
-	local armL = koerperteil("ArmL", Vector3.new(1, 3.5, 1), Vector3.new(-2, 1.5, 0), Vector3.new(0, 1.5, 0), dunkler)
-	local armR = koerperteil("ArmR", Vector3.new(1, 3.5, 1), Vector3.new(2, 1.5, 0), Vector3.new(0, 1.5, 0), dunkler)
+	-- Rumpf: dreht sich an der Hüfte (Gelenk unten in der Mitte)
+	local rumpf = koerperteil("Rumpf", Vector3.new(3, 4, 2), Vector3.new(0, -1.4, 0), Vector3.new(0, -1.4, 0), farbe)
+	-- Beine hängen an der Wurzel (nicht am Rumpf), damit sie stehen bleiben, wenn sich der Rumpf beugt
+	koerperteil("LegL", Vector3.new(1.1, 2, 1.1), Vector3.new(-0.75, -1.4, 0), Vector3.new(0, 1, 0), dunkler)
+	koerperteil("LegR", Vector3.new(1.1, 2, 1.1), Vector3.new(0.75, -1.4, 0), Vector3.new(0, 1, 0), dunkler)
+	local kopf = koerperteil("Head", Vector3.new(2, 2, 2), Vector3.new(0, 2, 0), Vector3.new(0, -1, 0), dunkler, nil, rumpf)
+	local armL = koerperteil("ArmL", Vector3.new(1, 3.5, 1), Vector3.new(-2, 1.5, 0), Vector3.new(0, 1.5, 0), dunkler, nil, rumpf)
+	local armR = koerperteil("ArmR", Vector3.new(1, 3.5, 1), Vector3.new(2, 1.5, 0), Vector3.new(0, 1.5, 0), dunkler, nil, rumpf)
+	-- Ein paar Details, damit die Silhouette nicht wie ein Kasten wirkt:
+	-- zerrissener Lendenschurz, Rippen vorne, Knochenzacken am Rücken
+	local knochenFarbe = Color3.fromRGB(190, 180, 155)
+	local stoff = farbe:Lerp(Color3.fromRGB(30, 25, 20), 0.6)
+	ankleben(rumpf, "Schurz", Vector3.new(2.2, 1.5, 0.15), CFrame.new(0, -2.35, -0.95) * CFrame.Angles(math.rad(8), 0, 0), stoff, Enum.Material.Fabric)
+	ankleben(rumpf, "SchurzHinten", Vector3.new(2.4, 1.2, 0.15), CFrame.new(0, -2.2, 0.95) * CFrame.Angles(math.rad(-8), 0, 0), stoff, Enum.Material.Fabric)
+	if def.Rolle ~= "Schildtraeger" then
+		for i, y in { 0.35, 0.85, 1.35 } do
+			ankleben(rumpf, "Rippe", Vector3.new(2.3 - i * 0.2, 0.18, 0.14), CFrame.new(0, y, -1.02), knochenFarbe, Enum.Material.Slate)
+		end
+	end
+	for i, y in { 0.2, 0.9, 1.6 } do
+		ankleben(rumpf, "Zacke", Vector3.new(0.35, 0.5 + i * 0.1, 0.5), CFrame.new(0, y, 1.1) * CFrame.Angles(math.rad(-35), 0, 0), knochenFarbe, Enum.Material.Slate)
+	end
 
 	-- Glühende Augen
 	for _, x in { -0.45, 0.45 } do
@@ -184,7 +219,7 @@ local function koerperBauen(def)
 		-- Hörner und eine Krone aus Zacken
 		ankleben(kopf, "HornL", Vector3.new(0.4, 1.8, 0.4), CFrame.new(-0.8, 1.4, 0) * CFrame.Angles(0, 0, math.rad(25)), knochen, Enum.Material.Slate)
 		ankleben(kopf, "HornR", Vector3.new(0.4, 1.8, 0.4), CFrame.new(0.8, 1.4, 0) * CFrame.Angles(0, 0, math.rad(-25)), knochen, Enum.Material.Slate)
-		ankleben(koerper, "Schulterplatte", Vector3.new(4.2, 0.8, 2.4), CFrame.new(0, 1.9, 0), Color3.fromRGB(50, 45, 42), Enum.Material.CorrodedMetal)
+		ankleben(rumpf, "Schulterplatte", Vector3.new(4.2, 0.8, 2.4), CFrame.new(0, 1.9, 0), Color3.fromRGB(50, 45, 42), Enum.Material.CorrodedMetal)
 	end
 	return monster, koerper, kopf
 end
@@ -254,11 +289,11 @@ function MonsterBauer.erstellen(position, def, ordner)
 	local monster, koerper, kopf = koerperBauen(def)
 	-- Das ganze Model (Körper und alle angehängten Teile) an die Stelle setzen
 	monster.PrimaryPart = koerper
-	monster:PivotTo(CFrame.new(position + Vector3.new(0, koerper.Size.Y / 2 + 0.1, 0)))
+	monster:PivotTo(CFrame.new(position + Vector3.new(0, (koerper.Size.Y / 2 + (koerper:GetAttribute("Beinhoehe") or 0)) + 0.1, 0)))
 
 	local humanoid = Instance.new("Humanoid")
 	humanoid.RigType = Enum.HumanoidRigType.R15
-	humanoid.HipHeight = 0.1
+	humanoid.HipHeight = koerper:GetAttribute("Beinhoehe") + 0.1 -- Wurzel so hoch halten, dass die Beine den Boden berühren
 	humanoid.MaxHealth = def.Leben
 	humanoid.Health = def.Leben
 	humanoid.WalkSpeed = def.Tempo
@@ -315,7 +350,7 @@ function MonsterBauer.erstellen(position, def, ordner)
 	humanoid.Died:Connect(function()
 		local angreiferId = monster:GetAttribute("LetzterAngreifer")
 		local angreifer = angreiferId and Players:GetPlayerByUserId(angreiferId)
-		local boden = koerper.Position - Vector3.new(0, koerper.Size.Y / 2, 0)
+		local boden = koerper.Position - Vector3.new(0, (koerper.Size.Y / 2 + (koerper:GetAttribute("Beinhoehe") or 0)), 0)
 		if angreifer then
 			angreifer:SetAttribute("Kills", (angreifer:GetAttribute("Kills") or 0) + 1)
 			local erfahrung = math.ceil(def.Leben / 7) * (def.ErfahrungFaktor or 1) * (def.ErfahrungMal or 1)
@@ -348,7 +383,7 @@ function MonsterBauer.erstellen(position, def, ordner)
 
 	-- Ein normaler Nahkampf-Schlag: ausholen, dann treffen, wer noch nah und vorne steht
 	local function schlagen(ziel, player)
-		monster:SetAttribute("Angriff", workspace:GetServerTimeNow()) -- Animation auf dem Gerät
+		MonsterBauer.angriffZeigen(monster, "Schlag", Einstellungen.MonsterAusholZeit) -- Animation auf dem Gerät
 		monster:SetAttribute("Steht", workspace:GetServerTimeNow() + Einstellungen.MonsterAusholZeit + 0.1)
 		Zustaende.tempoAktualisieren(monster)
 		task.wait(Einstellungen.MonsterAusholZeit)
@@ -368,15 +403,15 @@ function MonsterBauer.erstellen(position, def, ordner)
 
 	-- Schwerer Schlag (nur seltene Monster): rote Bodenwarnung um sich herum
 	local function schwererSchlag()
-		monster:SetAttribute("Angriff", workspace:GetServerTimeNow())
+		MonsterBauer.angriffZeigen(monster, "Stampfer", 0.9)
 		monster:SetAttribute("Steht", workspace:GetServerTimeNow() + 1.1)
 		Zustaende.tempoAktualisieren(monster)
-		local boden = koerper.Position - Vector3.new(0, koerper.Size.Y / 2 - 0.1, 0)
+		local boden = koerper.Position - Vector3.new(0, (koerper.Size.Y / 2 + (koerper:GetAttribute("Beinhoehe") or 0)) - 0.1, 0)
 		Gefahren.kreisAngriff(boden, 7 * g, 0.9, schaden(1.6), element, lebt)
 	end
 
 	local function schiessen(ziel)
-		monster:SetAttribute("Angriff", workspace:GetServerTimeNow())
+		MonsterBauer.angriffZeigen(monster, "Wurf", 0.6)
 		monster:SetAttribute("Steht", workspace:GetServerTimeNow() + 0.8)
 		Zustaende.tempoAktualisieren(monster)
 		task.wait(0.6)
@@ -389,7 +424,7 @@ function MonsterBauer.erstellen(position, def, ordner)
 	end
 
 	local function rufen()
-		monster:SetAttribute("Angriff", workspace:GetServerTimeNow())
+		MonsterBauer.angriffZeigen(monster, "Ruf", 0.6)
 		if def.Staerkt then
 			-- Stärkt alle Monster in der Nähe für 5 Sekunden
 			for _, anderes in CollectionService:GetTagged("Monster") do
@@ -398,7 +433,7 @@ function MonsterBauer.erstellen(position, def, ordner)
 					anderes:SetAttribute("Gestaerkt", workspace:GetServerTimeNow() + 5)
 				end
 			end
-			Effekte.ring(koerper.Position - Vector3.new(0, koerper.Size.Y / 2 - 0.2, 0), 22, def.Augen or Color3.new(1, 1, 0.5))
+			Effekte.ring(koerper.Position - Vector3.new(0, (koerper.Size.Y / 2 + (koerper:GetAttribute("Beinhoehe") or 0)) - 0.2, 0), 22, def.Augen or Color3.new(1, 1, 0.5))
 			return
 		end
 		-- Diener herbeirufen (höchstens 4 gleichzeitig)
@@ -414,7 +449,7 @@ function MonsterBauer.erstellen(position, def, ordner)
 				Groesse = 0.75, Element = def.Element, Stufe = def.Stufe, Gold = 1, BeuteChance = 0, ErfahrungMal = 0.4,
 			}
 			local versatz = Vector3.new(math.random(-5, 5), 0, math.random(-5, 5))
-			local boden = koerper.Position - Vector3.new(0, koerper.Size.Y / 2, 0) + versatz
+			local boden = koerper.Position - Vector3.new(0, (koerper.Size.Y / 2 + (koerper:GetAttribute("Beinhoehe") or 0)), 0) + versatz
 			table.insert(diener, MonsterBauer.erstellen(boden, d, ordner))
 		end
 	end
@@ -503,7 +538,7 @@ function MonsterBauer.erstellen(position, def, ordner)
 				-- Brandspur: hinterlässt brennenden Boden
 				if hatMod("Brandspur") and os.clock() - letzteSpur > 1.5 and koerper.AssemblyLinearVelocity.Magnitude > 3 then
 					letzteSpur = os.clock()
-					local boden = koerper.Position - Vector3.new(0, koerper.Size.Y / 2 - 0.1, 0)
+					local boden = koerper.Position - Vector3.new(0, (koerper.Size.Y / 2 + (koerper:GetAttribute("Beinhoehe") or 0)) - 0.1, 0)
 					Gefahren.flaeche(CFrame.new(boden), Vector3.new(5, 0.3, 5), "Glut", 3, def.Schaden * 0.3)
 				end
 			else

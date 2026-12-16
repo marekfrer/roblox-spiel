@@ -178,6 +178,26 @@ eigene Namen, Klassen, Bosse und Gebiete, kein Nachbau von Sockel-Verlinkung ode
 Reihenfolge: K → L → M → N → O → P → Q → R. Später (nicht in diesem Ausbau): Endgame-Weltkarte mit
 Kartensteinen, Gruppenspiel, Handel, Handy-Steuerung.
 
+### Vierter Ausbau: Animationen & Aussehen (Blöcke S–X, gebaut 16.12.)
+
+Marek wollte, dass Bewegungen und Optik deutlich näher an die düsteren ARPGs herankommen
+(Path of Exile 2 nur als **Stil-Inspiration**, nichts übernommen). Alles ist **prozedural per Code**
+animiert (keine hochgeladenen Animationen nötig), Töne sind eingebaute Roblox-Töne.
+Quellen und Lizenzen stehen in `recherche/notizen.md`.
+
+| Block | Inhalt | Status |
+|---|---|---|
+| S | **Spieler-Animationen:** neues Posen-System mit Schlüsselposen (Ausholen → Schlag → Nachschwung) für den ganzen Körper, mischt sich mit Roblox' Laufanimation. Drei verschiedene Combo-Hiebe (Finale mit Ausfallschritt), Zauber mit leuchtender Hand (Stoß, Wurf, Doppelstoß, Hochreißen), Wirbel, Sprung-Erdstoß, Sprint-Stich, Kriegsruf, Purzelbaum-Rolle, Trink-Animation mit Fläschchen. Immer mit dabei: Neigung beim Laufen, Kopf folgt der Kamera, Kampfhaltung und Atmen, Zucken bei Treffern. | gebaut |
+| T | **Treffer-Gefühl:** Hitstop (auch Monster frieren kurz ein), Kamerawackeln mit „Trauma“ und weichem Rauschen, Zoom-Ruck bei schweren Treffern, Trefferton je nach Wucht. Schadenszahlen nach Leitfaden aus, einschaltbar (`Einstellungen.Schadenszahlen`). | gebaut |
+| U | **Monster:** Körper mit Beinen, Rumpf, Lendenschurz, Rippen, Rückenzacken. Laufzyklus, Lauerhaltung je Rolle, eigene Angriffsbewegung (Schlag, Stampfer, Wurf, Ruf, Sprung) mit zitterndem Ausholen und pulsierendem roten Umriss, Zucken vom Treffer weg, Auftauchen aus dem Boden. Tod als Ragdoll-Leiche, verkohlt zu Asche, zerspringt zu Eis oder zerplatzt. | gebaut |
+| V | **Effekte (VFX):** Der Server schickt nur noch kurze Nachrichten (`Remotes/Vfx`), jedes Gerät baut den Effekt selbst: Funkenstreifen, Blut mit Flecken am Boden, Element-Treffer (Flammen, Eissplitter, Blitz), Schockwellen mit Staub, Einschläge mit Steinbrocken und glühenden Rissen, Feuerball-Explosionen, Felslinien, Stufenaufstieg mit Lichtsäule. Geschosse mit Lichtschweif, Teilchen und bewegtem Licht mit Schatten. Schwertspur feiner. | gebaut |
+| W | **Welt & Licht:** Gebiete stehen auf Roblox-Terrain (verdorrtes Gras, Moorgras mit Wasserlöchern, Schiefer, Basalt mit Lavarissen), Hügel, ausgetretene Wege. Laternenpfähle mit flackerndem Licht und Schatten, Galgen, Schädelpfähle, Leichentücher. Bodennebel, Staub, Nieselregen mit Irrlichtern, Höhlensporen, Asche und Glut rund um die Kamera. Licht je Gebiet mit Sättigung, Kontrast, Dunst, Hall in der Höhle, Wolkendecke, Tiefenunschärfe. | gebaut |
+| X | **Oberfläche:** Serifenschrift überall, Fenster mit Verlauf, Innenrahmen, Eckrauten, Trennlinie und Aufgeh-Animation, Knöpfe mit Metall-Verlauf und goldenem Rand unter der Maus. Kugeln mit Wellen, „Geister-Füllung“ für gerade verlorenes Leben, Herzschlag-Rand bei wenig Leben. Titelkarte beim Betreten eines Gebiets. | gebaut |
+
+Neue Dateien: `Spielgefuehl.luau` (Hitstop-Uhr, Kamera-Trauma), `Trefferfeedback.client.luau`,
+`VfxSpieler.client.luau`, `Umgebung.client.luau` (alle in StarterPlayerScripts) und `Remotes/Vfx`.
+Schalter in `Einstellungen.luau` ganz oben: `Schadenszahlen`, `Hitstop`, `Kamerawackeln`, `Leichen`, `LeichenDauer`.
+
 ## Später-Liste (bewusst noch nicht)
 
 - Mehr Level (Wüste, Eis …) mit eigenem Aussehen
@@ -186,7 +206,8 @@ Kartensteinen, Gruppenspiel, Handel, Handy-Steuerung.
 - Mehr Waffenarten (Bogen, Stab) und mehr Fähigkeiten zur Auswahl je Klasse
 - Zufällige Boni innerhalb eines Laufs („wähle 1 von 3“)
 - Mehrspieler: zusammen mit Freunden in die Level
-- Schönere Lobby, Sounds, Effekte, Animationen
+- Eigene Töne und Musik hochladen (die Tonliste steht oben in `VfxSpieler.client.luau`)
+- Eigene Spielfigur statt bunter Avatare (dunkle Rüstung, Umhang)
 - Rangliste (Bestenliste)
 
 ## Ideen-Sammlung

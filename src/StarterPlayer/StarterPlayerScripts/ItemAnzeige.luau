@@ -88,7 +88,7 @@ function ItemAnzeige.feld(eltern, item, groesse, beiKlick, info, beschriftung, z
 	UiStil.text(knopf, {
 		Size = UDim2.new(1, -4, 1, -4),
 		Position = UDim2.fromOffset(2, 2),
-		Font = if item then Enum.Font.GothamBold else Enum.Font.Gotham,
+		Font = if item then Enum.Font.Merriweather else Enum.Font.Merriweather,
 		TextSize = 10,
 		TextColor3 = if item then farbe:Lerp(Color3.new(1, 1, 1), 0.2) else Color3.fromRGB(90, 80, 70),
 		Text = if item then (KURZ[item.Typ] or item.Typ) else (beschriftung or ""),
@@ -143,7 +143,7 @@ function ItemAnzeige.raster(rahmen, items, plaetze, zelle, beiKlick, info, marki
 			strich.Thickness = 2.5
 			UiStil.text(knopf, {
 				Position = UDim2.fromOffset(2, 0), Size = UDim2.fromOffset(12, 12), TextSize = 10,
-				TextColor3 = Color3.fromRGB(120, 230, 120), Font = Enum.Font.GothamBold, Text = "✓",
+				TextColor3 = Color3.fromRGB(120, 230, 120), Font = Enum.Font.Merriweather, Text = "✓",
 			})
 		end
 	end

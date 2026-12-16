@@ -8,6 +8,7 @@ local Einstellungen = require(ReplicatedStorage.Einstellungen)
 local Inventar = require(ReplicatedStorage.Inventar)
 local Skills = require(ReplicatedStorage.Skills)
 local Werte = require(ReplicatedStorage.Werte)
+local Effekte = require(script.Parent.Effekte)
 local nachricht = ReplicatedStorage.Remotes.Nachricht
 
 local Charakter = {}
@@ -84,6 +85,11 @@ function Charakter.erfahrungGeben(player, menge)
 		player:SetAttribute("Stufe", stufe)
 		Charakter.werteAnwenden(player, true)
 		nachricht:FireClient(player, "STUFE " .. stufe .. "!\nNeuer Passivpunkt (Taste P in der Lobby)")
+		-- Lichtsäule und goldener Funkenregen um die Figur (alle sehen es)
+		local wurzel = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+		if wurzel then
+			Effekte.vfx("Stufe", wurzel)
+		end
 	end
 	skillErfahrung(player, menge)
 end

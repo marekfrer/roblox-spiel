@@ -128,7 +128,7 @@ for _, name in Items.MaterialReihenfolge do
 	UiStil.rahmen(feld, def.Farbe, 1)
 	local text = UiStil.text(feld, {
 		Size = UDim2.new(1, -10, 1, 0), Position = UDim2.fromOffset(6, 0),
-		TextSize = 13, TextColor3 = def.Farbe, TextXAlignment = Enum.TextXAlignment.Left, Font = Enum.Font.GothamBold,
+		TextSize = 13, TextColor3 = def.Farbe, TextXAlignment = Enum.TextXAlignment.Left, Font = Enum.Font.Merriweather,
 	})
 	feld.MouseEnter:Connect(function()
 		info.zeigen("<b>" .. def.Name .. "</b>\n" .. def.Text .. "\n<font color=\"#a0968c\">Anwenden am Amboss in der Lobby.</font>", def.Farbe)

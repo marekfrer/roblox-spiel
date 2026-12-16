@@ -32,7 +32,7 @@ local fenster, inhalt = UiStil.fenster(gui, "HÄNDLER", 760, 520)
 local info = UiStil.infoKasten(gui)
 
 local goldText = UiStil.text(inhalt, {
-	Size = UDim2.new(1, 0, 0, 22), Font = Enum.Font.GothamBold, TextSize = 16,
+	Size = UDim2.new(1, 0, 0, 22), Font = Enum.Font.Merriweather, TextSize = 16,
 	TextColor3 = Color3.fromRGB(255, 210, 80),
 })
 

@@ -1,8 +1,18 @@
 -- UiStil.luau
--- Gemeinsamer Stil für alle Fenster und Knöpfe: dunkles Leder, Bronze-Rahmen,
--- verschnörkelte Überschriften. So sieht die ganze Oberfläche einheitlich aus.
+-- Gemeinsamer Stil für alle Fenster und Knöpfe: dunkles Eisen und Leder, Bronze-Rahmen mit
+-- verzierten Ecken, Serifenschrift. So sieht die ganze Oberfläche einheitlich aus.
+-- Fenster gehen mit einer kleinen Animation auf, Knöpfe leuchten unter der Maus auf.
+
+local TweenService = game:GetService("TweenService")
 
 local UiStil = {}
+
+-- Schriften: Serifenschrift für Text und Knöpfe (wirkt alt und edel), verschnörkelt für Titel
+UiStil.Schrift = {
+	Text = Enum.Font.Merriweather,
+	Fett = Enum.Font.Merriweather,
+	Titel = Enum.Font.Fantasy,
+}
 
 UiStil.Farben = {
 	Hintergrund = Color3.fromRGB(20, 16, 14),
@@ -36,7 +46,7 @@ end
 function UiStil.text(eltern, eigenschaften)
 	local label = Instance.new("TextLabel")
 	label.BackgroundTransparency = 1
-	label.Font = Enum.Font.Gotham
+	label.Font = UiStil.Schrift.Text
 	label.TextSize = 15
 	label.TextColor3 = UiStil.Farben.Text
 	label.TextWrapped = true
@@ -51,7 +61,7 @@ end
 function UiStil.knopf(eltern, text, beiKlick, eigenschaften)
 	local k = Instance.new("TextButton")
 	k.BackgroundColor3 = UiStil.Farben.Knopf
-	k.Font = Enum.Font.GothamBold
+	k.Font = UiStil.Schrift.Fett
 	k.TextSize = 15
 	k.TextColor3 = UiStil.Farben.Text
 	k.Text = text
@@ -61,10 +71,90 @@ function UiStil.knopf(eltern, text, beiKlick, eigenschaften)
 	end
 	k.Parent = eltern
 	UiStil.ecken(k, 6)
+	-- Leichter Verlauf (oben heller) wie gealtertes Metall, dazu ein dunkler Rand
+	local verlauf = Instance.new("UIGradient")
+	verlauf.Rotation = 90
+	verlauf.Color = ColorSequence.new(Color3.fromRGB(255, 245, 230), Color3.fromRGB(175, 160, 145))
+	verlauf.Parent = k
+	if not k:FindFirstChildOfClass("UIStroke") then
+		local rand = UiStil.rahmen(k, Color3.fromRGB(60, 45, 30), 1)
+		-- Unter der Maus glüht der Rand golden auf
+		k.MouseEnter:Connect(function()
+			TweenService:Create(rand, TweenInfo.new(0.12), { Color = UiStil.Farben.Titel }):Play()
+		end)
+		k.MouseLeave:Connect(function()
+			TweenService:Create(rand, TweenInfo.new(0.2), { Color = Color3.fromRGB(60, 45, 30) }):Play()
+		end)
+	end
 	if beiKlick then
 		k.Activated:Connect(beiKlick)
 	end
 	return k
+end
+
+-- Verzierung für einen Rahmen: dunkler Verlauf, innerer feiner Goldrand, Rauten in den Ecken.
+function UiStil.verzieren(element)
+	local verlauf = Instance.new("UIGradient")
+	verlauf.Rotation = 90
+	verlauf.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 245, 230)),
+		ColorSequenceKeypoint.new(0.15, Color3.fromRGB(215, 205, 195)),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(150, 140, 135)),
+	})
+	verlauf.Parent = element
+	local innen = Instance.new("Frame")
+	innen.Name = "Innenrahmen"
+	innen.AnchorPoint = Vector2.new(0.5, 0.5)
+	innen.Position = UDim2.fromScale(0.5, 0.5)
+	innen.Size = UDim2.new(1, -10, 1, -10)
+	innen.BackgroundTransparency = 1
+	innen.Active = false
+	innen.ZIndex = 0
+	innen.Parent = element
+	UiStil.ecken(innen, 9)
+	local strich = UiStil.rahmen(innen, UiStil.Farben.Rahmen, 1)
+	strich.Transparency = 0.6
+	for _, ecke in { Vector2.new(0, 0), Vector2.new(1, 0), Vector2.new(0, 1), Vector2.new(1, 1) } do
+		local raute = Instance.new("Frame")
+		raute.Name = "Eckraute"
+		raute.AnchorPoint = Vector2.new(0.5, 0.5)
+		raute.Position = UDim2.new(ecke.X, if ecke.X == 0 then 4 else -4, ecke.Y, if ecke.Y == 0 then 4 else -4)
+		raute.Size = UDim2.fromOffset(10, 10)
+		raute.Rotation = 45
+		raute.BackgroundColor3 = UiStil.Farben.Titel
+		raute.BorderSizePixel = 0
+		raute.ZIndex = 5
+		raute.Parent = element
+		UiStil.rahmen(raute, Color3.fromRGB(40, 28, 16), 1)
+	end
+end
+
+-- Waagerechte Trennlinie mit einer kleinen Raute in der Mitte (unter Überschriften)
+function UiStil.trenner(eltern, y)
+	local linie = Instance.new("Frame")
+	linie.Name = "Trenner"
+	linie.AnchorPoint = Vector2.new(0.5, 0.5)
+	linie.Position = UDim2.new(0.5, 0, 0, y)
+	linie.Size = UDim2.new(0.6, 0, 0, 1)
+	linie.BackgroundColor3 = UiStil.Farben.Rahmen
+	linie.BorderSizePixel = 0
+	linie.Parent = eltern
+	local ausblenden = Instance.new("UIGradient")
+	ausblenden.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1),
+		NumberSequenceKeypoint.new(0.5, 0),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	ausblenden.Parent = linie
+	local raute = Instance.new("Frame")
+	raute.AnchorPoint = Vector2.new(0.5, 0.5)
+	raute.Position = UDim2.fromScale(0.5, 0.5)
+	raute.Size = UDim2.fromOffset(7, 7)
+	raute.Rotation = 45
+	raute.BackgroundColor3 = UiStil.Farben.Titel
+	raute.BorderSizePixel = 0
+	raute.Parent = linie
+	return linie
 end
 
 -- Ein großes Fenster in der Bildschirmmitte mit Titel und X-Knopf.
@@ -82,14 +172,26 @@ function UiStil.fenster(gui, titel, breite, hoehe)
 	fenster.Parent = gui
 	UiStil.ecken(fenster, 12)
 	UiStil.rahmen(fenster)
+	UiStil.verzieren(fenster)
 
 	UiStil.text(fenster, {
 		Size = UDim2.new(1, 0, 0, 44),
-		Font = Enum.Font.Fantasy,
+		Font = UiStil.Schrift.Titel,
 		TextSize = 30,
 		TextColor3 = UiStil.Farben.Titel,
 		Text = titel,
 	})
+	UiStil.trenner(fenster, 44)
+
+	-- Aufgeh-Animation: Das Fenster "ploppt" sanft von 94 % auf volle Größe
+	local skala = Instance.new("UIScale")
+	skala.Parent = fenster
+	fenster:GetPropertyChangedSignal("Visible"):Connect(function()
+		if fenster.Visible then
+			skala.Scale = 0.94
+			TweenService:Create(skala, TweenInfo.new(0.18, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+		end
+	end)
 	UiStil.knopf(fenster, "X", function()
 		fenster.Visible = false
 	end, {

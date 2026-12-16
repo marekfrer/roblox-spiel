@@ -58,19 +58,7 @@ function Gefahren.geschoss(start, richtung, tempo, schaden, element, ausschluss)
 	licht.Range = 10
 	licht.Brightness = 2
 	licht.Parent = kugel
-	local spurA = Instance.new("Attachment")
-	spurA.Position = Vector3.new(0, 0.4, 0)
-	spurA.Parent = kugel
-	local spurB = Instance.new("Attachment")
-	spurB.Position = Vector3.new(0, -0.4, 0)
-	spurB.Parent = kugel
-	local spur = Instance.new("Trail")
-	spur.Attachment0 = spurA
-	spur.Attachment1 = spurB
-	spur.Color = ColorSequence.new(farbe)
-	spur.LightEmission = 1
-	spur.Lifetime = 0.25
-	spur.Parent = kugel
+	Effekte.geschossSchmuck(kugel, farbe, element)
 
 	local filter = RaycastParams.new()
 	filter.FilterType = Enum.RaycastFilterType.Exclude
@@ -176,7 +164,7 @@ function Gefahren.kreisAngriff(mitte, radius, dauer, schaden, element, istLebend
 			table.insert(getroffen, s.player)
 		end
 	end
-	Effekte.ring(mitte + Vector3.new(0, 0.2, 0), radius, ELEMENT_FARBE[element or "Koerper"])
+	Effekte.einschlag(mitte + Vector3.new(0, 0.2, 0), radius, ELEMENT_FARBE[element or "Koerper"], element)
 	return getroffen
 end
 
@@ -195,20 +183,8 @@ function Gefahren.linienAngriff(start, richtung, breite, laenge, dauer, schaden,
 			Kampf.spielerTreffen(s.player, schaden, element, "Flaeche")
 		end
 	end
-	-- Felsbrocken, die entlang der Linie hochschießen
-	for i = 1, math.floor(laenge / 4) do
-		local brocken = Instance.new("Part")
-		brocken.Anchored = true
-		brocken.CanCollide = false
-		brocken.CanQuery = false
-		brocken.Size = Vector3.new(2, 2, 2) * (0.6 + math.random() * 0.6)
-		brocken.Color = if element == "Glut" then Color3.fromRGB(255, 110, 30) else Color3.fromRGB(90, 80, 70)
-		brocken.Material = if element == "Glut" then Enum.Material.Neon else Enum.Material.Rock
-		brocken.CFrame = cframe * CFrame.new((math.random() - 0.5) * breite * 0.6, 0.5, -i * 4)
-			* CFrame.Angles(math.random() * 3, math.random() * 3, math.random() * 3)
-		brocken.Parent = workspace.Effekte
-		Debris:AddItem(brocken, 0.7)
-	end
+	-- Felsbrocken, die nacheinander entlang der Linie aus dem Boden brechen (baut jedes Gerät selbst)
+	Effekte.linie(cframe, breite, laenge, element)
 end
 
 return Gefahren

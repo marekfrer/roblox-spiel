@@ -41,7 +41,7 @@ function Bosse.steuern(monster, def, arena)
 		return monster.Parent ~= nil and humanoid.Health > 0
 	end
 	local function boden()
-		return koerper.Position - Vector3.new(0, koerper.Size.Y / 2 - 0.1, 0)
+		return koerper.Position - Vector3.new(0, (koerper.Size.Y / 2 + (koerper:GetAttribute("Beinhoehe") or 0)) - 0.1, 0)
 	end
 	local function stehen(dauer)
 		monster:SetAttribute("Steht", workspace:GetServerTimeNow() + dauer)
@@ -52,8 +52,9 @@ function Bosse.steuern(monster, def, arena)
 		stehen(Einstellungen.BossErschoepft)
 		task.wait(Einstellungen.BossErschoepft)
 	end
-	local function ausholen()
-		monster:SetAttribute("Angriff", workspace:GetServerTimeNow())
+	-- Zeigt die Aushol-Animation (art und Dauer bis zum Einschlag, siehe MonsterBauer.angriffZeigen)
+	local function ausholen(art, dauer)
+		MonsterBauer.angriffZeigen(monster, art or "Schlag", dauer or 0.6)
 	end
 	local function schaden(faktor)
 		return def.Schaden * faktor * (if phase == 3 then 1.15 else 1)
@@ -63,14 +64,14 @@ function Bosse.steuern(monster, def, arena)
 
 	function Angriffe.Stampfer()
 		stehen(1.2)
-		ausholen()
+		ausholen("Stampfer", 1.0)
 		Gefahren.kreisAngriff(boden(), 14 * g / 2.4, 1.0, schaden(1.6), element, lebt)
 		erschoepft()
 	end
 
 	function Angriffe.Bodenlinie(ziel)
 		stehen(1.3)
-		ausholen()
+		ausholen("Schlag", 1.1)
 		local start = boden()
 		local richtung = (ziel.Position - start) * Vector3.new(1, 0, 1)
 		if richtung.Magnitude < 0.1 then
@@ -83,7 +84,7 @@ function Bosse.steuern(monster, def, arena)
 
 	function Angriffe.Sprung(ziel)
 		stehen(1.6)
-		ausholen()
+		ausholen("Sprung", 0.6)
 		local zielPunkt = ziel.Position - Vector3.new(0, 3, 0)
 		Effekte.warnung(CFrame.new(zielPunkt), "Kreis", 9, 1.2)
 		task.wait(0.6)
@@ -93,7 +94,7 @@ function Bosse.steuern(monster, def, arena)
 		-- Bogen durch die Luft (der Boss wird kurz verankert und bewegt)
 		koerper.Anchored = true
 		local start = koerper.CFrame
-		local ende = CFrame.new(zielPunkt + Vector3.new(0, koerper.Size.Y / 2 + 0.1, 0)) * start.Rotation
+		local ende = CFrame.new(zielPunkt + Vector3.new(0, (koerper.Size.Y / 2 + (koerper:GetAttribute("Beinhoehe") or 0)) + 0.1, 0)) * start.Rotation
 		local schritte = 12
 		for i = 1, schritte do
 			local t = i / schritte
@@ -110,13 +111,13 @@ function Bosse.steuern(monster, def, arena)
 				Kampf.spielerTreffen(s.player, schaden(2), element, "Flaeche")
 			end
 		end
-		Effekte.ring(zielPunkt + Vector3.new(0, 0.2, 0), 9, Color3.fromRGB(255, 120, 60))
+		Effekte.einschlag(zielPunkt + Vector3.new(0, 0.2, 0), 9, Color3.fromRGB(255, 120, 60), element)
 		erschoepft()
 	end
 
 	function Angriffe.Salve(ziel)
 		stehen(1.2)
-		ausholen()
+		ausholen("Wurf", 0.7)
 		task.wait(0.7)
 		if not lebt() then
 			return
@@ -134,7 +135,7 @@ function Bosse.steuern(monster, def, arena)
 
 	function Angriffe.Adds()
 		stehen(1)
-		ausholen()
+		ausholen("Ruf", 0.6)
 		task.wait(0.6)
 		for _ = 1, 3 do
 			local d = {
@@ -150,7 +151,7 @@ function Bosse.steuern(monster, def, arena)
 
 	function Angriffe.Feuerflaeche(ziel)
 		stehen(1.2)
-		ausholen()
+		ausholen("Ruf", 0.8)
 		local punkte = {}
 		for i = 1, 4 do
 			local versatz = if i == 1 then Vector3.zero else Vector3.new(math.random(-12, 12), 0, math.random(-12, 12))
@@ -227,7 +228,7 @@ function Bosse.steuern(monster, def, arena)
 						letzterSchlag = os.clock()
 						humanoid:MoveTo(koerper.Position)
 						stehen(0.8)
-						ausholen()
+						ausholen("Schlag", 0.6)
 						task.wait(0.6)
 						if lebt() and ziel.Parent and (ziel.Position - koerper.Position).Magnitude < reichweite + 2 then
 							Kampf.spielerTreffen(player, schaden(1), element, "Angriff")

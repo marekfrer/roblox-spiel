@@ -78,6 +78,47 @@ local tastenHilfe = UiStil.text(gui, {
 	Text = "Leertaste Rolle · 1/2 Tränke · T Stadtportal · Alt Beute-Namen",
 })
 
+-- TITELKARTE: Beim Betreten eines Gebiets erscheint sein Name groß in der Bildmitte
+-- (mit Zierlinien), bleibt kurz stehen und verblasst wieder. Wie ein Kapitelanfang.
+local TweenService = game:GetService("TweenService")
+local titelKarte = Instance.new("CanvasGroup")
+titelKarte.Name = "Titelkarte"
+titelKarte.AnchorPoint = Vector2.new(0.5, 0.5)
+titelKarte.Position = UDim2.fromScale(0.5, 0.3)
+titelKarte.Size = UDim2.fromOffset(700, 120)
+titelKarte.BackgroundTransparency = 1
+titelKarte.GroupTransparency = 1
+titelKarte.Parent = gui
+local titelText = UiStil.text(titelKarte, {
+	Size = UDim2.new(1, 0, 0, 64), Font = Enum.Font.Fantasy, TextSize = 56, TextColor3 = F.Titel,
+	TextStrokeTransparency = 0.4, TextStrokeColor3 = Color3.fromRGB(20, 10, 5),
+})
+local titelUnter = UiStil.text(titelKarte, {
+	Position = UDim2.fromOffset(0, 74), Size = UDim2.new(1, 0, 0, 24), Font = Enum.Font.Garamond, TextSize = 22,
+	TextColor3 = F.Text, TextStrokeTransparency = 0.5,
+})
+UiStil.trenner(titelKarte, 68)
+local titelSkala = Instance.new("UIScale")
+titelSkala.Parent = titelKarte
+local titelNummer = 0
+
+local function titelZeigen(name, unterzeile)
+	titelNummer += 1
+	local meine = titelNummer
+	titelText.Text = name
+	titelUnter.Text = unterzeile
+	titelKarte.GroupTransparency = 1
+	titelSkala.Scale = 1.08
+	TweenService:Create(titelKarte, TweenInfo.new(0.9, Enum.EasingStyle.Sine), { GroupTransparency = 0 }):Play()
+	TweenService:Create(titelSkala, TweenInfo.new(3.5, Enum.EasingStyle.Sine), { Scale = 1 }):Play()
+	task.delay(3, function()
+		if meine == titelNummer then
+			TweenService:Create(titelKarte, TweenInfo.new(1.4, Enum.EasingStyle.Sine), { GroupTransparency = 1 }):Play()
+		end
+	end)
+end
+
+local letztesGebiet = -1
 local function gebietAktualisieren()
 	local n = spieler:GetAttribute("Gebiet") or 0
 	local level = Einstellungen.Level[n]
@@ -92,6 +133,18 @@ local function gebietAktualisieren()
 		tastenHilfe.Visible = false
 	end
 	vignette.Visible = spieler:GetAttribute("ImLevel") == true
+	-- Titelkarte nur, wenn sich das Gebiet wirklich geändert hat
+	local jetzt = if spieler:GetAttribute("ImLevel") and level then n else 0
+	if jetzt ~= letztesGebiet then
+		if letztesGebiet ~= -1 then
+			if jetzt > 0 then
+				titelZeigen(level.Name, "Gebietsstufe " .. level.Stufe)
+			else
+				titelZeigen("Das Lager", "Ein Feuer gegen die Dunkelheit")
+			end
+		end
+		letztesGebiet = jetzt
+	end
 end
 for _, a in { "Gebiet", "ImLevel", "Checkpoint" } do
 	spieler:GetAttributeChangedSignal(a):Connect(gebietAktualisieren)
@@ -131,7 +184,7 @@ for i, w in WIRKUNGEN do
 	UiStil.ecken(feld, 4)
 	UiStil.rahmen(feld, if w.Gut then w.Farbe else Color3.fromRGB(170, 40, 40), 1)
 	UiStil.text(feld, {
-		Size = UDim2.new(1, 0, 0, 20), Position = UDim2.fromOffset(0, 2), Font = Enum.Font.GothamBold,
+		Size = UDim2.new(1, 0, 0, 20), Position = UDim2.fromOffset(0, 2), Font = Enum.Font.Merriweather,
 		TextSize = 10, TextColor3 = w.Farbe, Text = w.Name,
 	})
 	w.zeit = UiStil.text(feld, {
@@ -171,7 +224,7 @@ balkenFuell.BackgroundColor3 = Color3.fromRGB(160, 20, 20)
 balkenFuell.BorderSizePixel = 0
 balkenFuell.Parent = balken
 local balkenText = UiStil.text(balken, {
-	Size = UDim2.fromScale(1, 1), Font = Enum.Font.GothamBold, TextSize = 11, TextStrokeTransparency = 0.3, ZIndex = 3,
+	Size = UDim2.fromScale(1, 1), Font = Enum.Font.Merriweather, TextSize = 11, TextStrokeTransparency = 0.3, ZIndex = 3,
 })
 -- Wucht-Leiste (gelb, dünn): voll = betäubt
 local wucht = Instance.new("Frame")
