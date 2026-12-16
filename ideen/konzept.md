@@ -1,88 +1,95 @@
-# Spielkonzept: Arena-Roguelike (Arbeitstitel)
+# Spielkonzept: Level-Roguelite (Arbeitstitel)
 
-> Stand: 16.12.2026, erster Entwurf. Stellen mit **[Annahme]** sind noch nicht entschieden
-> und können sich nach Mareks Antworten ändern.
+> Stand: 16.12.2026, zweiter Entwurf. Stellen mit **[Annahme]** sind noch nicht entschieden.
+>
+> **Entschieden von Marek:**
+> - Einfache Spielschleife, aber Stärkerwerden soll sehr viel Spaß machen.
+> - Gold und Upgrades **bleiben dauerhaft**, man geht immer wieder in die Level.
+> - Es gibt **unterschiedliche Level**.
+> - Erst mal **allein** spielen (Mehrspieler später).
 
 ## Die Idee in drei Sätzen
 
-1. Du stehst in einer Arena, und Welle für Welle kommen Monster auf dich zu.
-2. Für jedes besiegte Monster bekommst du Gold, das du zwischen den Wellen in Upgrades steckst (mehr Schaden, mehr Leben).
-3. Jede Welle ist etwas härter als die letzte. Stirbst du, ist der Lauf vorbei, und du versuchst, beim nächsten Mal weiter zu kommen.
+1. Von einem sicheren Startplatz (der „Basis“) aus gehst du in Level voller Monster.
+2. Jedes besiegte Monster bringt Gold, das du behältst, auch wenn du stirbst, und in der Basis in dauerhafte Upgrades steckst.
+3. Mit jedem Upgrade schaffst du ein Level weiter, bis du das nächste, härtere Level freischaltest.
+
+> Diese Mischung heißt oft **„Roguelite“**: Wie ein Roguelike geht man immer wieder neu hinein,
+> aber man behält seinen Fortschritt.
 
 ## Kern-Spielschleife
 
-Das ist der Kreis, den der Spieler immer wieder durchläuft:
-
 ```
-Monster kämpfen  →  Gold bekommen  →  Upgrade kaufen  →  nächste, härtere Welle  →  (wieder von vorn)
-                                                                 ↓
-                                                       gestorben? → Lauf vorbei, Neustart bei Welle 1
+Basis: Upgrades kaufen  →  Level betreten  →  Monster besiegen, Gold sammeln
+        ↑                                               ↓
+        └──── zurück in die Basis (gestorben ODER Level geschafft), Gold bleibt ────┘
+
+Level geschafft?  →  nächstes Level wird freigeschaltet
 ```
 
-- **Was macht der Spieler die meiste Zeit?** Kämpfen und ausweichen.
-- **Wann hat man verloren?** Wenn das eigene Leben auf 0 fällt.
-- **Wann hat man gewonnen?** Es gibt kein Ende. Ziel ist, einen neuen Rekord (höchste Welle) zu schaffen.
+- **Was macht der Spieler die meiste Zeit?** Kämpfen und Gold sammeln.
+- **Wann hat man verloren?** Nie richtig: Stirbt man, landet man in der Basis, das Gold bleibt. Man ist nur „noch nicht stark genug“.
+- **Ziel:** Alle Level schaffen. Später: immer schwerere Level dazubauen.
 
 ## Das Wichtigste: Stärkerwerden muss sich toll anfühlen
 
-Die Schleife bleibt einfach, aber das **Stärkerwerden** ist der Spaß-Kern. Dafür diese Regeln:
-
 - **Oft belohnen:** Das erste Upgrade ist schon nach 1–2 Monstern bezahlbar. Kleine Belohnungen, aber häufig.
 - **Man muss es sehen:** Schadenszahlen fliegen über den Monstern hoch („-12“). Nach einem Schaden-Upgrade wird die Zahl sichtbar größer.
-- **Man muss es spüren:** Am Anfang braucht ein Monster 4 Schläge, nach ein paar Upgrades nur noch 1. Dieses „Früher war das schwer, jetzt zerlege ich alles“ ist das Ziel.
+- **Man muss es spüren:** Wer in ein altes Level zurückgeht, zerlegt dort die Monster mit einem Schlag. Dieses „Früher war das schwer, jetzt bin ich mächtig“ ist das Ziel.
 - **Die Figur verändert sich:** Mit jedem Schaden-Upgrade wird das Schwert ein Stück größer und leuchtet stärker.
-- **Feiern:** Beim Kauf ein kurzer Effekt und Sound („Level up!“).
-- **Gleichgewicht:** Die Monster werden pro Welle etwas stärker, aber anfangs langsamer, als der Spieler aufrüsten kann. So fühlt man sich mächtig, bevor es schwer wird.
+- **Feiern:** Beim Kauf und beim Freischalten eines Levels ein kurzer Effekt und Sound.
+- **Klare nächste Hürde:** Jedes neue Level ist etwas zu schwer, wenn man es zum ersten Mal betritt. Ein paar Upgrades später klappt es. So hat man immer ein Ziel.
 
 ## Annahmen (bitte prüfen)
 
-- **[Annahme] Lauf-basiert:** Nach dem Tod sind Gold und Upgrades weg, nur der Rekord bleibt. Das ist das klassische Roguelike und am einfachsten zu bauen (kein Speichern nötig).
-- **[Annahme] Solo:** Erst mal ein Spieler pro Arena. Mehrspieler kommt auf die Später-Liste.
-- **[Annahme] Perspektive:** Die normale Roblox-Kamera (Third-Person, hinter der Spielfigur). Das kostet keine Arbeit.
-- **[Annahme] Nahkampf:** Ein Schwert, mit Klick schlagen. Ist einfacher als Schießen.
-- **[Annahme] Monster:** Einfache Figuren aus Blöcken, die auf dich zulaufen und dich bei Berührung verletzen.
+- **[Annahme] Level = eigener Bereich im selben Spiel:** Die Basis und die Level liegen nebeneinander in einer Welt, man wird per Portal hingebracht. Das ist viel einfacher als getrennte Roblox-Orte.
+- **[Annahme] Ein Level = eine Arena mit 3 Wellen.** Alle Wellen besiegt → Level geschafft.
+- **[Annahme] Perspektive:** Normale Roblox-Kamera (Third-Person). Kostet keine Arbeit.
+- **[Annahme] Nahkampf:** Ein Schwert, mit Klick schlagen.
+- **[Annahme] Speichern:** Gold, Upgrades und freigeschaltete Level werden gespeichert (Roblox *DataStore*). Dafür muss das Spiel einmal auf Roblox veröffentlicht werden (privat reicht), das erkläre ich, wenn es so weit ist.
 
 ## Kleinste spielbare Version (MVP)
 
 Nur das hier, sonst nichts:
 
-- Eine flache Arena (unsere grüne Wiese reicht).
-- Ein Schwert für den Spieler.
-- Eine Sorte Monster, die auf den Spieler zuläuft und Schaden macht.
-- Gold für jedes besiegte Monster, oben rechts angezeigt.
-- Wellen, die immer mehr Monster bringen.
-- Zwei Upgrades zum Kaufen: **Schaden +** und **Leben +**, deren Wirkung man deutlich sieht.
-- Tod = Neustart bei Welle 1, Anzeige „Rekord: Welle X“.
+- Eine **Basis** mit einem Shop und Portalen.
+- **Zwei Level**, die sich unterscheiden (z. B. Wiese mit schwachen Monstern, Höhle mit stärkeren). Level 2 ist erst nach Level 1 offen.
+- Ein Schwert, eine Sorte Monster (in Level 2 einfach stärker und andersfarbig).
+- Gold pro Monster, oben rechts angezeigt.
+- Zwei Upgrades: **Schaden +** und **Leben +**, deren Wirkung man deutlich sieht.
+- Tod oder Level geschafft → zurück in die Basis, Gold bleibt.
+- Speichern, damit der Fortschritt auch nach dem Verlassen bleibt.
 
-Wenn das läuft, ist es schon ein richtiges kleines Spiel. Alles andere kommt danach.
+Mehr Level sind danach leicht: Ein neues Level ist im Grunde nur ein neuer Bereich mit anderen Zahlen.
 
 ## Aufgabenliste (je eine Aufgabe = ein Pull Request, in Studio testbar)
 
 | Nr. | Aufgabe | So testest du es in Studio |
 |---|---|---|
 | 1 | **Gold-Anzeige:** Jeder Spieler startet mit 0 Gold. | Play drücken: Oben rechts steht „Gold: 0“. |
-| 2 | **Ein Übungs-Monster:** Eine Figur mit Lebensbalken steht still in der Arena. | Monster ist zu sehen, Lebensbalken voll. |
+| 2 | **Ein Übungs-Monster:** Eine Figur mit Lebensbalken steht still auf der Wiese. | Monster ist zu sehen, Lebensbalken voll. |
 | 3 | **Schwert:** Spieler bekommt ein Schwert und kann zuschlagen. | Monster schlagen: Lebensbalken sinkt. |
 | 4 | **Belohnung:** Monster stirbt → verschwindet, Spieler bekommt 5 Gold. | Monster besiegen: Gold steigt auf 5. |
 | 5 | **Monster wird gefährlich:** Es läuft auf dich zu und macht bei Berührung Schaden. | Stehen bleiben: dein Leben sinkt. |
-| 6 | **Wellen:** Monster erscheinen in Wellen (Welle 1 = 3 Monster, jede Welle mehr). Anzeige „Welle 1“. | Alle Monster besiegen: nächste Welle startet. |
-| 7 | **Shop:** Zwischen den Wellen zwei Knöpfe: „Schaden +“ und „Leben +“, kosten Gold, werden teurer. | Knopf drücken: Gold sinkt, Monster sterben schneller. |
-| 8 | **Lauf vorbei:** Tod → Gold, Upgrades und Welle zurück auf Anfang, Rekord wird angezeigt. | Absichtlich sterben: Neustart bei Welle 1, „Rekord: Welle X“. |
-| 9 | **Stärke sichtbar machen:** Schadenszahlen über Monstern, Schwert wächst mit jedem Schaden-Upgrade, kurzer Effekt beim Kauf. | Upgrade kaufen: Schwert größer, Zahlen größer, es „blitzt“. |
-| 10 | **Feintuning:** Preise und Monsterstärke in `Einstellungen.luau` sammeln und so einstellen, dass Aufrüsten sich gut anfühlt. | 5 Minuten spielen: Fühlt sich jedes Upgrade lohnend an? |
+| 6 | **Basis und Level 1:** Eine Basis mit Portal; das Portal bringt dich ins Level, dort kommen 3 Wellen Monster. Tod → zurück in die Basis, Gold bleibt. | Durchs Portal gehen, kämpfen, sterben: du bist in der Basis, Gold ist noch da. |
+| 7 | **Shop in der Basis:** Zwei Knöpfe „Schaden +“ und „Leben +“, kosten Gold, werden teurer. | Upgrade kaufen, ins Level: Monster sterben schneller. |
+| 8 | **Stärke sichtbar machen:** Schadenszahlen, Schwert wächst mit Upgrades, Effekt beim Kauf. | Upgrade kaufen: Schwert größer, Zahlen größer, es „blitzt“. |
+| 9 | **Level 2 und Freischalten:** Level 1 geschafft → Portal zu Level 2 öffnet sich. Level 2 sieht anders aus, Monster sind stärker und bringen mehr Gold. | Level 1 schaffen: zweites Portal leuchtet auf. |
+| 10 | **Speichern:** Gold, Upgrades und freigeschaltete Level bleiben nach dem Verlassen erhalten. | Spielen, Stop, wieder Play: alles ist noch da. |
+| 11 | **Feintuning:** Preise, Monsterstärke und Gold pro Level in `Einstellungen.luau` sammeln und so einstellen, dass Aufrüsten sich gut anfühlt. | 10 Minuten spielen: Ist jedes Upgrade lohnend? Ist Level 2 erst zu schwer, dann machbar? |
 
-Nach Aufgabe 10 ist die MVP fertig. Dann zuerst **selbst spielen** und schauen, was Spaß macht, bevor Neues dazukommt.
+Nach Aufgabe 11 ist die MVP fertig. Dann zuerst **selbst spielen** und schauen, was Spaß macht, bevor Neues dazukommt.
 
 ## Später-Liste (bewusst noch nicht)
 
-- Verschiedene Monster-Arten (schnell, stark, Fernkampf) und ein Boss alle 5 Wellen
+- Mehr Level (Wüste, Eis, Lava …) mit eigenem Aussehen
+- Verschiedene Monster-Arten (schnell, stark, Fernkampf) und ein Boss am Ende jedes Levels
+- Loot, den Monster fallen lassen: neue Waffen und Rüstungen mit Seltenheit (gewöhnlich, selten, episch)
 - Mehr Waffen (Bogen, Zauberstab) und mehr Upgrades
-- Zufällige Upgrade-Auswahl („wähle 1 von 3“), wie in vielen Roguelikes
-- Dauerhafter Fortschritt zwischen Läufen (z. B. Punkte für permanente Boni), dazu Speichern mit DataStore
-- Mehrspieler: zusammen mit Freunden kämpfen
-- Schönere Arena, Sounds, Effekte, Animationen
-- Rangliste (Bestenliste) für den höchsten Rekord
-- Mehrere Räume oder Ebenen statt einer Arena
+- Zufällige Boni innerhalb eines Laufs („wähle 1 von 3“)
+- Mehrspieler: zusammen mit Freunden in die Level
+- Schönere Basis, Sounds, Effekte, Animationen
+- Rangliste (Bestenliste)
 
 ## Ideen-Sammlung
 - 
