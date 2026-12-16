@@ -231,7 +231,7 @@ local Einstellungen = {
 			Licht = { Uhrzeit = 17.4, Ambient = Color3.fromRGB(84, 78, 70), Draussen = Color3.fromRGB(128, 120, 106),
 				Nebel = Color3.fromRGB(200, 190, 170), Dichte = 0.3, Toenung = Color3.fromRGB(255, 242, 228),
 				Saettigung = -0.12, Kontrast = 0.12, Dunst = 1.4, Bodennebel = Color3.fromRGB(165, 155, 135),
-				Helligkeit = 2.2, Belichtung = 0.25 },
+				Helligkeit = 1.8, Belichtung = 0.1 },
 		},
 		{
 			Name = "Nebelmoor",
@@ -260,7 +260,7 @@ local Einstellungen = {
 			Licht = { Uhrzeit = 18.6, Ambient = Color3.fromRGB(66, 78, 82), Draussen = Color3.fromRGB(104, 120, 124),
 				Nebel = Color3.fromRGB(150, 170, 170), Dichte = 0.38, Toenung = Color3.fromRGB(225, 242, 238),
 				Saettigung = -0.22, Kontrast = 0.14, Dunst = 2, Bodennebel = Color3.fromRGB(160, 185, 180),
-				Helligkeit = 1.9, Belichtung = 0.3 },
+				Helligkeit = 1.6, Belichtung = 0.15 },
 		},
 		{
 			Name = "Dunkle Höhle",
@@ -282,6 +282,7 @@ local Einstellungen = {
 				Wetter = "Hoehle", -- Sporen und glitzernder Kristallstaub
 				Huegel = Enum.Material.Slate,
 				Wand = Color3.fromRGB(82, 76, 94), WandMaterial = Enum.Material.Rock, -- Höhlenfels
+				Berg = Enum.Material.Slate, -- Material der Berge rundherum (sonst Fels)
 				Deko = { "Tropfstein", "Kristall", "Fels", "Fels" },
 				Teilchen = Color3.fromRGB(120, 200, 255),
 				Decke = true,
@@ -289,7 +290,7 @@ local Einstellungen = {
 			Licht = { Uhrzeit = 0, Ambient = Color3.fromRGB(72, 68, 92), Draussen = Color3.fromRGB(76, 76, 100),
 				Nebel = Color3.fromRGB(80, 80, 115), Dichte = 0.3, Toenung = Color3.fromRGB(228, 230, 255),
 				Saettigung = -0.12, Kontrast = 0.14, Dunst = 1, Bodennebel = Color3.fromRGB(85, 85, 120),
-				Helligkeit = 1.5, Belichtung = 0.45 },
+				Helligkeit = 1.4, Belichtung = 0.3 },
 		},
 		{
 			Name = "Glutfeste",
@@ -312,13 +313,14 @@ local Einstellungen = {
 				Wetter = "Asche", -- fallende Asche und aufsteigende Glut
 				Huegel = Enum.Material.Basalt,
 				Wand = Color3.fromRGB(58, 50, 48), WandMaterial = Enum.Material.Basalt, -- schwarzer Festungsstein
+				Berg = Enum.Material.Basalt,
 				Deko = { "Basalt", "Feuerschale", "Fels", "Lavariss" },
 				Teilchen = Color3.fromRGB(255, 120, 40),
 			},
 			Licht = { Uhrzeit = 18.4, Ambient = Color3.fromRGB(90, 62, 52), Draussen = Color3.fromRGB(132, 92, 74),
 				Nebel = Color3.fromRGB(175, 115, 85), Dichte = 0.34, Toenung = Color3.fromRGB(255, 230, 212),
 				Saettigung = -0.08, Kontrast = 0.15, Dunst = 1.8, Bodennebel = Color3.fromRGB(135, 85, 65),
-				Helligkeit = 2, Belichtung = 0.25 },
+				Helligkeit = 1.7, Belichtung = 0.1 },
 		},
 	},
 }
