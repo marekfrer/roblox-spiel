@@ -1,0 +1,115 @@
+-- Klassenwahl.client.luau
+-- Beim ersten Spielen wählt man eine Klasse. In der Lobby kann man sie über das Menü
+-- wechseln (dann wird der Passivbaum zurückgesetzt, weil jede Klasse woanders startet).
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Einstellungen = require(ReplicatedStorage.Einstellungen)
+local Items = require(ReplicatedStorage.Items)
+local UiStil = require(ReplicatedStorage.UiStil)
+local Remotes = ReplicatedStorage:WaitForChild("Remotes")
+
+local spieler = Players.LocalPlayer
+local F = UiStil.Farben
+
+local gui = Instance.new("ScreenGui")
+gui.Name = "Klassenwahl"
+gui.ResetOnSpawn = false
+gui.DisplayOrder = 10 -- über allem anderen
+gui.Parent = spieler:WaitForChild("PlayerGui")
+
+-- Dunkler Hintergrund über dem ganzen Bildschirm
+local schleier = Instance.new("Frame")
+schleier.Size = UDim2.fromScale(1, 1)
+schleier.BackgroundColor3 = Color3.new(0, 0, 0)
+schleier.BackgroundTransparency = 0.35
+schleier.Visible = false
+schleier.Parent = gui
+
+UiStil.text(schleier, {
+	AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0.12, 0), Size = UDim2.fromOffset(700, 50),
+	Font = Enum.Font.Fantasy, TextSize = 42, TextColor3 = F.Titel, Text = "WÄHLE DEINE KLASSE",
+})
+local hinweis = UiStil.text(schleier, {
+	AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0.12, 52), Size = UDim2.fromOffset(700, 24),
+	TextColor3 = F.TextLeise, Text = "",
+})
+
+local karten = Instance.new("Frame")
+karten.AnchorPoint = Vector2.new(0.5, 0.5)
+karten.Position = UDim2.fromScale(0.5, 0.55)
+karten.Size = UDim2.fromOffset(3 * 260 + 2 * 20, 330)
+karten.BackgroundTransparency = 1
+karten.Parent = schleier
+local anordnung = Instance.new("UIListLayout")
+anordnung.FillDirection = Enum.FillDirection.Horizontal
+anordnung.Padding = UDim.new(0, 20)
+anordnung.Parent = karten
+
+for _, klasse in Einstellungen.Klassen do
+	local karte = Instance.new("Frame")
+	karte.Size = UDim2.fromOffset(260, 330)
+	karte.BackgroundColor3 = F.Hintergrund
+	karte.Parent = karten
+	UiStil.ecken(karte, 12)
+	UiStil.rahmen(karte, klasse.Farbe, 3)
+
+	UiStil.text(karte, {
+		Position = UDim2.fromOffset(10, 12), Size = UDim2.new(1, -20, 0, 36),
+		Font = Enum.Font.Fantasy, TextSize = 30, TextColor3 = klasse.Farbe, Text = klasse.Name,
+	})
+	UiStil.text(karte, {
+		Position = UDim2.fromOffset(14, 56), Size = UDim2.new(1, -28, 0, 90),
+		TextSize = 15, TextYAlignment = Enum.TextYAlignment.Top, Text = klasse.Beschreibung,
+	})
+	-- Grundwerte der Klasse auflisten
+	local zeilen = {}
+	for art, wert in klasse.Werte do
+		table.insert(zeilen, Items.modText({ A = art, W = wert }))
+	end
+	table.sort(zeilen)
+	UiStil.text(karte, {
+		Position = UDim2.fromOffset(14, 150), Size = UDim2.new(1, -28, 0, 100),
+		TextSize = 14, TextColor3 = Color3.fromRGB(140, 170, 255), TextYAlignment = Enum.TextYAlignment.Top,
+		Text = table.concat(zeilen, "\n"),
+	})
+	UiStil.knopf(karte, "Wählen", function()
+		Remotes.KlasseWaehlen:FireServer(klasse.Id)
+		schleier.Visible = false
+	end, {
+		AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -14), Size = UDim2.fromOffset(180, 40),
+		Font = Enum.Font.Fantasy, TextSize = 22, BackgroundColor3 = klasse.Farbe:Lerp(Color3.new(0, 0, 0), 0.5),
+	})
+end
+
+-- Schließen-Knopf (nur, wenn man schon eine Klasse hat)
+local schliessen = UiStil.knopf(schleier, "Abbrechen", function()
+	schleier.Visible = false
+end, {
+	AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0.55, 180), Size = UDim2.fromOffset(160, 36),
+	BackgroundColor3 = F.KnopfRot,
+})
+
+local function zeigen()
+	if spieler:GetAttribute("ImLevel") then
+		return
+	end
+	local hatKlasse = (spieler:GetAttribute("Klasse") or "") ~= ""
+	hinweis.Text = if hatKlasse
+		then "Achtung: Beim Wechsel wird dein Passivbaum zurückgesetzt (kostenlos neu verteilen)."
+		else "Jede Klasse hat eigene Stärken und einen eigenen Startpunkt im Passivbaum."
+	schliessen.Visible = hatKlasse
+	schleier.Visible = true
+end
+
+UiStil.menueKnopf(spieler, "Klasse wechseln", 3, zeigen)
+
+-- Neuer Spieler ohne Klasse: Auswahl sofort zeigen, sobald der Spielstand geladen ist
+local function pruefen()
+	if spieler:GetAttribute("DatenGeladen") and (spieler:GetAttribute("Klasse") or "") == "" then
+		zeigen()
+	end
+end
+spieler:GetAttributeChangedSignal("DatenGeladen"):Connect(pruefen)
+pruefen()

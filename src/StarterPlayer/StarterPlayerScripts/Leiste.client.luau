@@ -1,10 +1,11 @@
 -- Leiste.client.luau
 -- Die Fähigkeiten-Leiste unten in der Mitte und die Tasten dazu:
---   Q = Wirbelschlag (trifft alle Monster ringsum)
---   E = Sprung nach vorne (zum Ausweichen oder Hinstürmen)
---   R = Heiltrank (Ladungen füllen sich durch besiegte Monster)
--- Jedes Feld zeigt mit einem dunklen Schleier, wie lange die Fähigkeit noch lädt.
--- (Taste 1 benutzt Roblox schon für das Schwert, deshalb R für den Trank.)
+--   Q                 = Wirbelschlag (trifft alle Monster ringsum, kostet Mana)
+--   Rechtsklick oder F = Glutgeschoss (fliegt in Blickrichtung, explodiert, kostet Mana)
+--   E                 = Ausweichrolle (schneller Satz nach vorne, kurz unverwundbar)
+--   R                 = Heiltrank (Ladungen füllen sich durch besiegte Monster)
+-- Jedes Feld zeigt mit einem dunklen Schleier, wie lange die Fähigkeit noch lädt,
+-- und wird rötlich, wenn das Mana nicht reicht.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -14,60 +15,70 @@ local UserInputService = game:GetService("UserInputService")
 local Debris = game:GetService("Debris")
 
 local Einstellungen = require(ReplicatedStorage.Einstellungen)
+local UiStil = require(ReplicatedStorage.UiStil)
+local Werte = require(ReplicatedStorage.Werte)
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 
 local spieler = Players.LocalPlayer
+local kamera = workspace.CurrentCamera
 
 local gui = Instance.new("ScreenGui")
 gui.Name = "Leiste"
 gui.ResetOnSpawn = false
+gui.IgnoreGuiInset = true
 gui.Parent = spieler:WaitForChild("PlayerGui")
 
+local FELD = 68
 local leiste = Instance.new("Frame")
 leiste.AnchorPoint = Vector2.new(0.5, 1)
-leiste.Position = UDim2.new(0.5, 0, 1, -70) -- über der Roblox-Werkzeugleiste
-leiste.Size = UDim2.fromOffset(3 * 74 + 2 * 8, 74)
+leiste.Position = UDim2.new(0.5, 0, 1, -26) -- über der Erfahrungsleiste
+leiste.Size = UDim2.fromOffset(4 * FELD + 3 * 8, FELD)
 leiste.BackgroundTransparency = 1
 leiste.Parent = gui
 local anordnung = Instance.new("UIListLayout")
 anordnung.FillDirection = Enum.FillDirection.Horizontal
 anordnung.Padding = UDim.new(0, 8)
+anordnung.SortOrder = Enum.SortOrder.LayoutOrder
 anordnung.Parent = leiste
 
--- Baut ein Feld der Leiste und gibt die wichtigen Teile zurück
-local function feldBauen(taste, name, farbe)
+-- Baut ein Feld der Leiste
+local function feldBauen(reihenfolge, taste, name, farbe, mana)
 	local feld = Instance.new("Frame")
-	feld.Size = UDim2.fromOffset(74, 74)
+	feld.Size = UDim2.fromOffset(FELD, FELD)
 	feld.BackgroundColor3 = Color3.fromRGB(25, 20, 18)
+	feld.LayoutOrder = reihenfolge
 	feld.Parent = leiste
-	local ecke = Instance.new("UICorner")
-	ecke.CornerRadius = UDim.new(0, 10)
-	ecke.Parent = feld
-	local rahmen = Instance.new("UIStroke")
-	rahmen.Color = farbe
-	rahmen.Thickness = 2
-	rahmen.Parent = feld
+	UiStil.ecken(feld, 10)
+	UiStil.rahmen(feld, farbe, 2)
 
-	local text = Instance.new("TextLabel")
-	text.Size = UDim2.new(1, 0, 0.6, 0)
-	text.Position = UDim2.fromScale(0, 0.25)
-	text.BackgroundTransparency = 1
-	text.Font = Enum.Font.Fantasy
-	text.TextSize = 16
-	text.TextColor3 = Color3.fromRGB(230, 210, 170)
-	text.TextWrapped = true
-	text.Text = name
-	text.Parent = feld
-
-	local tastenText = Instance.new("TextLabel")
-	tastenText.Size = UDim2.fromOffset(22, 22)
-	tastenText.Position = UDim2.fromOffset(4, 2)
-	tastenText.BackgroundTransparency = 1
-	tastenText.Font = Enum.Font.GothamBold
-	tastenText.TextSize = 16
-	tastenText.TextColor3 = farbe
-	tastenText.Text = taste
-	tastenText.Parent = feld
+	local text = UiStil.text(feld, {
+		Size = UDim2.new(1, -4, 0.6, 0),
+		Position = UDim2.new(0, 2, 0.22, 0),
+		Font = Enum.Font.Fantasy,
+		TextSize = 14,
+		Text = name,
+	})
+	UiStil.text(feld, {
+		Size = UDim2.fromOffset(40, 18),
+		Position = UDim2.fromOffset(4, 1),
+		Font = Enum.Font.GothamBold,
+		TextSize = 13,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextColor3 = farbe,
+		Text = taste,
+	})
+	if mana then
+		UiStil.text(feld, {
+			AnchorPoint = Vector2.new(1, 1),
+			Size = UDim2.fromOffset(30, 16),
+			Position = UDim2.new(1, -4, 1, -1),
+			Font = Enum.Font.GothamBold,
+			TextSize = 12,
+			TextXAlignment = Enum.TextXAlignment.Right,
+			TextColor3 = Color3.fromRGB(110, 150, 255),
+			Text = tostring(mana),
+		})
+	end
 
 	-- Dunkler Schleier von unten: so hoch, wie noch Abklingzeit übrig ist
 	local schleier = Instance.new("Frame")
@@ -78,16 +89,16 @@ local function feldBauen(taste, name, farbe)
 	schleier.BackgroundTransparency = 0.35
 	schleier.BorderSizePixel = 0
 	schleier.Parent = feld
-	local schleierEcke = ecke:Clone()
-	schleierEcke.Parent = schleier
+	UiStil.ecken(schleier, 10)
 
-	return { feld = feld, text = text, schleier = schleier, bereitAb = 0, dauer = 1 }
+	return { feld = feld, text = text, schleier = schleier, bereitAb = 0, dauer = 1, mana = mana }
 end
 
 local felder = {
-	Wirbel = feldBauen("Q", "Wirbel-\nschlag", Color3.fromRGB(255, 190, 90)),
-	Sprung = feldBauen("E", "Sprung", Color3.fromRGB(120, 200, 255)),
-	Trank = feldBauen("R", "Heiltrank", Color3.fromRGB(220, 50, 50)),
+	Wirbel = feldBauen(1, "Q", "Wirbel-\nschlag", Color3.fromRGB(255, 190, 90), Einstellungen.WirbelMana),
+	Geschoss = feldBauen(2, "RMT/F", "Glut-\ngeschoss", Color3.fromRGB(255, 110, 40), Einstellungen.GeschossMana),
+	Rolle = feldBauen(3, "E", "Rolle", Color3.fromRGB(120, 200, 255)),
+	Trank = feldBauen(4, "R", "Heiltrank", Color3.fromRGB(220, 50, 50)),
 }
 
 local function abklingenStarten(name, dauer)
@@ -96,7 +107,20 @@ local function abklingenStarten(name, dauer)
 end
 
 local function istBereit(name)
-	return os.clock() >= felder[name].bereitAb
+	local f = felder[name]
+	if os.clock() < f.bereitAb then
+		return false
+	end
+	if f.mana and (spieler:GetAttribute("Mana") or 0) < f.mana then
+		return false
+	end
+	return true
+end
+
+-- Ein Wert der eigenen Klasse (z. B. "RolleAbklingFaktor"), sonst 1
+local function klassenFaktor(name)
+	local klasse = Werte.klasse(spieler:GetAttribute("Klasse"))
+	return (klasse and klasse[name]) or 1
 end
 
 -- Töne (in Roblox eingebaut)
@@ -121,7 +145,7 @@ local function lebendeFigur()
 	return nil
 end
 
--- Leuchtspur des Schwerts kurz einschalten (sieht beim Wirbeln und Springen gut aus)
+-- Leuchtspur des Schwerts kurz einschalten
 local function spurAufblitzen(figur, dauer)
 	local schwert = figur:FindFirstChild("Schwert")
 	local spur = schwert and schwert:FindFirstChild("Handle") and schwert.Handle:FindFirstChild("Spur")
@@ -142,18 +166,52 @@ local function wirbel()
 	Remotes.Faehigkeit:FireServer("Wirbel") -- den Schaden macht der Server
 	ton("rbxasset://sounds/swordlunge.wav", 0.8)
 	spurAufblitzen(figur, 0.4)
+	-- Figur dreht sich einmal schnell im Kreis (über das Gelenk zwischen Körper und Beinen)
+	local unterkoerper = figur:FindFirstChild("LowerTorso")
+	local gelenk = unterkoerper and unterkoerper:FindFirstChild("Root")
+	if gelenk then
+		local start = os.clock()
+		local verbindung
+		verbindung = RunService.Stepped:Connect(function()
+			local t = (os.clock() - start) / 0.35
+			if t >= 1 or not gelenk.Parent then
+				verbindung:Disconnect()
+				gelenk.Transform = CFrame.new() -- wieder gerade
+				return
+			end
+			gelenk.Transform = CFrame.Angles(0, t * math.pi * 2, 0)
+		end)
+	end
 end
 
-local function sprung()
-	local figur, _, wurzel = lebendeFigur()
-	if not figur or not istBereit("Sprung") then
+local function geschoss()
+	local figur = lebendeFigur()
+	if not figur or not istBereit("Geschoss") then
 		return
 	end
-	abklingenStarten("Sprung", Einstellungen.SprungAbklingzeit)
+	abklingenStarten("Geschoss", Einstellungen.GeschossAbklingzeit)
+	-- Richtung: dahin, wo die Kamera hinschaut (dort ist das Fadenkreuz)
+	Remotes.Faehigkeit:FireServer("Geschoss", kamera.CFrame.LookVector)
+	ton("rbxasset://sounds/swoosh.wav", 0.7)
+end
 
-	-- Für einen kurzen Moment eine feste Geschwindigkeit nach vorne erzwingen
-	local blick = wurzel.CFrame.LookVector
-	local richtung = Vector3.new(blick.X, 0, blick.Z).Unit
+local function rolle()
+	local figur, humanoid, wurzel = lebendeFigur()
+	if not figur or not istBereit("Rolle") then
+		return
+	end
+	abklingenStarten("Rolle", Einstellungen.SprungAbklingzeit * klassenFaktor("RolleAbklingFaktor"))
+	Remotes.Faehigkeit:FireServer("Rolle") -- der Server macht uns kurz unverwundbar
+
+	-- Richtung: in Laufrichtung, oder nach vorne, wenn man steht
+	local richtung = humanoid.MoveDirection
+	if richtung.Magnitude < 0.1 then
+		local blick = wurzel.CFrame.LookVector
+		richtung = Vector3.new(blick.X, 0, blick.Z)
+	end
+	richtung = richtung.Unit
+
+	-- Für einen kurzen Moment eine feste Geschwindigkeit erzwingen
 	local punkt = Instance.new("Attachment")
 	punkt.Parent = wurzel
 	local schub = Instance.new("LinearVelocity")
@@ -161,10 +219,27 @@ local function sprung()
 	schub.MaxForce = math.huge
 	schub.VelocityConstraintMode = Enum.VelocityConstraintMode.Vector
 	schub.RelativeTo = Enum.ActuatorRelativeTo.World
-	schub.VectorVelocity = richtung * Einstellungen.SprungTempo + Vector3.new(0, 10, 0)
+	schub.VectorVelocity = richtung * Einstellungen.SprungTempo
 	schub.Parent = wurzel
-	Debris:AddItem(schub, 0.18)
-	Debris:AddItem(punkt, 0.18)
+	Debris:AddItem(schub, 0.2)
+	Debris:AddItem(punkt, 0.2)
+
+	-- Figur macht eine Rolle (Drehung nach vorne über das Körpergelenk)
+	local unterkoerper = figur:FindFirstChild("LowerTorso")
+	local gelenk = unterkoerper and unterkoerper:FindFirstChild("Root")
+	if gelenk then
+		local start = os.clock()
+		local verbindung
+		verbindung = RunService.Stepped:Connect(function()
+			local t = (os.clock() - start) / 0.3
+			if t >= 1 or not gelenk.Parent then
+				verbindung:Disconnect()
+				gelenk.Transform = CFrame.new() -- wieder gerade
+				return
+			end
+			gelenk.Transform = CFrame.new(0, -math.sin(t * math.pi) * 1.2, 0) * CFrame.Angles(-t * math.pi * 2, 0, 0)
+		end)
+	end
 
 	ton("rbxasset://sounds/swoosh.wav", 1.2)
 	spurAufblitzen(figur, 0.3)
@@ -186,19 +261,26 @@ UserInputService.InputBegan:Connect(function(eingabe, schonBenutzt)
 	end
 	if eingabe.KeyCode == Enum.KeyCode.Q then
 		wirbel()
+	elseif eingabe.KeyCode == Enum.KeyCode.F then
+		geschoss()
+	elseif eingabe.UserInputType == Enum.UserInputType.MouseButton2 and spieler:GetAttribute("ImLevel") then
+		geschoss() -- Rechtsklick nur im Level (in der Lobby dreht man damit die Kamera)
 	elseif eingabe.KeyCode == Enum.KeyCode.E then
-		sprung()
+		rolle()
 	elseif eingabe.KeyCode == Enum.KeyCode.R then
 		trank()
 	end
 end)
 
--- Jedes Bild: Schleier und Trank-Anzeige aktualisieren
+-- Jedes Bild: Schleier, Mana-Färbung und Trank-Anzeige aktualisieren
 RunService.RenderStepped:Connect(function()
 	local jetzt = os.clock()
+	local mana = spieler:GetAttribute("Mana") or 0
 	for _, f in felder do
 		local rest = math.max(0, f.bereitAb - jetzt)
 		f.schleier.Size = UDim2.fromScale(1, rest / f.dauer)
+		local zuWenigMana = f.mana and mana < f.mana
+		f.feld.BackgroundColor3 = if zuWenigMana then Color3.fromRGB(60, 15, 15) else Color3.fromRGB(25, 20, 18)
 	end
 	local ladungen = spieler:GetAttribute("Traenke") or 0
 	felder.Trank.text.Text = "Heiltrank\n" .. string.rep("●", ladungen) .. string.rep("○", Einstellungen.TrankMax - ladungen)

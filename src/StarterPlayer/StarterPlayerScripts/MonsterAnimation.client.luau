@@ -60,6 +60,19 @@ local function hinzufuegen(model)
 	monster[model] = daten
 	rauch(wurzel, Color3.fromRGB(40, 30, 40), 25)
 
+	-- Elite-Monster und Bosse bekommen einen leuchtenden Umriss in ihrer Farbe
+	local elite = model:GetAttribute("Elite")
+	if elite or model:GetAttribute("Boss") then
+		local umriss = Instance.new("Highlight")
+		umriss.Name = "Umriss"
+		umriss.FillTransparency = 1
+		umriss.OutlineTransparency = 0.1
+		umriss.OutlineColor = if model:GetAttribute("Boss") then Color3.fromRGB(255, 130, 40)
+			elseif elite == 3 then Color3.fromRGB(255, 220, 80)
+			else Color3.fromRGB(110, 150, 255)
+		umriss.Parent = model
+	end
+
 	-- Angriff: Der Server schreibt den Zeitpunkt ins Attribut "Angriff"
 	model:GetAttributeChangedSignal("Angriff"):Connect(function()
 		daten.angriff = os.clock()

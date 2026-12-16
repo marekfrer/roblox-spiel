@@ -4,10 +4,11 @@
 -- So steht der Bauplan nur an EINER Stelle, auch wenn später viele Monster kommen.
 --
 -- Ein Monster kann:
---   * Lebenspunkte haben (mit Lebensbalken über dem Kopf)
+--   * Lebenspunkte haben (mit eigenem Namensschild und Lebensbalken über dem Kopf)
 --   * auf den nächsten Spieler zulaufen
---   * Spieler verletzen, wenn es sie erreicht
---   * beim Sterben dem Spieler, der zuletzt zugeschlagen hat, Gold geben (und manchmal eine Waffe)
+--   * sichtbar ausholen und dann zuschlagen (wer rechtzeitig weggeht oder rollt, wird nicht getroffen)
+--   * als Elite besondere Eigenschaften haben (schnell, zäh, wuchtig, vampirisch, glühend)
+--   * beim Sterben dem Spieler, der zuletzt zugeschlagen hat, Gold, Erfahrung und manchmal ein Item geben
 
 local CollectionService = game:GetService("CollectionService") -- verteilt "Etiketten" (Tags) an Dinge
 local Players = game:GetService("Players")
@@ -15,6 +16,16 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Einstellungen = require(ReplicatedStorage.Einstellungen)
 local Beute = require(script.Parent.Beute)
 local Effekte = require(script.Parent.Effekte)
+local Kampf = require(script.Parent.Kampf)
+local Charakter = require(script.Parent.Charakter)
+
+-- Farben der Namen über den Monstern: normal, magisch (blau), selten (gelb), Boss (orange)
+local NAMENSFARBE = {
+	[1] = Color3.fromRGB(230, 225, 215),
+	[2] = Color3.fromRGB(110, 150, 255),
+	[3] = Color3.fromRGB(255, 220, 80),
+	Boss = Color3.fromRGB(255, 130, 40),
+}
 
 local MonsterBauer = {}
 
@@ -141,8 +152,9 @@ function MonsterBauer.erstellen(position, levelWerte, ordner)
 	humanoid.Health = leben
 	humanoid.WalkSpeed = levelWerte.MonsterTempo
 	humanoid.DisplayName = levelWerte.MonsterName
-	-- Lebensbalken immer zeigen (normalerweise erst, wenn die Figur verletzt ist)
-	humanoid.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOn
+	-- Den normalen Roblox-Namen ausblenden, wir bauen unten ein eigenes, schöneres Schild
+	humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+	humanoid.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
 	humanoid.BreakJointsOnDeath = false -- beim Sterben nicht zerfallen, sondern sich auflösen (Animation)
 	humanoid.Parent = monster
 
@@ -150,6 +162,63 @@ function MonsterBauer.erstellen(position, levelWerte, ordner)
 	if levelWerte.Boss then
 		monster:SetAttribute("Boss", true)
 		monster:SetAttribute("Schwer", true)
+	end
+
+	local elite = levelWerte.Elite -- nil, 2 (magisch) oder 3 (selten)
+	local eliteMods = levelWerte.EliteMods or {}
+	if elite then
+		monster:SetAttribute("Elite", elite) -- das Gerät gibt Elite-Monstern einen farbigen Umriss
+	end
+
+	-- NAMENSSCHILD mit Lebensbalken über dem Kopf
+	local schild = Instance.new("BillboardGui")
+	schild.Name = "Namensschild"
+	schild.Size = UDim2.fromOffset(170, if #eliteMods > 0 then 46 else 30)
+	schild.StudsOffset = Vector3.new(0, 2.2 * g, 0)
+	schild.MaxDistance = 70
+	schild.AlwaysOnTop = true
+	schild.Parent = kopf
+
+	local namensFarbe = if levelWerte.Boss then NAMENSFARBE.Boss else (NAMENSFARBE[elite or 1])
+	local nameText = Instance.new("TextLabel")
+	nameText.Size = UDim2.new(1, 0, 0, 18)
+	nameText.BackgroundTransparency = 1
+	nameText.Font = Enum.Font.Fantasy
+	nameText.TextSize = 16
+	nameText.TextColor3 = namensFarbe
+	nameText.TextStrokeTransparency = 0.2
+	nameText.Text = levelWerte.MonsterName
+	nameText.Parent = schild
+
+	if #eliteMods > 0 then
+		local modText = Instance.new("TextLabel")
+		modText.Size = UDim2.new(1, 0, 0, 14)
+		modText.Position = UDim2.fromOffset(0, 18)
+		modText.BackgroundTransparency = 1
+		modText.Font = Enum.Font.Gotham
+		modText.TextSize = 12
+		modText.TextColor3 = Color3.fromRGB(200, 190, 180)
+		modText.TextStrokeTransparency = 0.3
+		modText.Text = table.concat(eliteMods, " · ")
+		modText.Parent = schild
+	end
+
+	if not levelWerte.Boss then -- Bosse haben den großen Balken oben am Bildschirm
+		local balkenRahmen = Instance.new("Frame")
+		balkenRahmen.AnchorPoint = Vector2.new(0.5, 1)
+		balkenRahmen.Position = UDim2.fromScale(0.5, 1)
+		balkenRahmen.Size = UDim2.new(0.8, 0, 0, 7)
+		balkenRahmen.BackgroundColor3 = Color3.fromRGB(20, 10, 10)
+		balkenRahmen.BorderSizePixel = 0
+		balkenRahmen.Parent = schild
+		local balken = Instance.new("Frame")
+		balken.Size = UDim2.fromScale(1, 1)
+		balken.BackgroundColor3 = Color3.fromRGB(190, 30, 30)
+		balken.BorderSizePixel = 0
+		balken.Parent = balkenRahmen
+		humanoid.HealthChanged:Connect(function(jetzt)
+			balken.Size = UDim2.fromScale(math.clamp(jetzt / humanoid.MaxHealth, 0, 1), 1)
+		end)
 	end
 
 	monster.PrimaryPart = koerper
@@ -170,6 +239,9 @@ function MonsterBauer.erstellen(position, levelWerte, ordner)
 		if angreifer then
 			-- Besiegte Monster zählen (füllt den Heiltrank wieder auf, siehe Faehigkeiten.server.luau)
 			angreifer:SetAttribute("Kills", (angreifer:GetAttribute("Kills") or 0) + 1)
+			-- Erfahrung: stärkere Monster geben mehr
+			local erfahrung = math.ceil(leben / 8) * (levelWerte.ErfahrungFaktor or 1)
+			Charakter.erfahrungGeben(angreifer, erfahrung)
 		end
 		local chance = levelWerte.BeuteChance or Einstellungen.BeuteChance
 		if angreifer and math.random() < chance then
@@ -194,11 +266,24 @@ function MonsterBauer.erstellen(position, levelWerte, ordner)
 				local abstand = (ziel.Position - koerper.Position).Magnitude
 				if abstand < reichweite and os.clock() - letzterAngriff >= Einstellungen.MonsterAbklingzeit then
 					letzterAngriff = os.clock()
-					-- Für die Angriffs-Animation: Zeitpunkt merken (das Spieler-Gerät sieht die Änderung)
+					-- AUSHOLEN: Arme hoch (das Spieler-Gerät sieht das Attribut und spielt die Animation),
+					-- stehen bleiben und kurz warten. In dieser Zeit kann der Spieler ausweichen.
 					monster:SetAttribute("Angriff", workspace:GetServerTimeNow())
-					local spielerHumanoid = ziel.Parent:FindFirstChildOfClass("Humanoid")
-					if spielerHumanoid then
-						spielerHumanoid:TakeDamage(schaden)
+					humanoid:MoveTo(koerper.Position)
+					task.wait(Einstellungen.MonsterAusholZeit)
+					-- ZUSCHLAGEN: Trifft nur, wenn der Spieler noch nah UND vor dem Monster ist (Hitbox)
+					local spieler = Players:GetPlayerFromCharacter(ziel.Parent)
+					if spieler and humanoid.Health > 0 and ziel.Parent then
+						local richtung = ziel.Position - koerper.Position
+						local flach = Vector3.new(richtung.X, 0, richtung.Z)
+						local vorne = flach.Magnitude < 1 or koerper.CFrame.LookVector:Dot(flach.Unit) > -0.2
+						if flach.Magnitude < reichweite + 1 and vorne then
+							local echt = Kampf.spielerTreffen(spieler, schaden)
+							-- Vampirisch: heilt sich um den Schaden
+							if echt > 0 and table.find(eliteMods, "Vampirisch") then
+								humanoid.Health = math.min(humanoid.MaxHealth, humanoid.Health + echt)
+							end
+						end
 					end
 				end
 			end
@@ -217,7 +302,7 @@ function MonsterBauer.erstellen(position, levelWerte, ordner)
 						local wurzel = figur and figur:FindFirstChild("HumanoidRootPart")
 						local spielerHumanoid = figur and figur:FindFirstChildOfClass("Humanoid")
 						if wurzel and spielerHumanoid and (wurzel.Position - boden).Magnitude < 16 then
-							spielerHumanoid:TakeDamage(schaden * 1.5)
+							Kampf.spielerTreffen(player, schaden * 1.5)
 						end
 					end
 				end
@@ -225,6 +310,25 @@ function MonsterBauer.erstellen(position, levelWerte, ordner)
 			task.wait(0.25)
 		end
 	end)
+
+	-- GLÜHEND: brennt jede Sekunde alle Spieler in der Nähe
+	if table.find(eliteMods, "Glühend") then
+		local glut = Instance.new("Fire")
+		glut.Size = 4 * g
+		glut.Color = Color3.fromRGB(255, 100, 20)
+		glut.Parent = koerper
+		task.spawn(function()
+			while monster.Parent and humanoid.Health > 0 do
+				task.wait(1)
+				for _, player in Players:GetPlayers() do
+					local wurzel = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+					if wurzel and (wurzel.Position - koerper.Position).Magnitude < 9 then
+						Kampf.spielerTreffen(player, schaden * 0.25)
+					end
+				end
+			end
+		end)
+	end
 
 	return monster
 end

@@ -44,40 +44,95 @@ end)
 
 
 ---------------------------------------------------------------------
--- INVENTAR: Waffe anlegen oder verkaufen
+-- INVENTAR: Item anlegen oder verkaufen
 ---------------------------------------------------------------------
 
 local Inventar = require(ReplicatedStorage.Inventar)
+local Items = require(ReplicatedStorage.Items)
+local Passivbaum = require(ReplicatedStorage.Passivbaum)
+local Werte = require(ReplicatedStorage.Werte)
+local HttpService = game:GetService("HttpService")
 
--- Waffe anlegen (geht überall)
+-- Item anlegen: kommt auf den Platz, der zu seiner Art passt (Waffe, Helm, …). Geht überall.
 ReplicatedStorage.Remotes.Ausruesten.OnServerEvent:Connect(function(player, id)
 	if typeof(id) ~= "string" then
 		return
 	end
-	-- Nur Waffen, die wirklich im Inventar sind
-	if Inventar.finden(Inventar.lesen(player), id) then
-		player:SetAttribute("Ausgeruestet", id)
+	local item = Inventar.finden(Inventar.lesen(player), id)
+	if item then
+		local ids = Inventar.ausruestungIds(player)
+		ids[item.Typ] = id
+		Inventar.ausruestungSchreiben(player, ids)
 		Effekte.funkeln(player.Character)
 	end
 end)
 
--- Waffe verkaufen: gibt Gold (doppelter Bonus), nur in der Lobby
+-- Item verkaufen: gibt Gold, nur in der Lobby
 ReplicatedStorage.Remotes.Verkaufen.OnServerEvent:Connect(function(player, id)
 	if typeof(id) ~= "string" or player:GetAttribute("ImLevel") then
 		return
 	end
 	local liste = Inventar.lesen(player)
-	local waffe, position = Inventar.finden(liste, id)
-	if not waffe then
+	local item, position = Inventar.finden(liste, id)
+	if not item then
 		return
 	end
+	-- Angelegte Items zuerst ablegen
+	local ids = Inventar.ausruestungIds(player)
+	for platz, angelegtId in ids do
+		if angelegtId == id then
+			ids[platz] = nil
+		end
+	end
+	Inventar.ausruestungSchreiben(player, ids)
 	table.remove(liste, position)
 	Inventar.schreiben(player, liste)
-	if player:GetAttribute("Ausgeruestet") == id then
-		player:SetAttribute("Ausgeruestet", nil) -- verkaufte Waffe kann man nicht mehr tragen
-	end
 	local gold = player:FindFirstChild("leaderstats") and player.leaderstats:FindFirstChild("Gold")
 	if gold then
-		gold.Value += waffe.Bonus * 2
+		gold.Value += Items.wert(item)
+	end
+end)
+
+---------------------------------------------------------------------
+-- KLASSE UND PASSIVBAUM
+---------------------------------------------------------------------
+
+-- Klasse wählen (oder in der Lobby wechseln). Beim Wechsel wird der Passivbaum zurückgesetzt,
+-- weil jede Klasse an einem anderen Startpunkt beginnt.
+ReplicatedStorage.Remotes.KlasseWaehlen.OnServerEvent:Connect(function(player, id)
+	if typeof(id) ~= "string" or not Werte.klasse(id) or player:GetAttribute("ImLevel") then
+		return
+	end
+	if player:GetAttribute("Klasse") ~= id then
+		player:SetAttribute("Passiv", "[]")
+		player:SetAttribute("Klasse", id)
+		Effekte.funkeln(player.Character)
+	end
+end)
+
+-- Einen Knoten im Passivbaum wählen (nur in der Lobby)
+ReplicatedStorage.Remotes.PassivWaehlen.OnServerEvent:Connect(function(player, id)
+	if typeof(id) ~= "string" or player:GetAttribute("ImLevel") then
+		return
+	end
+	if Werte.freiePunkte(player) <= 0 then
+		return
+	end
+	local gewaehlt = Werte.passiv(player)
+	if not Passivbaum.erreichbar(id, gewaehlt, player:GetAttribute("Klasse")) then
+		return
+	end
+	gewaehlt[id] = true
+	local liste = {}
+	for knoten in gewaehlt do
+		table.insert(liste, knoten)
+	end
+	player:SetAttribute("Passiv", HttpService:JSONEncode(liste))
+end)
+
+-- Passivbaum zurücksetzen (kostenlos, nur in der Lobby)
+ReplicatedStorage.Remotes.PassivZuruecksetzen.OnServerEvent:Connect(function(player)
+	if not player:GetAttribute("ImLevel") then
+		player:SetAttribute("Passiv", "[]")
 	end
 end)

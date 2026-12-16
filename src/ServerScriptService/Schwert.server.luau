@@ -132,32 +132,46 @@ end
 
 -- Farbe der Seltenheit der angelegten Waffe (oder nil)
 local function waffenFarbe(player)
-	local waffe = Inventar.ausgeruestet(player)
+	local waffe = Inventar.angelegt(player).Waffe
 	local s = waffe and Einstellungen.Seltenheiten[waffe.Seltenheit]
 	return s and s.Farbe
 end
 
--- Prüft, ob vor dem Spieler Monster stehen, und zieht ihnen Leben ab
-local function zuschlagen(player, figur)
+-- Findet zu einem getroffenen Teil das Monster, zu dem es gehört (oder nil)
+local function monsterVon(teil)
+	local model = teil:FindFirstAncestorOfClass("Model")
+	while model do
+		if CollectionService:HasTag(model, "Monster") then
+			return model
+		end
+		model = model:FindFirstAncestorOfClass("Model")
+	end
+	return nil
+end
+
+-- HITBOX: Ein unsichtbarer Kasten vor dem Spieler. Alles, was darin steckt, wird getroffen.
+-- Das ist genauer als nur den Abstand zu messen: Große Monster trifft man auch am Rand,
+-- und Monster hinter dem Spieler werden nicht getroffen.
+local function zuschlagen(player, figur, faktor)
 	local wurzel = figur:FindFirstChild("HumanoidRootPart")
 	if not wurzel then
 		return
 	end
+	local reichweite = Einstellungen.SchwertReichweite
+	local kasten = wurzel.CFrame * CFrame.new(0, 0, -reichweite / 2) -- Mitte des Kastens vor dem Spieler
+	local groesse = Vector3.new(7, 7, reichweite + 1)
 
-	local schaden = Kampf.schaden(player)
+	local filter = OverlapParams.new()
+	filter.FilterType = Enum.RaycastFilterType.Exclude
+	filter.FilterDescendantsInstances = { figur } -- sich selbst nicht treffen
 
-	-- Alle Dinge mit dem Etikett "Monster" durchgehen
-	for _, monster in CollectionService:GetTagged("Monster") do
-		local humanoid = monster:FindFirstChildOfClass("Humanoid")
-		local monsterWurzel = monster:FindFirstChild("HumanoidRootPart")
-		if humanoid and monsterWurzel and humanoid.Health > 0 then
-			local richtung = monsterWurzel.Position - wurzel.Position
-			local abstand = richtung.Magnitude
-			-- "Vor dem Spieler" heißt: Blickrichtung und Richtung zum Monster zeigen ungefähr gleich
-			local vorne = abstand < 3 or wurzel.CFrame.LookVector:Dot(richtung.Unit) > 0.3
-			if abstand <= Einstellungen.SchwertReichweite + monsterWurzel.Size.X / 2 and vorne then
-				Kampf.treffen(player, monster, schaden, wurzel.Position)
-			end
+	local schaden = Kampf.schaden(player) * faktor
+	local getroffen = {} -- jedes Monster nur einmal pro Schlag
+	for _, teil in workspace:GetPartBoundsInBox(kasten, groesse, filter) do
+		local monster = monsterVon(teil)
+		if monster and not getroffen[monster] then
+			getroffen[monster] = true
+			Kampf.treffen(player, monster, schaden, wurzel.Position, if faktor > 1 then 45 else 25)
 		end
 	end
 end
@@ -168,6 +182,10 @@ local function schwertGeben(player, figur)
 	aussehenAnpassen(schwert, player:GetAttribute("SchadenStufe") or 0, waffenFarbe(player))
 	local bereit = true -- darf gerade zugeschlagen werden?
 
+	-- COMBO: Schläge kurz hintereinander zählen hoch (1, 2, 3). Der 3. Schlag ist ein starkes Finale.
+	local combo = 0
+	local letzterSchlag = 0
+
 	-- "Activated" passiert, wenn der Spieler mit dem Schwert in der Hand klickt
 	schwert.Activated:Connect(function()
 		if not bereit then
@@ -175,16 +193,27 @@ local function schwertGeben(player, figur)
 		end
 		bereit = false
 
-		-- Kurz warten, bis der Arm (Animation auf dem Spieler-Gerät) unten angekommen ist,
-		-- dann trifft der Schlag
-		task.wait(0.12)
-		zuschlagen(player, figur)
+		local jetzt = os.clock()
+		combo = if jetzt - letzterSchlag < Einstellungen.ComboZeit then (combo % 3) + 1 else 1
+		letzterSchlag = jetzt
+		local faktor = if combo == 3 then Einstellungen.ComboFinaleFaktor else 1
 
-		task.wait(Einstellungen.SchwertAbklingzeit)
+		-- Kurz warten, bis der Arm (Animation auf dem Spieler-Gerät) unten angekommen ist
+		task.wait(0.12)
+		zuschlagen(player, figur, faktor)
+
+		-- Angriffstempo verkürzt die Pause (1.2 = 20 % schneller)
+		local tempo = player:GetAttribute("W_Angriffstempo") or 1
+		task.wait(Einstellungen.SchwertAbklingzeit / tempo)
 		bereit = true
 	end)
 
 	schwert.Parent = player:WaitForChild("Backpack")
+	-- Gleich in die Hand nehmen (die Roblox-Werkzeugleiste ist ausgeblendet)
+	local humanoid = figur:WaitForChild("Humanoid", 5)
+	if humanoid then
+		humanoid:EquipTool(schwert)
+	end
 end
 
 -- Sucht das Schwert des Spielers (in der Hand oder im Rucksack)
@@ -212,7 +241,7 @@ local function spielerVorbereiten(player)
 		end
 	end
 	player:GetAttributeChangedSignal("SchadenStufe"):Connect(aktualisieren)
-	player:GetAttributeChangedSignal("Ausgeruestet"):Connect(aktualisieren)
+	player:GetAttributeChangedSignal("Ausruestung"):Connect(aktualisieren)
 	player:GetAttributeChangedSignal("Inventar"):Connect(aktualisieren)
 end
 
