@@ -187,7 +187,7 @@ UiStil.menueKnopf(spieler, "Händler", 0, function()
 	else
 		oeffnen()
 	end
-end)
+end, true) -- true = nur in der Lobby sichtbar
 
 fenster:GetPropertyChangedSignal("Visible"):Connect(info.verstecken)
 gold.Changed:Connect(aktualisieren)

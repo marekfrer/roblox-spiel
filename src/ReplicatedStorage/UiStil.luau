@@ -985,49 +985,54 @@ function UiStil.hudSkala(element)
 end
 
 ---------------------------------------------------------------------
--- MENÜLEISTE (Lobby, unten in der Mitte; gebaut von Oberflaeche.client.luau)
+-- MENÜ (kleine Knöpfe neben den Tränken, links unten; gebaut von Oberflaeche.client.luau)
 ---------------------------------------------------------------------
 
--- Legt einen Knopf in die Menüleiste. Steht im Text eine Taste in Klammern,
--- z. B. "Inventar (I)", erscheint sie als kleine Plakette oben rechts am Knopf.
-function UiStil.menueKnopf(spieler, text, reihenfolge, beiKlick)
-	local gui = spieler:WaitForChild("PlayerGui"):WaitForChild("Oberflaeche")
+-- Legt einen Knopf ins Menü. Steht im Text eine Taste in Klammern,
+-- z. B. "Inventar (I)", bekommt der Knopf eine kleine Tasten-Plakette.
+-- nurLobby = true: Knopf ist in den Gebieten ausgeblendet (z. B. Händler)
+function UiStil.menueKnopf(spieler, text, reihenfolge, beiKlick, nurLobby)
+	local playerGui = spieler:WaitForChild("PlayerGui")
 	-- "Menue" liegt in der "MenueLeiste" (siehe Oberflaeche.client.luau). Warten, bis es da ist.
-	local menue = gui:FindFirstChild("Menue", true)
+	local menue = playerGui:FindFirstChild("Menue", true)
 	while not menue do
 		task.wait(0.1)
-		menue = gui:FindFirstChild("Menue", true)
+		menue = playerGui:FindFirstChild("Menue", true)
 	end
 	local name, taste = string.match(text, "^(.-)%s*%((%w)%)$")
 	name = name or text
 
+	-- Größe legt das Raster in "Menue" fest (UIGridLayout)
 	local k = UiStil.knopf(menue, "", beiKlick, {
 		Name = name,
-		Size = UDim2.fromOffset(math.max(96, utf8.len(name) * 10 + 28), 48),
 		LayoutOrder = reihenfolge,
 		BackgroundColor3 = Color3.fromRGB(34, 27, 21),
 	})
 	UiStil.rahmen(k, BRONZE, 1)
-	UiStil.text(k, {
+	local beschriftung = UiStil.text(k, {
 		Name = "Beschriftung",
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.new(0.5, 0, 0.5, 2),
-		Size = UDim2.new(1, -8, 0, 22),
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, 6, 0.5, 1),
+		Size = UDim2.new(1, if taste then -28 else -12, 0, 16),
 		Font = UiStil.Schrift.Schild,
-		TextSize = 16,
+		TextScaled = true,
 		TextColor3 = GOLD_HELL,
 		TextStrokeTransparency = 0.5,
+		TextXAlignment = if taste then Enum.TextXAlignment.Left else Enum.TextXAlignment.Center,
 		Text = UiStil.gross(name),
 	})
+	local groesse = Instance.new("UITextSizeConstraint")
+	groesse.MaxTextSize = 13
+	groesse.Parent = beschriftung
 	-- kleine Raute oben in der Mitte als Zierde
-	local zier = UiStil.raute(k, 6, GOLD, UDim2.new(0.5, 0, 0, 0))
+	local zier = UiStil.raute(k, 5, GOLD, UDim2.new(0.5, 0, 0, 0))
 	zier.ZIndex = 3
 	if taste then
 		local plakette = Instance.new("Frame")
 		plakette.Name = "Taste"
-		plakette.AnchorPoint = Vector2.new(1, 0)
-		plakette.Position = UDim2.new(1, 2, 0, -6)
-		plakette.Size = UDim2.fromOffset(18, 18)
+		plakette.AnchorPoint = Vector2.new(1, 0.5)
+		plakette.Position = UDim2.new(1, -4, 0.5, 0)
+		plakette.Size = UDim2.fromOffset(17, 17)
 		plakette.BackgroundColor3 = EISEN_DUNKEL
 		plakette.ZIndex = 4
 		plakette.Parent = k
@@ -1044,6 +1049,13 @@ function UiStil.menueKnopf(spieler, text, reihenfolge, beiKlick)
 			Text = taste,
 			ZIndex = 5,
 		})
+	end
+	if nurLobby then
+		local function zeigen()
+			k.Visible = not spieler:GetAttribute("ImLevel")
+		end
+		spieler:GetAttributeChangedSignal("ImLevel"):Connect(zeigen)
+		zeigen()
 	end
 	return k
 end

@@ -137,7 +137,7 @@ local function zeigen()
 	schleier.Visible = true
 end
 
-UiStil.menueKnopf(spieler, "Klasse wechseln", 4, zeigen)
+UiStil.menueKnopf(spieler, "Klasse wechseln", 4, zeigen, true) -- nur in der Lobby
 
 -- Neuer Spieler ohne Klasse: Auswahl sofort zeigen, sobald der Spielstand geladen ist
 local function pruefen()

@@ -1,10 +1,16 @@
 -- Inventar.client.luau
--- Das Inventar-Fenster (Taste I oder Knopf im Lobby-Menü). Geht auch in den Gebieten auf.
---   links:  die Figur mit 9 Ausrüstungsplätzen und darunter alle Charakterwerte
---   rechts: das Gitter mit allen gefundenen Items (12 × 5 Plätze) und die Materialien
--- Ein Klick auf ein Item zeigt unten die Knöpfe: Anlegen, Ring links/rechts, Verkaufen …
--- Maus auf einem Item = Infokasten mit allen Eigenschaften.
--- Schließen: nochmal I, das X oben rechts oder Esc.
+-- Das Inventar-Fenster (Taste I oder Knopf im Menü). Geht auch in den Gebieten auf.
+-- Aufbau von oben nach unten (Panel am rechten Rand):
+--   * Reiter: "Ausrüstung" und "Charakterwerte"
+--   * die Ausrüstungsfigur vor einem dunklen Statuen-Relief:
+--       Waffe links (Set I) und rechts (Set II), dazwischen Helm, Amulett, Brust, Ringe,
+--       Handschuhe, Gürtel und Stiefel. Über den Waffen die Reiter I / II (oder Taste X).
+--   * der Gürtel: Lebens- und Manatrank mit ihren Ladungen, daneben eigene Fächer für die
+--     Verbrauchsgüter (Funkenstaub & Co.) mit Stückzahl, ganz rechts das Gold
+--   * das Raster mit allen gefundenen Items (12 × 5 Plätze)
+--   * unten die Aktionsleiste: Anlegen, Ablegen, Verkaufen …
+-- Maus auf einem Feld = Infokasten mit allen Eigenschaften.
+-- Schließen: nochmal I, das Kreuz oben rechts oder Esc.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -27,146 +33,428 @@ gui.ResetOnSpawn = false
 gui.DisplayOrder = 2
 gui.Parent = spieler:WaitForChild("PlayerGui")
 
-local fenster, inhalt = UiStil.fenster(gui, "INVENTAR", 960, 600, "rechts") -- Panel am rechten Rand
+local BREITE = 600 -- Breite des Inhalts
+local SEITE_HOEHE = 684 -- Höhe einer Reiter-Seite (Fensterhöhe 780 minus Kopf und Reiter)
+local fenster, inhalt = UiStil.fenster(gui, "INVENTAR", BREITE + 24, 780, "rechts") -- Panel am rechten Rand
 local info = UiStil.infoKasten(gui)
 
----------------------------------------------------------------------
--- LINKS: AUSRÜSTUNG ALS "FIGUR"
--- Die Plätze sind so angeordnet, wie man sie am Körper trägt.
----------------------------------------------------------------------
-local figurRahmen = Instance.new("Frame")
-figurRahmen.Size = UDim2.fromOffset(300, 300)
-figurRahmen.Parent = inhalt
-UiStil.einsatz(figurRahmen)
-
--- Umriss einer Figur als Andeutung im Hintergrund
-for _, teil in {
-	{ 130, 20, 40, 40 }, -- Kopf
-	{ 115, 66, 70, 100 }, -- Körper
-	{ 120, 170, 25, 90 }, -- Bein links
-	{ 155, 170, 25, 90 }, -- Bein rechts
-} do
-	local f = Instance.new("Frame")
-	f.Position = UDim2.fromOffset(teil[1], teil[2])
-	f.Size = UDim2.fromOffset(teil[3], teil[4])
-	f.BackgroundColor3 = Color3.fromRGB(46, 36, 26)
-	f.BackgroundTransparency = 0.6
-	f.BorderSizePixel = 0
-	f.Parent = figurRahmen
-	UiStil.ecken(f, 8)
+-- Kleiner Helfer: ein einfacher Rahmen ohne Hintergrund
+local function rahmenOhne(eltern, x, y, b, h, name)
+	local r = Instance.new("Frame")
+	r.Name = name or "Bereich"
+	r.Position = UDim2.fromOffset(x, y)
+	r.Size = UDim2.fromOffset(b, h)
+	r.BackgroundTransparency = 1
+	r.Parent = eltern
+	return r
 end
 
--- Position und Größe jedes Platzes in der Figur
-local PLATZ_LAGE = {
-	Helm = { 125, 12, 50, 50 },
-	Amulett = { 190, 40, 36, 36 },
-	Waffe = { 20, 60, 60, 120 },
-	Ruestung = { 115, 70, 70, 90 },
-	Handschuhe = { 20, 190, 56, 56 },
-	Ring1 = { 80, 120, 32, 32 },
-	Ring2 = { 190, 120, 32, 32 },
-	Guertel = { 115, 166, 70, 26 },
-	Stiefel = { 224, 190, 56, 56 },
-}
+---------------------------------------------------------------------
+-- REITER oben: "Ausrüstung" und "Charakterwerte"
+---------------------------------------------------------------------
+local seiten = {} -- name -> Rahmen
+local reiterKnoepfe = {}
+
+local function seiteZeigen(name)
+	for n, rahmen in seiten do
+		rahmen.Visible = (n == name)
+	end
+	for n, k in reiterKnoepfe do
+		local aktiv = (n == name)
+		k.knopf.BackgroundColor3 = if aktiv then Color3.fromRGB(52, 40, 28) else Color3.fromRGB(18, 16, 14)
+		k.text.TextColor3 = if aktiv then F.GoldHell else F.TextLeise
+		k.strich.Color = if aktiv then F.Gold else F.BronzeDunkel
+		k.unterlinie.Visible = aktiv
+	end
+end
+
+for i, r in { { "Ausruestung", "Ausrüstung" }, { "Werte", "Charakterwerte" } } do
+	local k = Instance.new("TextButton")
+	k.Name = "Reiter" .. r[1]
+	k.Text = ""
+	k.AutoButtonColor = false
+	k.Position = UDim2.fromOffset((i - 1) * 152, 0)
+	k.Size = UDim2.fromOffset(146, 28)
+	k.Parent = inhalt
+	UiStil.ecken(k, 4)
+	local strich = UiStil.rahmen(k, F.BronzeDunkel, 1)
+	local text = UiStil.text(k, {
+		Size = UDim2.fromScale(1, 1), Font = UiStil.Schrift.Schild, TextSize = 15, Text = UiStil.gross(r[2]),
+	})
+	-- goldene Linie unter dem aktiven Reiter
+	local unterlinie = Instance.new("Frame")
+	unterlinie.AnchorPoint = Vector2.new(0.5, 1)
+	unterlinie.Position = UDim2.new(0.5, 0, 1, 0)
+	unterlinie.Size = UDim2.new(1, -16, 0, 2)
+	unterlinie.BackgroundColor3 = F.GoldHell
+	unterlinie.BorderSizePixel = 0
+	unterlinie.Parent = k
+	reiterKnoepfe[r[1]] = { knopf = k, text = text, strich = strich, unterlinie = unterlinie }
+	k.Activated:Connect(function()
+		UiStil.klang("Klick")
+		seiteZeigen(r[1])
+	end)
+end
+-- feine Goldlinie unter der Reiterzeile
+local reiterLinie = Instance.new("Frame")
+reiterLinie.Position = UDim2.fromOffset(0, 29)
+reiterLinie.Size = UDim2.new(1, 0, 0, 1)
+reiterLinie.BackgroundColor3 = F.BronzeDunkel
+reiterLinie.BorderSizePixel = 0
+reiterLinie.Parent = inhalt
+
+local seiteAusruestung = rahmenOhne(inhalt, 0, 36, BREITE, SEITE_HOEHE, "SeiteAusruestung")
+seiten.Ausruestung = seiteAusruestung
+local seiteWerte = rahmenOhne(inhalt, 0, 36, BREITE, SEITE_HOEHE, "SeiteWerte")
+seiten.Werte = seiteWerte
 
 ---------------------------------------------------------------------
--- LINKS UNTEN: CHARAKTERWERTE
+-- AUSRÜSTUNGSFIGUR vor einem Statuen-Relief
 ---------------------------------------------------------------------
-local werteRahmen = Instance.new("ScrollingFrame")
-werteRahmen.Position = UDim2.fromOffset(0, 308)
-werteRahmen.Size = UDim2.new(0, 300, 1, -308)
-werteRahmen.ScrollBarThickness = 4
-werteRahmen.AutomaticCanvasSize = Enum.AutomaticSize.Y
-werteRahmen.CanvasSize = UDim2.new()
-werteRahmen.Parent = inhalt
-UiStil.einsatz(werteRahmen)
-local werteText = UiStil.text(werteRahmen, {
-	Position = UDim2.fromOffset(10, 6), Size = UDim2.new(1, -20, 0, 0),
-	AutomaticSize = Enum.AutomaticSize.Y, RichText = true,
-	TextSize = 13, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top,
+local FIGUR_HOEHE = 268
+local figurRahmen = Instance.new("Frame")
+figurRahmen.Name = "Figur"
+figurRahmen.Size = UDim2.fromOffset(BREITE, FIGUR_HOEHE)
+figurRahmen.ClipsDescendants = true
+figurRahmen.Parent = seiteAusruestung
+UiStil.einsatz(figurRahmen)
+
+-- Das Relief liegt in einem eigenen Rahmen ganz hinten, die Plätze kommen darüber.
+local relief = Instance.new("Frame")
+relief.Name = "Relief"
+relief.Size = UDim2.fromScale(1, 1)
+relief.BackgroundTransparency = 1
+relief.ZIndex = 1
+relief.Parent = figurRahmen
+
+local STEIN = Color3.fromRGB(70, 60, 50)
+-- Baut ein Stück Stein für das Relief: oben etwas heller (Licht fällt von oben)
+local function stein(x, y, b, h, eck, drehung, durchsichtig)
+	local f = Instance.new("Frame")
+	f.AnchorPoint = Vector2.new(0.5, 0.5)
+	f.Position = UDim2.fromOffset(x, y)
+	f.Size = UDim2.fromOffset(b, h)
+	f.Rotation = drehung or 0
+	f.BackgroundColor3 = STEIN
+	f.BackgroundTransparency = durchsichtig or 0.62
+	f.BorderSizePixel = 0
+	f.ZIndex = 1
+	f.Parent = relief
+	if eck then
+		UiStil.ecken(f, eck)
+	end
+	local v = Instance.new("UIGradient")
+	v.Rotation = 90 - (drehung or 0)
+	v.Color = ColorSequence.new(Color3.fromRGB(255, 240, 220), Color3.fromRGB(110, 100, 90))
+	v.Parent = f
+	return f
+end
+
+local MITTE = BREITE / 2
+-- warmer Schein hinter der Statue
+local schein = Instance.new("Frame")
+schein.AnchorPoint = Vector2.new(0.5, 0.5)
+schein.Position = UDim2.fromOffset(MITTE, 120)
+schein.Size = UDim2.fromOffset(420, 420)
+schein.BackgroundColor3 = Color3.fromRGB(150, 110, 60)
+schein.BackgroundTransparency = 0.86
+schein.BorderSizePixel = 0
+schein.ZIndex = 1
+schein.Parent = relief
+UiStil.ecken(schein, 210)
+local scheinVerlauf = Instance.new("UIGradient")
+scheinVerlauf.Rotation = 90
+scheinVerlauf.Transparency = NumberSequence.new(0, 1)
+scheinVerlauf.Parent = schein
+
+-- Rundbogen mit zwei Säulen (Nische, in der die Statue steht)
+local bogen = Instance.new("Frame")
+bogen.AnchorPoint = Vector2.new(0.5, 0)
+bogen.Position = UDim2.fromOffset(MITTE, 6)
+bogen.Size = UDim2.fromOffset(380, 420)
+bogen.BackgroundTransparency = 1
+bogen.ZIndex = 1
+bogen.Parent = relief
+UiStil.ecken(bogen, 190)
+local bogenStrich = Instance.new("UIStroke")
+bogenStrich.Color = Color3.fromRGB(96, 78, 56)
+bogenStrich.Transparency = 0.45
+bogenStrich.Thickness = 3
+bogenStrich.Parent = bogen
+for _, x in { MITTE - 190, MITTE + 190 } do
+	stein(x, 190, 16, 200, 2, 0, 0.55) -- Säule
+	stein(x, 92, 28, 8, 2, 0, 0.45) -- Kapitell
+end
+
+-- Die Statue: eine Wächterin mit ausgebreiteten Flügeln (nur angedeutet, sehr dunkel)
+stein(MITTE, 44, 52, 60, 26) -- Kopf
+stein(MITTE, 26, 70, 14, 7, 0, 0.7) -- Kopfreif
+stein(MITTE, 96, 200, 30, 14) -- Schultern
+for _, s in { -1, 1 } do
+	-- Flügel: drei lange Federn je Seite, schräg nach oben außen
+	for j = 0, 2 do
+		stein(MITTE + s * (130 + j * 18), 70 + j * 26, 150 - j * 24, 22, 11, s * (-28 + j * 16), 0.7)
+	end
+	-- Arme schräg nach unten zu den Handschuhen
+	stein(MITTE + s * 90, 150, 28, 110, 12, s * 28)
+end
+-- Gewand: wird nach unten breiter (Streifen übereinander)
+for j = 0, 5 do
+	stein(MITTE, 132 + j * 24, 110 + j * 16, 26, 4, 0, 0.6 + j * 0.03)
+end
+
+-- Position und Größe jedes Platzes in der Figur { x, y, Breite, Höhe }
+local PLATZ_LAGE = {
+	Waffe = { 30, 32, 96, 196 },
+	Waffe2 = { BREITE - 126, 32, 96, 196 },
+	Helm = { MITTE - 36, 8, 72, 72 },
+	Amulett = { MITTE + 50, 52, 42, 42 },
+	Ruestung = { MITTE - 50, 88, 100, 132 },
+	Guertel = { MITTE - 50, 226, 100, 34 },
+	Ring1 = { MITTE - 98, 136, 42, 42 },
+	Ring2 = { MITTE + 56, 136, 42, 42 },
+	Handschuhe = { MITTE - 160, 186, 72, 72 },
+	Stiefel = { MITTE + 88, 186, 72, 72 },
+}
+
+-- Über jeder Waffe ein Reiter "I" bzw. "II": zeigt das aktive Set, Klick wechselt
+local setReiter = {}
+for set, platz in { "Waffe", "Waffe2" } do
+	local lage = PLATZ_LAGE[platz]
+	local k = Instance.new("TextButton")
+	k.Name = "Set" .. set
+	k.Text = ""
+	k.AutoButtonColor = false
+	k.Position = UDim2.fromOffset(lage[1] + 18, 8)
+	k.Size = UDim2.fromOffset(lage[3] - 36, 20)
+	k.ZIndex = 3
+	k.Parent = figurRahmen
+	UiStil.ecken(k, 3)
+	local strich = UiStil.rahmen(k, F.BronzeDunkel, 1)
+	local text = UiStil.text(k, {
+		Size = UDim2.fromScale(1, 1), Font = UiStil.Schrift.Titel, TextSize = 14, ZIndex = 4,
+		Text = if set == 1 then "I" else "II",
+	})
+	setReiter[set] = { knopf = k, strich = strich, text = text }
+	k.MouseEnter:Connect(function()
+		info.zeigen("Zwei Waffen anlegen und im Kampf wechseln.\nNur die Waffe des aktiven Sets zählt.\n"
+			.. '<font color="#a0968c">Wechseln: Klick hier oder Taste X</font>', nil, "Waffen-Set " .. (if set == 1 then "I" else "II"))
+	end)
+	k.MouseLeave:Connect(info.verstecken)
+	k.Activated:Connect(function()
+		if Inventar.waffenSet(spieler) ~= set then
+			UiStil.klang("Klick")
+			Remotes.WaffenWechsel:FireServer()
+		end
+	end)
+end
+
+-- Ordner für die Felder (werden bei jedem Aktualisieren neu gebaut)
+local felderOrdner = Instance.new("Frame")
+felderOrdner.Name = "Felder"
+felderOrdner.Size = UDim2.fromScale(1, 1)
+felderOrdner.BackgroundTransparency = 1
+felderOrdner.ZIndex = 2
+felderOrdner.Parent = figurRahmen
+
+---------------------------------------------------------------------
+-- GÜRTEL: Tränke, Verbrauchsgüter mit Stückzahl, Gold
+---------------------------------------------------------------------
+local GUERTEL_Y = FIGUR_HOEHE + 8
+local guertel = Instance.new("Frame")
+guertel.Name = "Guertel"
+guertel.Position = UDim2.fromOffset(0, GUERTEL_Y)
+guertel.Size = UDim2.fromOffset(BREITE, 64)
+guertel.Parent = seiteAusruestung
+UiStil.einsatz(guertel)
+
+-- Lebens- und Manatrank: Fläschchen mit Füllstand, darunter ein Strich pro Ladung
+local trankAnzeigen = {}
+for i, art in { "Leben", "Mana" } do
+	local farbe = if art == "Leben" then Color3.fromRGB(190, 30, 35) else Color3.fromRGB(45, 90, 220)
+	local x = 12 + (i - 1) * 46
+	local flasche = Instance.new("TextButton")
+	flasche.Name = "Trank" .. art
+	flasche.Text = ""
+	flasche.AutoButtonColor = false
+	flasche.Position = UDim2.fromOffset(x, 12)
+	flasche.Size = UDim2.fromOffset(32, 36)
+	flasche.BackgroundColor3 = Color3.fromRGB(14, 11, 10)
+	flasche.Parent = guertel
+	UiStil.ecken(flasche, 10)
+	UiStil.rahmen(flasche, F.Bronze, 1.5)
+	local fuell = Instance.new("Frame")
+	fuell.AnchorPoint = Vector2.new(0, 1)
+	fuell.Position = UDim2.fromScale(0, 1)
+	fuell.Size = UDim2.fromScale(1, 1)
+	fuell.BackgroundColor3 = farbe
+	fuell.BorderSizePixel = 0
+	fuell.Parent = flasche
+	UiStil.ecken(fuell, 9)
+	local hals = Instance.new("Frame")
+	hals.AnchorPoint = Vector2.new(0.5, 1)
+	hals.Position = UDim2.new(0.5, 0, 0, 1)
+	hals.Size = UDim2.fromOffset(12, 7)
+	hals.BackgroundColor3 = Color3.fromRGB(110, 80, 50)
+	hals.BorderSizePixel = 0
+	hals.Parent = flasche
+	local taste = UiStil.text(flasche, {
+		Size = UDim2.fromScale(1, 1), Font = UiStil.Schrift.Fett, TextSize = 13, TextStrokeTransparency = 0.2,
+		Text = tostring(i), TextColor3 = F.GoldHell,
+	})
+	taste.ZIndex = 3
+	-- Ladungsstriche unter der Flasche
+	local max = Einstellungen.Traenke[art].Max
+	local striche = {}
+	for j = 1, max do
+		local st = Instance.new("Frame")
+		st.Position = UDim2.fromOffset(x + (j - 1) * (32 / max), 52)
+		st.Size = UDim2.fromOffset(32 / max - 2, 4)
+		st.BorderSizePixel = 0
+		st.Parent = guertel
+		striche[j] = st
+	end
+	trankAnzeigen[art] = { fuell = fuell, striche = striche, farbe = farbe, max = max }
+	flasche.MouseEnter:Connect(function()
+		local t = Einstellungen.Traenke[art]
+		info.zeigen("Füllt " .. math.floor(t.Heilung * 100) .. " % " .. (if art == "Leben" then "Leben" else "Mana")
+			.. " in " .. t.Dauer .. " s auf.\nLadungen: " .. (spieler:GetAttribute("Trank" .. art) or 0) .. " / " .. max
+			.. "\nBesiegte Monster füllen die Ladungen wieder auf.\n" .. '<font color="#a0968c">Trinken: Taste ' .. i .. "</font>",
+			farbe, (if art == "Leben" then "Lebenstrank" else "Manatrank"))
+	end)
+	flasche.MouseLeave:Connect(info.verstecken)
+end
+
+-- Trennzeichen zwischen Tränken und Verbrauchsgütern
+local trennX = 112
+local trennlinie = Instance.new("Frame")
+trennlinie.Position = UDim2.fromOffset(trennX, 10)
+trennlinie.Size = UDim2.fromOffset(1, 44)
+trennlinie.BackgroundColor3 = F.BronzeDunkel
+trennlinie.BorderSizePixel = 0
+trennlinie.Parent = guertel
+UiStil.raute(guertel, 7, F.Gold, UDim2.fromOffset(trennX, 32))
+
+-- Verbrauchsgüter: je ein eigenes Fach mit Edelstein-Symbol und Stückzahl
+local materialFelder = {}
+for i, name in Items.MaterialReihenfolge do
+	local def = Items.Materialien[name]
+	local fach = Instance.new("Frame")
+	fach.Name = name
+	fach.Position = UDim2.fromOffset(trennX + 14 + (i - 1) * 56, 7)
+	fach.Size = UDim2.fromOffset(50, 50)
+	fach.BackgroundColor3 = Color3.fromRGB(9, 8, 7)
+	fach.Parent = guertel
+	UiStil.ecken(fach, 4)
+	local strich = UiStil.rahmen(fach, def.Farbe:Lerp(Color3.new(0, 0, 0), 0.45), 1)
+	-- Edelstein: Raute in der Materialfarbe mit hellem Kern
+	local edelstein = UiStil.raute(fach, 20, def.Farbe, UDim2.new(0.5, 0, 0.5, -4))
+	local kern = UiStil.raute(edelstein, 8, def.Farbe:Lerp(Color3.new(1, 1, 1), 0.6))
+	kern.Rotation = 0
+	local kurz = UiStil.text(fach, {
+		AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -1), Size = UDim2.new(1, -2, 0, 11),
+		TextSize = 9, Font = UiStil.Schrift.Schild, TextColor3 = F.TextLeise, Text = UiStil.gross(def.Name),
+		TextScaled = true,
+	})
+	local anzahl = UiStil.text(fach, {
+		AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -3, 0, 1), Size = UDim2.fromOffset(30, 14),
+		TextSize = 13, Font = UiStil.Schrift.Fett, TextXAlignment = Enum.TextXAlignment.Right,
+		TextColor3 = Color3.new(1, 1, 1), TextStrokeTransparency = 0.2,
+	})
+	materialFelder[name] = { fach = fach, stein = edelstein, kurz = kurz, anzahl = anzahl, strich = strich, farbe = def.Farbe }
+	fach.MouseEnter:Connect(function()
+		info.zeigen(def.Text .. "\n<font color=\"#a0968c\">Anwenden am Amboss in der Lobby.</font>", def.Farbe, def.Name)
+	end)
+	fach.MouseLeave:Connect(info.verstecken)
+end
+
+-- Gold ganz rechts im Gürtel
+local goldX = trennX + 14 + #Items.MaterialReihenfolge * 56 + 8
+UiStil.text(guertel, {
+	Position = UDim2.fromOffset(goldX, 10), Size = UDim2.fromOffset(BREITE - goldX - 12, 16),
+	Font = UiStil.Schrift.Schild, TextSize = 13, TextColor3 = F.TextLeise, TextXAlignment = Enum.TextXAlignment.Right,
+	Text = UiStil.gesperrt("Gold"),
+})
+local goldText = UiStil.text(guertel, {
+	Position = UDim2.fromOffset(goldX, 26), Size = UDim2.fromOffset(BREITE - goldX - 12, 26),
+	Font = UiStil.Schrift.Titel, TextSize = 24, TextColor3 = F.GoldHell, TextXAlignment = Enum.TextXAlignment.Right,
+	TextStrokeTransparency = 0.5,
 })
 
 ---------------------------------------------------------------------
--- RECHTS: ITEM-GITTER, MATERIALIEN, AKTIONEN
+-- RASTER mit allen Items
 ---------------------------------------------------------------------
-local SPALTEN, ZEILEN, ZELLE = 12, 5, 48
-local rechtsX = 316
+local SPALTEN, ZEILEN, ZELLE = 12, 5, 47
+local RASTER_Y = GUERTEL_Y + 64 + 8
 
-local belegtText = UiStil.text(inhalt, {
-	Position = UDim2.fromOffset(rechtsX, 0), Size = UDim2.fromOffset(620, 18),
+local belegtText = UiStil.text(seiteAusruestung, {
+	Position = UDim2.fromOffset(2, RASTER_Y), Size = UDim2.fromOffset(BREITE - 4, 18),
 	Font = UiStil.Schrift.Schild, TextSize = 15, TextColor3 = F.Titel, TextXAlignment = Enum.TextXAlignment.Left,
 })
 
 local gitter = Instance.new("Frame")
-gitter.Position = UDim2.fromOffset(rechtsX, 22)
+gitter.Name = "Raster"
+gitter.Position = UDim2.fromOffset(0, RASTER_Y + 20)
 gitter.Size = UDim2.fromOffset(SPALTEN * (ZELLE + 3), ZEILEN * (ZELLE + 3))
 gitter.BackgroundTransparency = 1
-gitter.Parent = inhalt
+gitter.Parent = seiteAusruestung
 
--- Materialien (Funkenstaub, Wandelsand …) mit Anzahl
-local materialZeile = Instance.new("Frame")
-materialZeile.Position = UDim2.fromOffset(rechtsX, 22 + ZEILEN * (ZELLE + 3) + 8)
-materialZeile.Size = UDim2.fromOffset(620, 40)
-materialZeile.BackgroundTransparency = 1
-materialZeile.Parent = inhalt
-local materialListe = Instance.new("UIListLayout")
-materialListe.FillDirection = Enum.FillDirection.Horizontal
-materialListe.Padding = UDim.new(0, 8)
-materialListe.Parent = materialZeile
-
-local materialFelder = {}
-for _, name in Items.MaterialReihenfolge do
-	local def = Items.Materialien[name]
-	local feld = Instance.new("Frame")
-	feld.Size = UDim2.fromOffset(146, 40)
-	feld.Parent = materialZeile
-	UiStil.einsatz(feld, 4)
-	UiStil.rahmen(feld, def.Farbe:Lerp(Color3.new(0, 0, 0), 0.3), 1)
-	local text = UiStil.text(feld, {
-		Size = UDim2.new(1, -10, 1, 0), Position = UDim2.fromOffset(6, 0),
-		TextSize = 13, TextColor3 = def.Farbe, TextXAlignment = Enum.TextXAlignment.Left, Font = Enum.Font.Merriweather,
-	})
-	feld.MouseEnter:Connect(function()
-		info.zeigen("<b>" .. def.Name .. "</b>\n" .. def.Text .. "\n<font color=\"#a0968c\">Anwenden am Amboss in der Lobby.</font>", def.Farbe)
-	end)
-	feld.MouseLeave:Connect(info.verstecken)
-	materialFelder[name] = text
-end
-
--- Aktionsleiste: zeigt das ausgewählte Item und passende Knöpfe
+---------------------------------------------------------------------
+-- AKTIONSLEISTE unten: das ausgewählte Item und passende Knöpfe
+---------------------------------------------------------------------
+local AKTION_Y = RASTER_Y + 20 + ZEILEN * (ZELLE + 3) + 4
 local aktion = Instance.new("Frame")
-aktion.Position = UDim2.fromOffset(rechtsX, 22 + ZEILEN * (ZELLE + 3) + 58)
-aktion.Size = UDim2.new(1, -rechtsX, 0, 120)
-aktion.Parent = inhalt
+aktion.Name = "Aktion"
+aktion.Position = UDim2.fromOffset(0, AKTION_Y)
+aktion.Size = UDim2.fromOffset(BREITE, SEITE_HOEHE - AKTION_Y)
+aktion.Parent = seiteAusruestung
 UiStil.einsatz(aktion)
 local aktionName = UiStil.text(aktion, {
-	Position = UDim2.fromOffset(12, 8), Size = UDim2.new(1, -24, 0, 22),
-	Font = UiStil.Schrift.Schild, TextSize = 20, TextXAlignment = Enum.TextXAlignment.Left,
-	Text = "Klicke auf ein Item, um es anzulegen oder zu verkaufen.",
-	TextColor3 = F.TextLeise,
+	Position = UDim2.fromOffset(10, 4), Size = UDim2.fromOffset(250, 22),
+	Font = UiStil.Schrift.Schild, TextSize = 17, TextXAlignment = Enum.TextXAlignment.Left,
+	TextTruncate = Enum.TextTruncate.AtEnd, TextColor3 = F.TextLeise,
+})
+local aktionHinweis = UiStil.text(aktion, {
+	Position = UDim2.fromOffset(10, 26), Size = UDim2.fromOffset(250, 28),
+	TextSize = 11, TextColor3 = F.TextLeise, TextXAlignment = Enum.TextXAlignment.Left,
+	TextYAlignment = Enum.TextYAlignment.Top, TextWrapped = true,
 })
 local knopfZeile = Instance.new("Frame")
-knopfZeile.Position = UDim2.fromOffset(12, 40)
-knopfZeile.Size = UDim2.new(1, -24, 0, 34)
+knopfZeile.AnchorPoint = Vector2.new(1, 0.5)
+knopfZeile.Position = UDim2.new(1, -8, 0.5, 0)
+knopfZeile.Size = UDim2.new(1, -280, 0, 30)
 knopfZeile.BackgroundTransparency = 1
 knopfZeile.Parent = aktion
 local knopfListe = Instance.new("UIListLayout")
 knopfListe.FillDirection = Enum.FillDirection.Horizontal
-knopfListe.Padding = UDim.new(0, 8)
+knopfListe.HorizontalAlignment = Enum.HorizontalAlignment.Right
+knopfListe.VerticalAlignment = Enum.VerticalAlignment.Center
+knopfListe.Padding = UDim.new(0, 6)
 knopfListe.Parent = knopfZeile
-local aktionHinweis = UiStil.text(aktion, {
-	Position = UDim2.fromOffset(12, 82), Size = UDim2.new(1, -24, 0, 30),
-	TextSize = 12, TextColor3 = F.TextLeise, TextXAlignment = Enum.TextXAlignment.Left,
-	TextYAlignment = Enum.TextYAlignment.Top, Text = "",
-})
 
 local ausgewaehlt = nil -- Id des ausgewählten Items
 
 local function knopf(text, farbe, beiKlick)
 	UiStil.knopf(knopfZeile, text, beiKlick, {
-		Size = UDim2.fromOffset(math.max(110, #text * 8 + 20), 32), BackgroundColor3 = farbe, TextSize = 14,
+		Size = UDim2.fromOffset(math.max(70, utf8.len(text) * 7 + 18), 28), BackgroundColor3 = farbe, TextSize = 12,
 	})
 end
+
+---------------------------------------------------------------------
+-- SEITE "CHARAKTERWERTE"
+---------------------------------------------------------------------
+local werteRahmen = Instance.new("ScrollingFrame")
+werteRahmen.Size = UDim2.fromScale(1, 1)
+werteRahmen.ScrollBarThickness = 4
+werteRahmen.AutomaticCanvasSize = Enum.AutomaticSize.Y
+werteRahmen.CanvasSize = UDim2.new()
+werteRahmen.Parent = seiteWerte
+UiStil.einsatz(werteRahmen)
+local werteText = UiStil.text(werteRahmen, {
+	Position = UDim2.fromOffset(14, 10), Size = UDim2.new(1, -28, 0, 0),
+	AutomaticSize = Enum.AutomaticSize.Y, RichText = true, LineHeight = 1.25,
+	TextSize = 15, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top,
+})
 
 ---------------------------------------------------------------------
 -- AKTUALISIEREN
@@ -183,9 +471,9 @@ local function aktionZeigen()
 	local item = ausgewaehlt and Inventar.finden(liste, ausgewaehlt)
 	if not item then
 		ausgewaehlt = nil
-		aktionName.Text = "Klicke auf ein Item, um es anzulegen oder zu verkaufen."
+		aktionName.Text = "Kein Item ausgewählt"
 		aktionName.TextColor3 = F.TextLeise
-		aktionHinweis.Text = ""
+		aktionHinweis.Text = "Klicke auf ein Item, um es anzulegen oder zu verkaufen."
 		return
 	end
 	aktionName.Text = item.Name
@@ -196,11 +484,18 @@ local function aktionZeigen()
 			Remotes.Ausruesten:FireServer("", platz)
 		end)
 	elseif item.Typ == "Ring" then
-		knopf("Anlegen: Ring links", F.KnopfGruen, function()
+		knopf("Ring links", F.KnopfGruen, function()
 			Remotes.Ausruesten:FireServer(item.Id, "Ring1")
 		end)
-		knopf("Anlegen: Ring rechts", F.KnopfGruen, function()
+		knopf("Ring rechts", F.KnopfGruen, function()
 			Remotes.Ausruesten:FireServer(item.Id, "Ring2")
+		end)
+	elseif item.Typ == "Waffe" then
+		knopf("Set I", F.KnopfGruen, function()
+			Remotes.Ausruesten:FireServer(item.Id, "Waffe")
+		end)
+		knopf("Set II", F.KnopfGruen, function()
+			Remotes.Ausruesten:FireServer(item.Id, "Waffe2")
 		end)
 	else
 		knopf("Anlegen", F.KnopfGruen, function()
@@ -210,39 +505,94 @@ local function aktionZeigen()
 	if spieler:GetAttribute("ImLevel") then
 		aktionHinweis.Text = "Verkaufen, Truhe und Amboss gibt es in der Lobby."
 	else
-		knopf("Verkaufen (" .. Items.wert(item) .. " Gold)", F.KnopfRot, function()
+		knopf("Verkaufen (" .. Items.wert(item) .. ")", F.KnopfRot, function()
 			Remotes.Verkaufen:FireServer(item.Id)
 			ausgewaehlt = nil
 		end)
-		aktionHinweis.Text = "Tipp: Wertvolles in die Truhe legen, Materialien am Amboss benutzen."
+		aktionHinweis.Text = if platz then "Angelegt: " .. (Items.PlatzNamen[platz] or platz) else "Wertvolles in die Truhe, Materialien an den Amboss."
 	end
+end
+
+local function guertelAktualisieren()
+	for art, t in trankAnzeigen do
+		local anzahl = spieler:GetAttribute("Trank" .. art) or 0
+		t.fuell.Size = UDim2.fromScale(1, math.clamp(anzahl / t.max, 0, 1))
+		for j, st in t.striche do
+			st.BackgroundColor3 = if j <= anzahl then t.farbe:Lerp(Color3.new(1, 1, 1), 0.25) else Color3.fromRGB(40, 34, 30)
+		end
+	end
+	local material = Inventar.material(spieler)
+	for name, m in materialFelder do
+		local n = material[name] or 0
+		m.anzahl.Text = if n > 0 then tostring(n) else ""
+		m.stein.BackgroundTransparency = if n > 0 then 0 else 0.75
+		m.kurz.TextTransparency = if n > 0 then 0 else 0.5
+		m.strich.Color = if n > 0 then m.farbe:Lerp(Color3.new(0, 0, 0), 0.3) else F.BronzeDunkel
+	end
+	local gold = spieler:FindFirstChild("leaderstats") and spieler.leaderstats:FindFirstChild("Gold")
+	goldText.Text = UiStil.gross(tostring(gold and gold.Value or 0))
 end
 
 aktualisieren = function()
 	if not fenster.Visible then
 		return
 	end
-	-- AUSRÜSTUNG
-	for _, kind in figurRahmen:GetChildren() do
-		if kind:IsA("GuiButton") then
-			kind:Destroy()
-		end
+	-- AUSRÜSTUNG (beide Waffen-Sets)
+	for _, kind in felderOrdner:GetChildren() do
+		kind:Destroy()
 	end
-	local angelegt = Inventar.angelegt(spieler)
+	local angelegt = Inventar.angelegtAlle(spieler)
+	local set = Inventar.waffenSet(spieler)
 	for platz, lage in PLATZ_LAGE do
 		local item = angelegt[platz]
-		local feld = ItemAnzeige.feld(figurRahmen, item, UDim2.fromOffset(lage[3], lage[4]), function(it)
+		local beschriftung = if platz == "Waffe" then "Waffe I" elseif platz == "Waffe2" then "Waffe II" else Items.PlatzNamen[platz]
+		local feld = ItemAnzeige.feld(felderOrdner, item, UDim2.fromOffset(lage[3], lage[4]), function(it)
 			if it then
 				ausgewaehlt = it.Id
 				aktionZeigen()
 			end
-		end, info, Items.PlatzNamen[platz])
+		end, info, beschriftung)
 		feld.Position = UDim2.fromOffset(lage[1], lage[2])
+		feld.BackgroundTransparency = 0.15 -- das Relief scheint leicht durch
+		-- Die Waffe des anderen Sets ist abgedunkelt (sie zählt gerade nicht)
+		if (platz == "Waffe" and set == 2) or (platz == "Waffe2" and set == 1) then
+			local schleier = Instance.new("Frame")
+			schleier.Size = UDim2.fromScale(1, 1)
+			schleier.BackgroundColor3 = Color3.new(0, 0, 0)
+			schleier.BackgroundTransparency = 0.5
+			schleier.BorderSizePixel = 0
+			schleier.Active = false
+			schleier.ZIndex = 5
+			schleier.Parent = feld
+			UiStil.ecken(schleier, 3)
+		elseif platz == "Waffe" or platz == "Waffe2" then
+			-- aktive Waffe: goldener Schein drumherum
+			local glanz = Instance.new("Frame")
+			glanz.Name = "AktivSchein"
+			glanz.AnchorPoint = Vector2.new(0.5, 0.5)
+			glanz.Position = UDim2.fromScale(0.5, 0.5)
+			glanz.Size = UDim2.new(1, 8, 1, 8)
+			glanz.BackgroundTransparency = 1
+			glanz.ZIndex = 1
+			glanz.Parent = feld
+			UiStil.ecken(glanz, 6)
+			local s = Instance.new("UIStroke")
+			s.Color = F.GoldHell
+			s.Transparency = 0.35
+			s.Thickness = 2
+			s.Parent = glanz
+		end
+	end
+	for i, r in setReiter do
+		local aktiv = (i == set)
+		r.knopf.BackgroundColor3 = if aktiv then Color3.fromRGB(70, 52, 30) else Color3.fromRGB(16, 14, 12)
+		r.strich.Color = if aktiv then F.GoldHell else F.BronzeDunkel
+		r.text.TextColor3 = if aktiv then F.GoldHell else F.TextLeise
 	end
 
-	-- GITTER
+	-- RASTER
 	local liste = ItemAnzeige.sortieren(Inventar.lesen(spieler))
-	belegtText.Text = #liste .. " / " .. Einstellungen.InventarPlaetze .. " Plätze belegt"
+	belegtText.Text = UiStil.gross("Beute") .. "   ·   " .. #liste .. " / " .. Einstellungen.InventarPlaetze .. " Plätze"
 		.. (if #liste == 0 then "   ·   Besiege Monster, sie lassen Items fallen!" else "")
 	ItemAnzeige.raster(gitter, liste, SPALTEN * ZEILEN, ZELLE, function(item)
 		ausgewaehlt = item.Id
@@ -251,11 +601,7 @@ aktualisieren = function()
 		return Inventar.istAngelegt(spieler, item.Id)
 	end)
 
-	-- MATERIALIEN
-	local material = Inventar.material(spieler)
-	for name, text in materialFelder do
-		text.Text = Items.Materialien[name].Name .. ":  " .. (material[name] or 0)
-	end
+	guertelAktualisieren()
 
 	-- WERTE
 	local w = Werte.berechnen(spieler)
@@ -300,10 +646,17 @@ local function umschalten()
 end
 
 UiStil.menueKnopf(spieler, "Inventar (I)", 1, umschalten)
+seiteZeigen("Ausruestung")
 
 UserInputService.InputBegan:Connect(function(eingabe, schonBenutzt)
-	if not schonBenutzt and eingabe.KeyCode == Enum.KeyCode.I then
+	if schonBenutzt then
+		return
+	end
+	if eingabe.KeyCode == Enum.KeyCode.I then
 		umschalten()
+	elseif eingabe.KeyCode == Enum.KeyCode.X then
+		-- Waffen-Set wechseln (geht immer, auch ohne offenes Inventar)
+		Remotes.WaffenWechsel:FireServer()
 	end
 end)
 fenster:GetPropertyChangedSignal("Visible"):Connect(function()
@@ -315,3 +668,22 @@ end)
 for _, attribut in { "Inventar", "Ausruestung", "Material", "W_Schaden", "W_Leben", "Stufe", "Klasse", "Passiv", "ImLevel" } do
 	spieler:GetAttributeChangedSignal(attribut):Connect(aktualisieren)
 end
+-- Tränke und Gold ändern sich oft: nur den Gürtel neu zeichnen
+for _, attribut in { "TrankLeben", "TrankMana" } do
+	spieler:GetAttributeChangedSignal(attribut):Connect(function()
+		if fenster.Visible then
+			guertelAktualisieren()
+		end
+	end)
+end
+task.spawn(function()
+	local gold = spieler:WaitForChild("leaderstats", 30)
+	gold = gold and gold:WaitForChild("Gold", 30)
+	if gold then
+		gold.Changed:Connect(function()
+			if fenster.Visible then
+				guertelAktualisieren()
+			end
+		end)
+	end
+end)

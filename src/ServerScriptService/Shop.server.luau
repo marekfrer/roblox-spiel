@@ -76,7 +76,8 @@ ReplicatedStorage.Remotes.Ausruesten.OnServerEvent:Connect(function(player, id, 
 	local erlaubt = Items.plaetzeFuer(item.Typ)
 	local ziel = if typeof(platz) == "string" and table.find(erlaubt, platz) then platz else nil
 	if not ziel then
-		ziel = erlaubt[1]
+		-- Sind alle passenden Plätze belegt, ersetzt eine Waffe die des aktiven Sets
+		ziel = if item.Typ == "Waffe" then Inventar.aktiverWaffenPlatz(player, ids) else erlaubt[1]
 		for _, p in erlaubt do
 			if not ids[p] then
 				ziel = p
@@ -93,6 +94,22 @@ ReplicatedStorage.Remotes.Ausruesten.OnServerEvent:Connect(function(player, id, 
 	ids[ziel] = id
 	Inventar.ausruestungSchreiben(player, ids)
 	Effekte.funkeln(player.Character)
+end)
+
+-- Waffen-Set wechseln (Taste X): Set I <-> Set II. Kurze Sperre gegen Dauerdrücken.
+local letzterWechsel = {}
+ReplicatedStorage.Remotes.WaffenWechsel.OnServerEvent:Connect(function(player)
+	local jetzt = os.clock()
+	if jetzt - (letzterWechsel[player] or 0) < 0.4 then
+		return
+	end
+	letzterWechsel[player] = jetzt
+	local ids = Inventar.ausruestungIds(player)
+	ids._Set = if Inventar.waffenSet(player, ids) == 2 then 1 else 2
+	Inventar.ausruestungSchreiben(player, ids)
+end)
+game:GetService("Players").PlayerRemoving:Connect(function(player)
+	letzterWechsel[player] = nil
 end)
 
 -- Item verkaufen: gibt Gold, nur in der Lobby

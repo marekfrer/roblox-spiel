@@ -114,12 +114,35 @@ Fließtext und Zahlen `Merriweather`.
 - Zahlen fliegen im Bogen leicht zur Seite, damit sich viele Zahlen nicht stapeln.
 - Eigener erlittener Schaden als kleine rote Zahl über der Figur.
 
+## Teil H: Inventar und HUD nach Mareks Vorlage (zweiter Durchgang)
+
+Vorlage: Screenshots von Inventar und HUD aus PoE2. Mechanik und Aufteilung eng daran,
+Grafik und Namen eigen (nur Frames, keine Bilder, keine CanvasGroups).
+
+**Inventar** (Panel rechts, Reiter „Ausrüstung“ / „Charakterwerte“):
+1. Oben die Ausrüstungsfigur vor einem dunklen Relief (Nische mit Säulen, Wächterin mit Flügeln).
+   Waffe links = Set I, Waffe rechts = Set II, darüber Reiter I / II. Dazwischen Helm, Amulett,
+   Brust, zwei Ringe, Handschuhe, Gürtel, Stiefel. Die Waffe des inaktiven Sets ist abgedunkelt.
+2. Darunter der Gürtel: Lebens- und Manatrank mit Ladungsstrichen, daneben eigene Fächer
+   für die Verbrauchsgüter mit Stückzahl (nicht mehr im Raster), rechts das Gold.
+3. Darunter das Beute-Raster (12 × 5), ganz unten die Aktionsleiste.
+4. Waffen-Sets: Platz `Waffe2`, aktives Set als `_Set` in der Ausrüstung, Remote `WaffenWechsel`,
+   Taste X. `Inventar.angelegt` liefert unter „Waffe“ immer die aktive Waffe.
+
+**HUD**:
+1. Größere Kugeln (168 px) in einer Prunkfassung mit vier Zacken.
+2. Aus jeder Fassung ragt ein Metallarm zur Mitte. Links darauf die zwei Tränke mit
+   Ladungsstrichen und das Menü (3 × 2 kleine Knöpfe; Händler und Klasse nur in der Lobby).
+3. Rechts die Skill-Leiste in zwei Reihen (oben Q E R, unten Maustasten und F), darüber
+   die Waffen-Set-Anzeige I / II mit Taste X.
+4. Die Mitte unten bleibt frei: nur eine dünne Erfahrungsleiste ganz unten, die Stufe klein darüber.
+
 ## Abnahme (Checkliste zum Testen in Studio)
 
-1. Lobby: Menüleiste unten in der Mitte, Namensschilder über Händler/Truhe/Amboss/Portalen.
+1. Lobby: Menü links unten neben den Tränken, Namensschilder über Händler/Truhe/Amboss/Portalen.
 2. Vor dem Händler: Plakette „[F] Handeln“. F oder Klick öffnet das Händler-Panel links.
 3. I öffnet das Inventar rechts. Maus auf ein Item: Infokasten mit farbigem Kopfband.
-4. Im Gebiet: Kugeln mit Fassung, Sockelleiste, Skill-Leiste, Tränke. Treffer zeigen Zahlen.
+4. Im Gebiet: Kugeln mit Prunkfassung und Armen, zweireihige Skill-Leiste, Tränke mit Ladungen, X wechselt das Waffen-Set. Treffer zeigen Zahlen.
 5. Monster: Namensplatte und Lebensbalken. Boss: große Leiste oben.
 6. Kleines Fenster (z. B. 1366 × 768 in Studio-Geräteansicht): nichts überlappt.
 
