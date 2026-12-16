@@ -258,6 +258,7 @@ local function levelStarten(player, nummer)
 	local lauf = { level = nummer, aktiv = true, ordner = ordner }
 	laeufe[player] = lauf
 	player:SetAttribute("ImLevel", true)
+	player:SetAttribute("Traenke", Einstellungen.TrankMax) -- Heiltrank zu Beginn voll
 
 	-- In die Arena bringen, an den vorderen Rand
 	figur:PivotTo(CFrame.new(arenaMitte(nummer) + Vector3.new(0, 4, 35)))

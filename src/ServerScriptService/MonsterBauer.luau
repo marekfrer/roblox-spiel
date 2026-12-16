@@ -155,6 +155,10 @@ function MonsterBauer.erstellen(position, levelWerte, ordner)
 		goldGeben(angreiferId, goldBelohnung)
 		-- Mit etwas Glück fällt eine Waffe heraus (Bosse: immer, siehe BeuteChance)
 		local angreifer = angreiferId and Players:GetPlayerByUserId(angreiferId)
+		if angreifer then
+			-- Besiegte Monster zählen (füllt den Heiltrank wieder auf, siehe Faehigkeiten.server.luau)
+			angreifer:SetAttribute("Kills", (angreifer:GetAttribute("Kills") or 0) + 1)
+		end
 		local chance = levelWerte.BeuteChance or Einstellungen.BeuteChance
 		if angreifer and math.random() < chance then
 			local boden = koerper.Position - Vector3.new(0, koerper.Size.Y / 2, 0)

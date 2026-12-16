@@ -33,6 +33,18 @@ local Einstellungen = {
 	WellenProLevel = 3, -- so viele Wellen muss man schaffen
 	PauseZwischenWellen = 3, -- Sekunden Pause nach einer Welle
 
+	-- FÄHIGKEITEN
+	WirbelSchadenFaktor = 1.5, -- Wirbelschlag (Q) macht 1,5-mal so viel Schaden wie ein Schlag
+	WirbelRadius = 12, -- trifft alle Monster in diesem Umkreis
+	WirbelAbklingzeit = 6, -- Sekunden, bis man ihn wieder benutzen kann
+	SprungTempo = 75, -- Sprung nach vorne (E): wie schnell
+	SprungAbklingzeit = 4,
+	-- HEILTRANK (Taste R)
+	TrankHeilung = 0.5, -- heilt die Hälfte der Lebenspunkte
+	TrankMax = 3, -- so viele Ladungen passen in die Flasche
+	KillsProTrank = 4, -- nach so vielen besiegten Monstern gibt es eine Ladung zurück
+	TrankAbklingzeit = 1,
+
 	-- BEUTE (Loot): Waffen, die Monster fallen lassen
 	BeuteChance = 0.25, -- 25 % der Monster lassen etwas fallen (Bosse immer)
 	BeuteLebensdauer = 60, -- Sekunden, bis Beute am Boden verschwindet

@@ -8,9 +8,8 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Einstellungen = require(ReplicatedStorage.Einstellungen)
-local Upgrades = require(ReplicatedStorage.Upgrades)
 local Inventar = require(ReplicatedStorage.Inventar)
-local Effekte = require(script.Parent.Effekte)
+local Kampf = require(script.Parent.Kampf)
 
 -- Aufbau des Schwerts: Klinge ("Handle") + Parierstange + Griff + Knauf.
 -- Die Hand hält den Griff unterhalb der Klinge, die Spitze zeigt nach oben.
@@ -145,8 +144,7 @@ local function zuschlagen(player, figur)
 		return
 	end
 
-	-- Schaden = Grundschaden mit Upgrades + Bonus der angelegten Waffe
-	local schaden = Upgrades.schaden(player:GetAttribute("SchadenStufe") or 0) + Inventar.bonus(player)
+	local schaden = Kampf.schaden(player)
 
 	-- Alle Dinge mit dem Etikett "Monster" durchgehen
 	for _, monster in CollectionService:GetTagged("Monster") do
@@ -158,15 +156,7 @@ local function zuschlagen(player, figur)
 			-- "Vor dem Spieler" heißt: Blickrichtung und Richtung zum Monster zeigen ungefähr gleich
 			local vorne = abstand < 3 or wurzel.CFrame.LookVector:Dot(richtung.Unit) > 0.3
 			if abstand <= Einstellungen.SchwertReichweite + monsterWurzel.Size.X / 2 and vorne then
-				monster:SetAttribute("LetzterAngreifer", player.UserId) -- merken, wer zugeschlagen hat (für das Gold)
-				humanoid:TakeDamage(schaden)
-				-- Rückstoß: Das Monster wird ein Stück weggeschubst
-				local weg = Vector3.new(richtung.X, 0, richtung.Z)
-				if weg.Magnitude > 0.01 then
-					monsterWurzel:ApplyImpulse((weg.Unit * 25 + Vector3.new(0, 8, 0)) * monsterWurzel.AssemblyMass)
-				end
-				local kopf = monster:FindFirstChild("Head") or monsterWurzel
-				Effekte.schadenszahl(kopf, schaden)
+				Kampf.treffen(player, monster, schaden, wurzel.Position)
 			end
 		end
 	end

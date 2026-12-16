@@ -109,7 +109,7 @@ Entschieden: **Kamera über der Schulter**, die Figur schaut immer in Kamerarich
 |---|---|---|
 | A | **Aussehen & Gefühl:** Kamera über der Schulter mit Fadenkreuz, Schwert-Schwung mit Leuchtspur und Ton, Monster mit Gelenken (Lauf-, Angriffs-, Treffer-, Sterbe-Animation), Steinportale mit kreisenden Runen, düstere Lobby (Lagerfeuer, Ruinen, Händlerstand, Nebel, Abendlicht). | gebaut |
 | B | **Loot mit Seltenheiten:** Monster lassen manchmal Waffen fallen (Gewöhnlich, Magisch, Selten, Legendär), jede mit eigenem Schaden-Bonus. Leuchtende Beute am Boden, einsammeln durch Drüberlaufen, Ausrüsten im Inventar, wird gespeichert. | gebaut |
-| C | **Fähigkeiten & Heiltrank:** Q = Wirbelschlag (trifft alle Monster ringsum), E = Sprung nach vorne, 1 = Heiltrank (lädt sich durch Kills wieder auf). Leiste unten mit Abklingzeiten. | gebaut |
+| C | **Fähigkeiten & Heiltrank:** Q = Wirbelschlag (trifft alle Monster ringsum), E = Sprung nach vorne, R = Heiltrank (lädt sich durch Kills wieder auf). Leiste unten mit Abklingzeiten. | gebaut |
 | D | **Mehr Gegner & Boss:** schnelle und schwere Monsterarten, am Ende jedes Levels ein Boss mit großem Lebensbalken, dazu Level 3. | gebaut |
 
 ## Später-Liste (bewusst noch nicht)
