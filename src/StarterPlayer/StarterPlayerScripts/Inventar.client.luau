@@ -1,12 +1,12 @@
 -- Inventar.client.luau
 -- Das Inventar-Fenster (Taste I oder Knopf im Menü). Geht auch in den Gebieten auf.
 -- Aufbau von oben nach unten (Panel am rechten Rand):
---   * Reiter: "Ausrüstung" und "Charakterwerte"
+--   * Reiter: "Ausrüstung", "Charakterwerte" und "Währung" (alle Währungen); rechts der Knopf "Filter (O)"
 --   * die Ausrüstungsfigur vor einem dunklen Statuen-Relief:
 --       Waffe links (Set I) und rechts (Set II), dazwischen Helm, Amulett, Brust, Ringe,
 --       Handschuhe, Gürtel und Stiefel. Über den Waffen die Reiter I / II (oder Taste X).
 --   * der Gürtel: Lebens- und Manatrank mit ihren Ladungen, daneben eigene Fächer für die
---     Verbrauchsgüter (Funkenstaub & Co.) mit Stückzahl, ganz rechts das Gold
+--     wichtigsten Währungen (Funkenstaub & Co.) mit Stückzahl, ganz rechts das Gold
 --   * das Raster mit allen gefundenen Items (12 × 5 Plätze)
 --   * unten die Aktionsleiste: Anlegen, Ablegen, Verkaufen …
 -- Maus auf einem Feld = Infokasten mit allen Eigenschaften.
@@ -20,6 +20,7 @@ local Einstellungen = require(ReplicatedStorage.Einstellungen)
 local Inventar = require(ReplicatedStorage.Inventar)
 local Items = require(ReplicatedStorage.Items)
 local UiStil = require(ReplicatedStorage.UiStil)
+local Waehrung = require(ReplicatedStorage.Waehrung)
 local Werte = require(ReplicatedStorage.Werte)
 local ItemAnzeige = require(script.Parent:WaitForChild("ItemAnzeige"))
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
@@ -68,7 +69,7 @@ local function seiteZeigen(name)
 	end
 end
 
-for i, r in { { "Ausruestung", "Ausrüstung" }, { "Werte", "Charakterwerte" } } do
+for i, r in { { "Ausruestung", "Ausrüstung" }, { "Werte", "Charakterwerte" }, { "Waehrung", "Währung" } } do
 	local k = Instance.new("TextButton")
 	k.Name = "Reiter" .. r[1]
 	k.Text = ""
@@ -107,6 +108,64 @@ local seiteAusruestung = rahmenOhne(inhalt, 0, 36, BREITE, SEITE_HOEHE, "SeiteAu
 seiten.Ausruestung = seiteAusruestung
 local seiteWerte = rahmenOhne(inhalt, 0, 36, BREITE, SEITE_HOEHE, "SeiteWerte")
 seiten.Werte = seiteWerte
+local seiteWaehrung = rahmenOhne(inhalt, 0, 36, BREITE, SEITE_HOEHE, "SeiteWaehrung")
+seiten.Waehrung = seiteWaehrung
+
+-- Knopf rechts in der Reiterzeile: öffnet den Beutefilter (Beutefilter.client.luau, Taste O)
+local filterKnopf = UiStil.knopf(inhalt, "Filter (O)", function()
+	local filterGui = spieler.PlayerGui:FindFirstChild("BeutefilterFenster")
+	local oeffnen = filterGui and filterGui:FindFirstChild("BeutefilterOeffnen")
+	if oeffnen then
+		oeffnen:Fire()
+	end
+end, { Position = UDim2.fromOffset(BREITE - 104, 0), Size = UDim2.fromOffset(104, 26), TextSize = 13 })
+filterKnopf.MouseEnter:Connect(function()
+	info.zeigen("Einstellen, welche Beute am Boden angezeigt wird.", nil, "Beutefilter")
+end)
+filterKnopf.MouseLeave:Connect(function()
+	info.verstecken()
+end)
+
+---------------------------------------------------------------------
+-- REITER "WÄHRUNG": alle Währungen in Gruppen, mit Symbol, Anzahl und Erklärung
+---------------------------------------------------------------------
+local GRUPPEN_NAMEN = { "Grundwährung", "Seltene Währung", "Essenzen", "Splitter" }
+local function waehrungSeite()
+	for _, kind in seiteWaehrung:GetChildren() do
+		kind:Destroy()
+	end
+	local beutel = Inventar.material(spieler)
+	local y = 4
+	for gruppe, titel in GRUPPEN_NAMEN do
+		UiStil.text(seiteWaehrung, {
+			Position = UDim2.fromOffset(4, y), Size = UDim2.fromOffset(BREITE - 8, 20), Font = UiStil.Schrift.Schild,
+			TextSize = 16, TextColor3 = F.GoldHell, TextXAlignment = Enum.TextXAlignment.Left, Text = UiStil.gross(titel),
+		})
+		y += 26
+		local x = 0
+		for _, id in Waehrung.Reihenfolge do
+			if Waehrung.Liste[id].Gruppe == gruppe then
+				local feld = ItemAnzeige.waehrungFeld(seiteWaehrung, id, beutel[id] or 0, UDim2.fromOffset(70, 70), info)
+				feld.Position = UDim2.fromOffset(x, y)
+				x += 76
+				if x + 70 > BREITE then
+					x = 0
+					y += 76
+				end
+			end
+		end
+		if x > 0 then
+			y += 76
+		end
+		y += 8
+	end
+	UiStil.text(seiteWaehrung, {
+		Position = UDim2.fromOffset(4, y), Size = UDim2.fromOffset(BREITE - 8, 60), TextSize = 13, TextWrapped = true,
+		TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, TextColor3 = F.TextLeise,
+		Text = "Währung verändert Items. Anwenden am Amboss in der Lobby (F). Maus auf ein Symbol zeigt, was es macht.\n"
+			.. "Splitter bekommst du beim Zerlegen: 10 Stück werden von selbst zu einer ganzen Währung.",
+	})
+end
 
 ---------------------------------------------------------------------
 -- AUSRÜSTUNGSFIGUR vor einem Statuen-Relief
@@ -335,10 +394,11 @@ trennlinie.BorderSizePixel = 0
 trennlinie.Parent = guertel
 UiStil.raute(guertel, 7, F.Gold, UDim2.fromOffset(trennX, 32))
 
--- Verbrauchsgüter: je ein eigenes Fach mit Edelstein-Symbol und Stückzahl
+-- Verbrauchsgüter: die wichtigsten Währungen je in einem eigenen Fach mit Symbol und Stückzahl
+-- (alle Währungen stehen im Reiter "Währung")
 local materialFelder = {}
-for i, name in Items.MaterialReihenfolge do
-	local def = Items.Materialien[name]
+for i, name in Waehrung.Guertel do
+	local def = Waehrung.Liste[name]
 	local fach = Instance.new("Frame")
 	fach.Name = name
 	fach.Position = UDim2.fromOffset(trennX + 14 + (i - 1) * 56, 7)
@@ -347,29 +407,37 @@ for i, name in Items.MaterialReihenfolge do
 	fach.Parent = guertel
 	UiStil.ecken(fach, 4)
 	local strich = UiStil.rahmen(fach, def.Farbe:Lerp(Color3.new(0, 0, 0), 0.45), 1)
-	-- Edelstein: Raute in der Materialfarbe mit hellem Kern
-	local edelstein = UiStil.raute(fach, 20, def.Farbe, UDim2.new(0.5, 0, 0.5, -4))
-	local kern = UiStil.raute(edelstein, 8, def.Farbe:Lerp(Color3.new(1, 1, 1), 0.6))
-	kern.Rotation = 0
+	-- eigenes Symbol der Währung (Waehrung.symbol)
+	local symbol = Waehrung.symbol(fach, name, UDim2.fromOffset(28, 28))
+	symbol.Position = UDim2.new(0.5, 0, 0.5, -4)
+	-- dunkle Scheibe über dem Symbol, wenn man keine hat
+	local leer = Instance.new("Frame")
+	leer.Size = UDim2.fromScale(1, 1)
+	leer.BackgroundColor3 = Color3.new(0, 0, 0)
+	leer.BackgroundTransparency = 0.35
+	leer.BorderSizePixel = 0
+	leer.ZIndex = 3
+	leer.Parent = fach
+	UiStil.ecken(leer, 4)
 	local kurz = UiStil.text(fach, {
 		AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -1), Size = UDim2.new(1, -2, 0, 11),
-		TextSize = 9, Font = UiStil.Schrift.Schild, TextColor3 = F.TextLeise, Text = UiStil.gross(def.Name),
-		TextScaled = true,
+		TextSize = 9, Font = UiStil.Schrift.Schild, TextColor3 = F.TextLeise, Text = UiStil.gross(def.Kurz),
+		TextScaled = true, ZIndex = 4,
 	})
 	local anzahl = UiStil.text(fach, {
 		AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -3, 0, 1), Size = UDim2.fromOffset(30, 14),
 		TextSize = 13, Font = UiStil.Schrift.Fett, TextXAlignment = Enum.TextXAlignment.Right,
-		TextColor3 = Color3.new(1, 1, 1), TextStrokeTransparency = 0.2,
+		TextColor3 = Color3.new(1, 1, 1), TextStrokeTransparency = 0.2, ZIndex = 4,
 	})
-	materialFelder[name] = { fach = fach, stein = edelstein, kurz = kurz, anzahl = anzahl, strich = strich, farbe = def.Farbe }
+	materialFelder[name] = { fach = fach, leer = leer, kurz = kurz, anzahl = anzahl, strich = strich, farbe = def.Farbe }
 	fach.MouseEnter:Connect(function()
-		info.zeigen(def.Text .. "\n<font color=\"#a0968c\">Anwenden am Amboss in der Lobby.</font>", def.Farbe, def.Name)
+		info.zeigen(def.Text .. "\n<font color=\"#a0968c\">Anwenden am Amboss in der Lobby. Alle Währungen: Reiter „Währung“.</font>", def.Farbe, def.Name)
 	end)
 	fach.MouseLeave:Connect(info.verstecken)
 end
 
 -- Gold ganz rechts im Gürtel
-local goldX = trennX + 14 + #Items.MaterialReihenfolge * 56 + 8
+local goldX = trennX + 14 + #Waehrung.Guertel * 56 + 8
 UiStil.text(guertel, {
 	Position = UDim2.fromOffset(goldX, 10), Size = UDim2.fromOffset(BREITE - goldX - 12, 16),
 	Font = UiStil.Schrift.Schild, TextSize = 13, TextColor3 = F.TextLeise, TextXAlignment = Enum.TextXAlignment.Right,
@@ -525,7 +593,7 @@ local function guertelAktualisieren()
 	for name, m in materialFelder do
 		local n = material[name] or 0
 		m.anzahl.Text = if n > 0 then tostring(n) else ""
-		m.stein.BackgroundTransparency = if n > 0 then 0 else 0.75
+		m.leer.Visible = n <= 0
 		m.kurz.TextTransparency = if n > 0 then 0 else 0.5
 		m.strich.Color = if n > 0 then m.farbe:Lerp(Color3.new(0, 0, 0), 0.3) else F.BronzeDunkel
 	end
@@ -537,6 +605,7 @@ aktualisieren = function()
 	if not fenster.Visible then
 		return
 	end
+	waehrungSeite()
 	-- AUSRÜSTUNG (beide Waffen-Sets)
 	for _, kind in felderOrdner:GetChildren() do
 		kind:Destroy()

@@ -1,19 +1,21 @@
 -- Inventar.luau
 -- Hilfsfunktionen für alles, was ein Spieler besitzt: Inventar, Ausrüstung, Truhe,
--- Handwerks-Materialien, Skills (Runensteine), Leiste und Verstärkungen.
+-- Währung (Funkenstaub & Co., siehe Waehrung.luau), Skills (Runensteine), Leiste und Verstärkungen.
 --
 -- Alles wird als Text (JSON) in Attributen des Spielers gespeichert, z. B.
 --   "Inventar"     = Liste von Items
 --   "Ausruestung"  = { Waffe = "a1b2c3d4", Waffe2 = "...", Ring1 = "...", _Set = 2, ... }
 --                    (_Set = welches Waffen-Set gerade aktiv ist: 1 oder 2, siehe Inventar.waffenSet)
 --   "Truhe"        = Liste von Items in der Truhe (Lobby)
---   "Material"     = { Funkenstaub = 3, ... }
+--   "Material"     = { Funkenstaub = 3, ... }  (die Währung; Name blieb wegen alter Spielstände)
 --   "Skills"       = { Klingenhieb = { S = 2, E = 40, V = { "Blutdurst" } }, ... }
 --   "Leiste"       = { "Klingenhieb", "Glutgeschoss", "", ... }  (6 Plätze)
 --   "Verstaerkungen" = { "Blutdurst", "Nachhall", ... } (alle gefundenen)
 -- Attribute sieht auch das Gerät des Spielers, so kann die Oberfläche alles anzeigen.
 
 local HttpService = game:GetService("HttpService") -- wandelt Tabellen in Text (JSON) und zurück
+
+local Waehrung = require(script.Parent.Waehrung)
 
 local Inventar = {}
 
@@ -171,10 +173,14 @@ end
 function Inventar.material(player)
 	return Inventar.json(player, "Material")
 end
+-- Ändert die Menge einer Währung. Splitter setzen sich dabei von selbst zusammen
+-- (z. B. 10 Funkensplitter = 1 Funkenstaub). Gibt die neu entstandenen Währungen zurück.
 function Inventar.materialAendern(player, name, menge)
 	local m = Inventar.material(player)
 	m[name] = math.max(0, (m[name] or 0) + menge)
+	local neu = Waehrung.zusammensetzen(m)
 	Inventar.jsonSchreiben(player, "Material", m)
+	return neu
 end
 
 ---------------------------------------------------------------------

@@ -3,7 +3,7 @@
 -- (Liste in ReplicatedStorage/BossDaten.luau unter "Beute"). Sie leuchten in der Legendär-Farbe.
 --   * Der ERSTE Sieg über einen Boss (seit dem Betreten des Spiels) bringt immer eins.
 --   * Danach mit der Chance Einstellungen.BossEinzigartigChance.
--- Einzigartige Items kann man nicht umwürfeln (nur Härteöl für Qualität wirkt), siehe Handwerk.server.luau.
+-- Einzigartige Items kann man nicht umwürfeln (nur Härteöl/Nietblech für Qualität wirken), siehe HandwerkRegeln.luau.
 
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
