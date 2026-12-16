@@ -51,7 +51,7 @@ Level geschafft?  →  nächstes Level wird freigeschaltet
 
 ## Stand der Umsetzung
 
-Alle Aufgaben 1–11 sind als erster Test gebaut (16.12.). Wo was steckt:
+Alle Aufgaben 1–11 und die Blöcke A–D (siehe unten) sind gebaut (16.12.). Wo was steckt:
 
 | Datei | Was sie macht |
 |---|---|
@@ -63,7 +63,15 @@ Alle Aufgaben 1–11 sind als erster Test gebaut (16.12.). Wo was steckt:
 | `src/ServerScriptService/Schwert.server.luau` | Schwert, Treffer, Schwert wächst mit Upgrades. |
 | `src/ServerScriptService/Shop.server.luau` | Prüft Käufe auf dem Server. |
 | `src/ServerScriptService/Effekte.luau` | Schadenszahlen und Funkeln. |
-| `src/StarterPlayer/StarterPlayerScripts/Oberflaeche.client.luau` | Shop-Knöpfe, Nachrichten, Jubel beim Kauf, gesperrte Portale. |
+| `src/StarterPlayer/StarterPlayerScripts/Oberflaeche.client.luau` | Shop-Knöpfe, Nachrichten, Jubel beim Kauf, Inventar-Fenster, Boss-Lebensbalken. |
+| `src/ServerScriptService/Kampf.luau` | Gemeinsame Kampfregeln: Schaden berechnen, Treffer, Rückstoß. |
+| `src/ServerScriptService/Beute.luau` + `src/ReplicatedStorage/Inventar.luau` | Waffen mit Seltenheit erzeugen, fallen lassen, Inventar lesen/schreiben. |
+| `src/ServerScriptService/Faehigkeiten.server.luau` | Wirbelschlag und Heiltrank (Server-Seite). |
+| `src/ServerScriptService/Stimmung.server.luau` | Licht, Dunst und Farben (düstere Abendstimmung). |
+| `src/ServerScriptService/LobbyDeko.server.luau` + `Bauhelfer.luau` | Lobby-Deko: Lagerfeuer, Ruinen, Händlerstand, Banner. |
+| `src/StarterPlayer/StarterPlayerScripts/Kamera.client.luau` | Kamera über der Schulter, Figur schaut in Kamerarichtung. |
+| `src/StarterPlayer/StarterPlayerScripts/Leiste.client.luau` | Fähigkeiten-Leiste (Q, E, R) und Sprung. |
+| `.../SchwertAnimation.client.luau`, `MonsterAnimation.client.luau`, `Lobby.client.luau`, `Beute.client.luau` | Animationen: Schwung, Monster, Portale, flackernde Feuer, schwebende Beute. |
 
 ## Kleinste spielbare Version (MVP)
 
@@ -114,10 +122,10 @@ Entschieden: **Kamera über der Schulter**, die Figur schaut immer in Kamerarich
 
 ## Später-Liste (bewusst noch nicht)
 
-- Mehr Level (Wüste, Eis, Lava …) mit eigenem Aussehen
-- Verschiedene Monster-Arten (schnell, stark, Fernkampf) und ein Boss am Ende jedes Levels
-- Loot, den Monster fallen lassen: neue Waffen und Rüstungen mit Seltenheit (gewöhnlich, selten, episch)
-- Mehr Waffen (Bogen, Zauberstab) und mehr Upgrades
+- Mehr Level (Wüste, Eis …) mit eigenem Aussehen
+- Monster mit Fernkampf
+- Rüstungen und Ringe als weitere Beute
+- Mehr Waffenarten (Bogen, Zauberstab) und eine Fähigkeiten-Auswahl
 - Zufällige Boni innerhalb eines Laufs („wähle 1 von 3“)
 - Mehrspieler: zusammen mit Freunden in die Level
 - Schönere Lobby, Sounds, Effekte, Animationen

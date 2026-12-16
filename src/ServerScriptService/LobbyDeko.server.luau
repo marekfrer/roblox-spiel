@@ -5,7 +5,7 @@
 -- (Startpunkt und Portale baut Level.server.luau.)
 --
 -- Grundriss (von oben, Norden = Portale):
---          Banner  Portal1  Portal2  Banner        z = -25
+--   Banner  Portal1  Portal2  Portal3  Banner       z = -33
 --     Feuerschale                 Feuerschale      z = -12
 --  Händler         Lagerfeuer                      z =   0
 --     Feuerschale                 Feuerschale      z =   8
@@ -278,11 +278,11 @@ end
 ---------------------------------------------------------------------
 -- BANNER NEBEN DEN PORTALEN
 ---------------------------------------------------------------------
-for _, x in { -24, 24 } do
+for _, x in { -33, 33 } do
 	local stange = block({
 		Name = "Bannerstange",
 		Size = Vector3.new(0.5, 14, 0.5),
-		Position = Vector3.new(x, BODEN + 7, -25),
+		Position = Vector3.new(x, BODEN + 7, -33),
 		Color = METALL,
 		Material = Enum.Material.CorrodedMetal,
 	}, deko)

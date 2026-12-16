@@ -58,6 +58,24 @@ local Einstellungen = {
 	},
 	BeuteBonusProLevel = 0.6, -- in Level 2 gibt es 60 % mehr Bonus, in Level 3 120 % mehr …
 
+	-- MONSTERARTEN: Abwandlungen der normalen Monster eines Levels.
+	-- Faktor = mal so viel wie normal, Plus = so viel mehr.
+	MonsterArten = {
+		Flink = { Vorsilbe = "Flinker ", LebenFaktor = 0.6, SchadenFaktor = 0.7, TempoPlus = 7, Groesse = 0.8, GoldFaktor = 1 },
+		Brocken = { Vorsilbe = "Schwerer ", LebenFaktor = 2.5, SchadenFaktor = 1.8, TempoPlus = -3, Groesse = 1.4, GoldFaktor = 2.5 },
+	},
+	-- Ab welcher Welle kommen sie, und wie oft (0.25 = jedes vierte Monster)?
+	FlinkAbWelle = 2,
+	FlinkAnteil = 0.25,
+	BrockenAbWelle = 3,
+	BrockenAnteil = 0.2,
+
+	-- BOSS am Ende jedes Levels (nach der letzten Welle)
+	BossLebenFaktor = 12,
+	BossSchadenFaktor = 2,
+	BossGoldFaktor = 15,
+	BossGroesse = 2.2,
+
 	-- LEVEL
 	-- Jedes Level hat eigene Monster-Werte. Ein neues Level = ein neuer Eintrag hier
 	-- (und in Level.server.luau ein Aussehen dafür).
@@ -74,6 +92,7 @@ local Einstellungen = {
 			MonsterProWelle = 3, -- Welle 1 = 3 Monster, Welle 2 = 4, Welle 3 = 5
 			GoldProMonster = 5,
 			BonusGold = 20, -- Extra-Gold, wenn man das Level schafft
+			BossName = "Der Moorfürst",
 		},
 		{
 			Name = "Dunkle Höhle",
@@ -87,6 +106,21 @@ local Einstellungen = {
 			MonsterProWelle = 4,
 			GoldProMonster = 15,
 			BonusGold = 75,
+			BossName = "Die Höhlenmutter",
+		},
+		{
+			Name = "Glutfeste",
+			MonsterName = "Glutdämon",
+			MonsterLeben = 800,
+			MonsterSchaden = 35,
+			MonsterTempo = 13,
+			MonsterFarbe = Color3.fromRGB(90, 30, 25),
+			AugenFarbe = Color3.fromRGB(255, 200, 50),
+			PortalFarbe = Color3.fromRGB(255, 50, 30),
+			MonsterProWelle = 5,
+			GoldProMonster = 40,
+			BonusGold = 250,
+			BossName = "Der Glutkönig",
 		},
 	},
 }

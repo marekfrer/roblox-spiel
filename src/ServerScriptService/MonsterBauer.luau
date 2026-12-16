@@ -14,6 +14,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Einstellungen = require(ReplicatedStorage.Einstellungen)
 local Beute = require(script.Parent.Beute)
+local Effekte = require(script.Parent.Effekte)
 
 local MonsterBauer = {}
 
@@ -59,6 +60,7 @@ function MonsterBauer.erstellen(position, levelWerte, ordner)
 	local schaden = levelWerte.MonsterSchaden
 	local goldBelohnung = levelWerte.GoldProMonster
 	local farbe = levelWerte.MonsterFarbe
+	local g = levelWerte.Groesse or 1 -- Größe: 1 = normal, 2 = doppelt so groß (Boss)
 
 	-- Ein "Model" ist eine Gruppe von Teilen, die zusammengehören
 	local monster = Instance.new("Model")
@@ -68,7 +70,7 @@ function MonsterBauer.erstellen(position, levelWerte, ordner)
 	-- damit Roblox ihn als Mittelpunkt der Figur erkennt.
 	local koerper = Instance.new("Part")
 	koerper.Name = "HumanoidRootPart"
-	koerper.Size = Vector3.new(3, 4, 2)
+	koerper.Size = Vector3.new(3, 4, 2) * g
 	koerper.Color = farbe
 	koerper.Material = Enum.Material.Rock -- rau und düster
 	koerper.Position = position + Vector3.new(0, koerper.Size.Y / 2 + 0.1, 0)
@@ -81,6 +83,10 @@ function MonsterBauer.erstellen(position, levelWerte, ordner)
 	local function koerperteil(name, groesse, gelenkPos, teilPos, teilFarbe)
 		local teil = Instance.new("Part")
 		teil.Name = name
+		-- Alles mit der Größe "g" malnehmen, dann passt es auch bei großen Monstern
+		groesse *= g
+		gelenkPos *= g
+		teilPos *= g
 		teil.Size = groesse
 		teil.Color = teilFarbe
 		teil.Material = Enum.Material.Rock
@@ -113,12 +119,12 @@ function MonsterBauer.erstellen(position, levelWerte, ordner)
 	for _, x in { -0.45, 0.45 } do
 		local auge = Instance.new("Part")
 		auge.Name = "Auge"
-		auge.Size = Vector3.new(0.45, 0.25, 0.1)
+		auge.Size = Vector3.new(0.45, 0.25, 0.1) * g
 		auge.Color = levelWerte.AugenFarbe or Color3.fromRGB(255, 60, 30)
 		auge.Material = Enum.Material.Neon
 		auge.CanCollide = false
 		auge.Massless = true
-		auge.CFrame = kopf.CFrame * CFrame.new(x, 0.2, -1.01)
+		auge.CFrame = kopf.CFrame * CFrame.new(x * g, 0.2 * g, -1.01 * g)
 		auge.Parent = monster
 		local kleber = Instance.new("WeldConstraint")
 		kleber.Part0 = kopf
@@ -139,6 +145,12 @@ function MonsterBauer.erstellen(position, levelWerte, ordner)
 	humanoid.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOn
 	humanoid.BreakJointsOnDeath = false -- beim Sterben nicht zerfallen, sondern sich auflösen (Animation)
 	humanoid.Parent = monster
+
+	-- Bosse: werden kaum weggeschubst und bekommen einen großen Lebensbalken (Oberflaeche.client.luau)
+	if levelWerte.Boss then
+		monster:SetAttribute("Boss", true)
+		monster:SetAttribute("Schwer", true)
+	end
 
 	monster.PrimaryPart = koerper
 	-- Etikett "Monster" ankleben: So findet das Schwert alle Monster, egal in welchem Ordner
@@ -173,18 +185,40 @@ function MonsterBauer.erstellen(position, levelWerte, ordner)
 	-- aber höchstens einmal pro "MonsterAbklingzeit" Sekunden.
 	task.spawn(function()
 		local letzterAngriff = 0
+		local letzterStampf = os.clock()
+		local reichweite = 3 + koerper.Size.Z / 2 -- so nah muss der Spieler sein, damit es trifft
 		while monster.Parent and humanoid.Health > 0 do
 			local ziel = naechsterSpieler(koerper.Position, Einstellungen.MonsterSichtweite)
 			if ziel then
 				humanoid:MoveTo(ziel.Position)
 				local abstand = (ziel.Position - koerper.Position).Magnitude
-				if abstand < 4 and os.clock() - letzterAngriff >= Einstellungen.MonsterAbklingzeit then
+				if abstand < reichweite and os.clock() - letzterAngriff >= Einstellungen.MonsterAbklingzeit then
 					letzterAngriff = os.clock()
 					-- Für die Angriffs-Animation: Zeitpunkt merken (das Spieler-Gerät sieht die Änderung)
 					monster:SetAttribute("Angriff", workspace:GetServerTimeNow())
 					local spielerHumanoid = ziel.Parent:FindFirstChildOfClass("Humanoid")
 					if spielerHumanoid then
 						spielerHumanoid:TakeDamage(schaden)
+					end
+				end
+			end
+			-- BOSS-STAMPFER: alle 5 Sekunden, wenn ein Spieler in der Nähe ist,
+			-- holt der Boss aus und schlägt auf den Boden. Wer im Ring steht, bekommt Schaden.
+			if levelWerte.Boss and ziel and os.clock() - letzterStampf > 5
+				and (ziel.Position - koerper.Position).Magnitude < 18 then
+				letzterStampf = os.clock()
+				monster:SetAttribute("Angriff", workspace:GetServerTimeNow()) -- Arme hoch (Animation)
+				task.wait(0.6) -- Zeit zum Ausweichen!
+				if humanoid.Health > 0 then
+					local boden = koerper.Position - Vector3.new(0, koerper.Size.Y / 2 - 0.2, 0)
+					Effekte.ring(boden, 16, Color3.fromRGB(255, 60, 30))
+					for _, player in Players:GetPlayers() do
+						local figur = player.Character
+						local wurzel = figur and figur:FindFirstChild("HumanoidRootPart")
+						local spielerHumanoid = figur and figur:FindFirstChildOfClass("Humanoid")
+						if wurzel and spielerHumanoid and (wurzel.Position - boden).Magnitude < 16 then
+							spielerHumanoid:TakeDamage(schaden * 1.5)
+						end
 					end
 				end
 			end

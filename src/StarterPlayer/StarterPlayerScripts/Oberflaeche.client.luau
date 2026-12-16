@@ -386,3 +386,63 @@ spieler:GetAttributeChangedSignal("ImLevel"):Connect(function()
 		fenster.Visible = false
 	end
 end)
+
+---------------------------------------------------------------------
+-- BOSS-LEBENSBALKEN (oben in der Mitte, solange ein Boss lebt)
+---------------------------------------------------------------------
+
+local CollectionService = game:GetService("CollectionService")
+
+local bossRahmen = Instance.new("Frame")
+bossRahmen.AnchorPoint = Vector2.new(0.5, 0)
+bossRahmen.Position = UDim2.new(0.5, 0, 0, 12)
+bossRahmen.Size = UDim2.fromOffset(520, 46)
+bossRahmen.BackgroundColor3 = Color3.fromRGB(15, 10, 10)
+bossRahmen.Visible = false
+bossRahmen.Parent = gui
+rundeEcken(bossRahmen, 6)
+local bossStrich = Instance.new("UIStroke")
+bossStrich.Color = Color3.fromRGB(150, 110, 50)
+bossStrich.Thickness = 2
+bossStrich.Parent = bossRahmen
+
+local bossFuellung = Instance.new("Frame")
+bossFuellung.Size = UDim2.fromScale(1, 1)
+bossFuellung.BackgroundColor3 = Color3.fromRGB(150, 20, 20)
+bossFuellung.BorderSizePixel = 0
+bossFuellung.Parent = bossRahmen
+rundeEcken(bossFuellung, 6)
+
+local bossName = Instance.new("TextLabel")
+bossName.Size = UDim2.fromScale(1, 1)
+bossName.BackgroundTransparency = 1
+bossName.Font = Enum.Font.Fantasy
+bossName.TextSize = 24
+bossName.TextColor3 = Color3.fromRGB(240, 220, 180)
+bossName.TextStrokeTransparency = 0
+bossName.Parent = bossRahmen
+
+local function bossBeobachten(monster)
+	if not monster:GetAttribute("Boss") then
+		return
+	end
+	local humanoid = monster:WaitForChild("Humanoid", 5)
+	if not humanoid then
+		return
+	end
+	local function aktualisieren()
+		local anteil = math.clamp(humanoid.Health / humanoid.MaxHealth, 0, 1)
+		TweenService:Create(bossFuellung, TweenInfo.new(0.2), { Size = UDim2.fromScale(anteil, 1) }):Play()
+		bossName.Text = humanoid.DisplayName .. "   " .. math.ceil(humanoid.Health) .. " / " .. humanoid.MaxHealth
+		bossRahmen.Visible = humanoid.Health > 0
+	end
+	humanoid.HealthChanged:Connect(aktualisieren)
+	aktualisieren()
+end
+
+CollectionService:GetInstanceAddedSignal("Monster"):Connect(bossBeobachten)
+CollectionService:GetInstanceRemovedSignal("Monster"):Connect(function(monster)
+	if monster:GetAttribute("Boss") then
+		bossRahmen.Visible = false
+	end
+end)

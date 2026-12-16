@@ -3,7 +3,7 @@
 --   * LOBBY auf der grünen Wiese: Startpunkt, Schild und ein Portal pro Level
 --   * ARENEN für jedes Level, weit weg von der Lobby
 --   * LÄUFE: Portal betreten → in die Arena, 3 Wellen Monster besiegen →
---     Bonus-Gold, nächstes Level frei, zurück in die Lobby.
+--     Boss besiegen → Bonus-Gold, nächstes Level frei, zurück in die Lobby.
 --     Wer stirbt, landet wieder in der Lobby. Das Gold bleibt!
 
 local Players = game:GetService("Players")
@@ -151,6 +151,46 @@ do
 	end
 end
 
+-- Level 3: Glutfeste, schwarzer Stein mit glühenden Lava-Rissen
+do
+	local ordner, mitte = arenaBauen(3, {
+		bodenFarbe = Color3.fromRGB(35, 30, 30),
+		bodenMaterial = Enum.Material.Basalt,
+		wandFarbe = Color3.fromRGB(50, 40, 38),
+		wandMaterial = Enum.Material.Basalt,
+		wandHoehe = 16,
+	})
+	-- Lava-Risse: leuchtende flache Streifen im Boden (nur Deko, man kann darüber laufen)
+	local zufall = Random.new(7)
+	for _ = 1, 14 do
+		local riss = block({
+			Name = "Lavariss",
+			Size = Vector3.new(zufall:NextNumber(0.6, 1.4), 0.1, zufall:NextNumber(8, 20)),
+			CFrame = CFrame.new(mitte + Vector3.new(zufall:NextNumber(-38, 38), 0.05, zufall:NextNumber(-38, 38)))
+				* CFrame.Angles(0, zufall:NextNumber(0, math.pi), 0),
+			Color = Color3.fromRGB(255, 90, 20),
+			Material = Enum.Material.Neon,
+			CanCollide = false,
+		}, ordner)
+		local licht = Instance.new("PointLight")
+		licht.Color = Color3.fromRGB(255, 100, 30)
+		licht.Range = 14
+		licht.Brightness = 1.5
+		licht.Parent = riss
+	end
+	-- Feuerschalen in den Ecken
+	for _, ecke in { Vector3.new(-38, 0, -38), Vector3.new(38, 0, -38), Vector3.new(-38, 0, 38), Vector3.new(38, 0, 38) } do
+		local schale = block({
+			Name = "Feuerschale",
+			Size = Vector3.new(3, 4, 3),
+			Position = mitte + ecke + Vector3.new(0, 2, 0),
+			Color = Color3.fromRGB(40, 35, 35),
+			Material = Enum.Material.CorrodedMetal,
+		}, ordner)
+		Bauhelfer.feuer(schale, 5)
+	end
+end
+
 ---------------------------------------------------------------------
 -- LÄUFE (ein "Lauf" = einmal in ein Level hinein, bis man stirbt oder es schafft)
 ---------------------------------------------------------------------
@@ -183,6 +223,30 @@ local function goldGeben(player, menge)
 	end
 end
 
+-- Macht aus den normalen Monster-Werten eines Levels eine Abwandlung
+-- (z. B. "Flink" oder "Brocken" aus Einstellungen.MonsterArten).
+local function abwandeln(levelWerte, art)
+	local werte = table.clone(levelWerte) -- Kopie, damit das Original gleich bleibt
+	werte.MonsterName = art.Vorsilbe .. levelWerte.MonsterName
+	werte.MonsterLeben = math.floor(levelWerte.MonsterLeben * art.LebenFaktor)
+	werte.MonsterSchaden = math.floor(levelWerte.MonsterSchaden * art.SchadenFaktor)
+	werte.MonsterTempo = levelWerte.MonsterTempo + art.TempoPlus
+	werte.GoldProMonster = math.floor(levelWerte.GoldProMonster * art.GoldFaktor)
+	werte.Groesse = art.Groesse
+	return werte
+end
+
+-- Würfelt aus, welche Art das nächste Monster in dieser Welle ist
+local function artWuerfeln(levelWerte, welle)
+	local wurf = math.random()
+	if welle >= Einstellungen.BrockenAbWelle and wurf < Einstellungen.BrockenAnteil then
+		return abwandeln(levelWerte, Einstellungen.MonsterArten.Brocken)
+	elseif welle >= Einstellungen.FlinkAbWelle and wurf < Einstellungen.BrockenAnteil + Einstellungen.FlinkAnteil then
+		return abwandeln(levelWerte, Einstellungen.MonsterArten.Flink)
+	end
+	return levelWerte
+end
+
 -- Stellt eine Welle Monster an zufällige Stellen in der hinteren Hälfte der Arena
 local function welleStarten(lauf, levelWerte, welle)
 	local anzahl = levelWerte.MonsterProWelle + (welle - 1)
@@ -192,9 +256,24 @@ local function welleStarten(lauf, levelWerte, welle)
 			return
 		end
 		local position = mitte + Vector3.new(math.random(-35, 35), 0, math.random(-38, -10))
-		MonsterBauer.erstellen(position, levelWerte, lauf.ordner)
+		MonsterBauer.erstellen(position, artWuerfeln(levelWerte, welle), lauf.ordner)
 		task.wait(0.3) -- nicht alle auf einmal, sieht schöner aus
 	end
+end
+
+-- Lässt den Boss des Levels erscheinen
+local function bossStarten(lauf, levelWerte)
+	local werte = table.clone(levelWerte)
+	werte.MonsterName = levelWerte.BossName or ("Boss: " .. levelWerte.MonsterName)
+	werte.MonsterLeben = levelWerte.MonsterLeben * Einstellungen.BossLebenFaktor
+	werte.MonsterSchaden = levelWerte.MonsterSchaden * Einstellungen.BossSchadenFaktor
+	werte.GoldProMonster = levelWerte.GoldProMonster * Einstellungen.BossGoldFaktor
+	werte.MonsterTempo = levelWerte.MonsterTempo - 2
+	werte.Groesse = Einstellungen.BossGroesse
+	werte.Boss = true
+	werte.BeuteChance = 1 -- Bosse lassen immer etwas fallen ...
+	werte.MindestSeltenheit = 3 -- ... und zwar mindestens "Selten"
+	MonsterBauer.erstellen(arenaMitte(lauf.level) + Vector3.new(0, 0, -30), werte, lauf.ordner)
 end
 
 -- Der Ablauf eines Levels: Wellen nacheinander, dann Belohnung
@@ -219,10 +298,25 @@ local function levelAblauf(player, lauf)
 			return -- Spieler ist gestorben oder hat das Spiel verlassen
 		end
 
-		if welle < wellen then
-			nachricht:FireClient(player, "Welle geschafft!")
-			task.wait(Einstellungen.PauseZwischenWellen)
+		nachricht:FireClient(player, "Welle geschafft!")
+		task.wait(Einstellungen.PauseZwischenWellen)
+		if not lauf.aktiv then
+			return
 		end
+	end
+
+	-- BOSS: Nach der letzten Welle kommt der Anführer der Monster
+	nachricht:FireClient(player, "Ein Boss erscheint:\n" .. (levelWerte.BossName or "Boss"))
+	task.wait(2)
+	if not lauf.aktiv then
+		return
+	end
+	bossStarten(lauf, levelWerte)
+	while lauf.aktiv and #lauf.ordner:GetChildren() > 0 do
+		task.wait(0.5)
+	end
+	if not lauf.aktiv then
+		return
 	end
 
 	-- GESCHAFFT!
