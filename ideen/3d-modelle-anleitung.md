@@ -101,3 +101,33 @@ Laternen, Kerzen, Feuerschalen und Lavarisse bleiben aus Bausteinen, weil Licht 
 Blender ist kostenlos (blender.org). Dort modellierst du, exportierst als `.fbx` und holst die Datei in Studio
 über **Home > Import 3D**. Danach geht es ab Schritt 4 oben genauso weiter. Das zeige ich dir,
 wenn die Toolbox-Modelle laufen.
+
+## Neu: Modelle per Asset-ID laden (ohne Toolbox, 16.12.)
+
+Statt Modelle in Studio aus der Toolbox zu ziehen, kann das Spiel sie beim Start selbst laden.
+Die Liste steht in `src/ServerScriptService/ModellListe.luau` (Name → Asset-ID).
+
+**Einmal einschalten (sonst lädt nichts):** Studio → *Datei → Spieleinstellungen → Sicherheit →
+„Laden von Assets Dritter zulassen“* anschalten und speichern.
+
+| Name | Modell im Creator Store | ID |
+|---|---|---|
+| `Schuetze` | Skeleton Archer (cube3D) | 122791226924662 |
+| `Rufer` | Zombie necromancer 2.0 | 117869469646294 |
+| `Schildtraeger` | Nomad Knight | 1661172793 |
+| `Boss` | Iron Slayer Giant Edition | 3128959806 |
+| `Saeule` | Broken Column (cube3D) | 97347773660840 |
+| `ToterBaum` | Dead Forest Tree Model | 139664456469994 |
+| `Grabstein` | Gravestones | 13809675550 |
+| `Fels` | Rock realistic (bemoost) | 9217425479 |
+| `Zelt` | Medieval Pelt Tent | 834305317 |
+| `Galgen` | Gallows | 98518613582138 |
+| `Kristall` | Ice Crystal (cube3D) | 132757970707421 |
+
+Regeln:
+- Eine eigene `.rbxm`-Datei mit demselben Namen in `assets/modelle` gewinnt immer.
+- Alle Skripte im geladenen Modell werden gelöscht (Roblox schaltet sie beim Laden zusätzlich ab).
+- Schlägt das Laden fehl, steht in der Ausgabe eine `[Modelle]`-Warnung und das Spiel baut aus Bausteinen.
+- Gefällt ein Modell nicht: Zeile in `ModellListe.luau` löschen oder andere ID eintragen.
+  Steht es schief oder rückwärts: `Drehung = Vector3.new(0, 180, 0)` in die Zeile schreiben,
+  zu klein/groß: `Groesse = 1.3`.

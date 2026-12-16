@@ -18,6 +18,9 @@
 --   Umdrehen (boolean) = für Waffen: Griff und Spitze tauschen, wenn das Schwert verkehrt herum sitzt
 
 local ServerStorage = game:GetService("ServerStorage")
+local AssetService = game:GetService("AssetService")
+
+local Liste = require(script.Parent.ModellListe) -- Asset-IDs aus dem Creator Store
 
 local Modelle = {}
 
@@ -38,9 +41,126 @@ local function saeubern(model, name)
 	end
 end
 
+-- ================================================================
+-- MODELLE AUS DEM CREATOR STORE LADEN (ohne Toolbox, ohne Klicken)
+-- ================================================================
+-- Steht ein Name in ModellListe.luau und gibt es noch keine eigene .rbxm-Datei dafür,
+-- lädt das Spiel das Modell einmal per Asset-ID und legt es in ServerStorage > Modelle ab.
+-- Danach wird es wie jedes andere Modell benutzt. Klappt das Laden nicht (z. B. weil
+-- "Laden von Assets Dritter zulassen" aus ist), bleibt es bei den Bausteinen.
+
+local ladeStand = {} -- "Kategorie/Name" -> "laedt" | "fertig" | "fehler"
+
+-- Ordner ServerStorage > Modelle > <kategorie> holen oder anlegen
+local function ordnerFuer(kategorie)
+	local wurzel = ServerStorage:FindFirstChild("Modelle")
+	if not wurzel then
+		wurzel = Instance.new("Folder")
+		wurzel.Name = "Modelle"
+		wurzel.Parent = ServerStorage
+	end
+	local ordner = wurzel:FindFirstChild(kategorie)
+	if not ordner then
+		ordner = Instance.new("Folder")
+		ordner.Name = kategorie
+		ordner.Parent = wurzel
+	end
+	return ordner
+end
+
+-- Das geladene Paket auspacken: Roblox liefert oft ein Model, in dem das eigentliche Modell steckt
+local function auspacken(paket)
+	local kinder = paket:GetChildren()
+	if #kinder == 1 and (kinder[1]:IsA("Model") or kinder[1]:IsA("BasePart")) then
+		local innen = kinder[1]
+		innen.Parent = nil
+		paket:Destroy()
+		return innen
+	end
+	if paket:IsA("Model") or paket:IsA("BasePart") then
+		return paket
+	end
+	-- Ein Ordner o. Ä.: alles in ein neues Model umziehen
+	local model = Instance.new("Model")
+	for _, kind in kinder do
+		kind.Parent = model
+	end
+	paket:Destroy()
+	return model
+end
+
+-- Lädt EIN Modell aus der Liste (nur beim ersten Mal, danach liegt es in ServerStorage).
+local function ausListeLaden(kategorie, name)
+	local eintrag = Liste[kategorie] and Liste[kategorie][name]
+	if not eintrag or not eintrag.Id then
+		return
+	end
+	local schluessel = kategorie .. "/" .. name
+	-- Lädt gerade ein anderer Teil des Spiels dasselbe Modell? Dann kurz warten (max. 15 s).
+	local start = os.clock()
+	while ladeStand[schluessel] == "laedt" and os.clock() - start < 15 do
+		task.wait(0.1)
+	end
+	if ladeStand[schluessel] then
+		return
+	end
+	local ordner = ordnerFuer(kategorie)
+	if ordner:FindFirstChild(name) then
+		ladeStand[schluessel] = "fertig" -- eigene .rbxm-Datei gewinnt
+		return
+	end
+	ladeStand[schluessel] = "laedt"
+	local ok, ergebnis = pcall(function()
+		return AssetService:LoadAssetAsync(eintrag.Id)
+	end)
+	if not ok or not ergebnis then
+		ladeStand[schluessel] = "fehler"
+		warn(("[Modelle] \"%s\" (ID %d) konnte nicht geladen werden. Ist \"Laden von Assets Dritter zulassen\" an? Es bleibt bei den Bausteinen. (%s)"):format(name, eintrag.Id, tostring(ergebnis)))
+		return
+	end
+	local model = auspacken(ergebnis)
+	saeubern(model, name) -- Skripte sicherheitshalber sofort löschen
+	model.Name = name
+	if eintrag.Groesse then
+		model:SetAttribute("Groesse", eintrag.Groesse)
+	end
+	if eintrag.Drehung then
+		model:SetAttribute("Drehung", eintrag.Drehung)
+	end
+	model:SetAttribute("AssetId", eintrag.Id)
+	model.Parent = ordner
+	ladeStand[schluessel] = "fertig"
+	print(("[Modelle] \"%s\" aus dem Creator Store geladen (ID %d)."):format(name, eintrag.Id))
+end
+
+-- Lädt ALLE Modelle der Liste gleichzeitig (wird beim Serverstart von ModellLader aufgerufen).
+-- Wartet, bis alle fertig sind oder höchstens "maxSekunden" vergangen sind.
+function Modelle.allesVorladen(maxSekunden)
+	local offen = 0
+	for kategorie, eintraege in Liste do
+		for name in eintraege do
+			offen += 1
+			task.spawn(function()
+				ausListeLaden(kategorie, name)
+				offen -= 1
+			end)
+		end
+	end
+	local start = os.clock()
+	while offen > 0 and os.clock() - start < (maxSekunden or 10) do
+		task.wait(0.1)
+	end
+end
+
 -- Sucht ein Modell in ServerStorage > Modelle > <kategorie>. Es können mehrere Namen probiert werden,
 -- der erste, der existiert, gewinnt. Gibt eine gesäuberte KOPIE zurück (oder nil).
+-- Fehlt ein Name noch, wird er vorher aus der ModellListe geladen (nur einmal).
 function Modelle.holen(kategorie, ...)
+	for _, name in { ... } do
+		if name then
+			ausListeLaden(kategorie, name)
+		end
+	end
 	local wurzel = ServerStorage:FindFirstChild("Modelle")
 	local ordner = wurzel and wurzel:FindFirstChild(kategorie)
 	if not ordner then
