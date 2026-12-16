@@ -1,89 +1,133 @@
 -- Lobby.client.luau
--- Animationen in der Lobby, die auf dem Gerät des Spielers laufen (dadurch ganz flüssig):
---   * Portale: Runen kreisen um das Tor, die Scheibe pulsiert
---   * gesperrte Portale werden grau, ohne Wirbel, mit Schloss im Namen
+-- Kleine Dinge in der Stadt, die auf dem Gerät des Spielers laufen (dadurch ganz flüssig):
 --   * alle Lichter mit dem Etikett "Flackern" flackern wie echtes Feuer
+--   * die Figuren (NPCs, Etikett "StadtNpc") drehen den Kopf zu dir, wenn du näher kommst
+--   * die Chronistin (F drücken) sagt dir, was als Nächstes zu tun ist
+-- (Portale gibt es nicht mehr: gereist wird nur über den Wegpunkt bzw. die Weltkarte, Taste N.)
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
+local ProximityPromptService = game:GetService("ProximityPromptService")
 local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Einstellungen = require(ReplicatedStorage:WaitForChild("Einstellungen"))
 local UiStil = require(ReplicatedStorage:WaitForChild("UiStil"))
 
 local spieler = Players.LocalPlayer
-local portale = workspace:WaitForChild("Lobby"):WaitForChild("Portale")
+local F = UiStil.Farben
 
-local GRAU = Color3.fromRGB(90, 90, 90)
-local originalFarbe = {} -- merkt sich die echte Farbe jedes Teils
+---------------------------------------------------------------------
+-- CHRONISTIN: kleines Gesprächsfenster mit dem nächsten Ziel
+---------------------------------------------------------------------
+local gui = Instance.new("ScreenGui")
+gui.Name = "ChronistinFenster"
+gui.ResetOnSpawn = false
+gui.DisplayOrder = 3
+gui.Parent = spieler:WaitForChild("PlayerGui")
 
--- Ist dieses Portal für den Spieler offen?
-local function istOffen(portal)
-	local nummer = portal:GetAttribute("LevelNummer") or 1
-	return nummer <= (spieler:GetAttribute("Freigeschaltet") or 1)
+local fenster, inhalt = UiStil.fenster(gui, "YSOLDE · CHRONISTIN", 520, 300)
+local textFeld = UiStil.text(inhalt, {
+	Size = UDim2.new(1, 0, 1, 0), RichText = true,
+	TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top,
+	TextSize = 16, TextColor3 = F.Text,
+})
+
+-- Gold-Text für wichtige Wörter
+local function hervor(text)
+	return "<font color=\"" .. UiStil.hex(F.GoldHell) .. "\">" .. text .. "</font>"
 end
 
--- Färbt Tor und Runen je nachdem, ob das Portal offen ist
--- (Diese Änderung sieht nur dieser Spieler, weil sie auf seinem Gerät passiert.)
-local function portaleAktualisieren()
-	for _, portal in portale:GetChildren() do
-		local offen = istOffen(portal)
-		for _, teil in portal:GetChildren() do
-			if teil.Name == "Tor" or teil.Name == "Rune" then
-				originalFarbe[teil] = originalFarbe[teil] or teil.Color
-				teil.Color = if offen then originalFarbe[teil] else GRAU
-				teil.Material = if offen then Enum.Material.Neon else Enum.Material.Slate
-			end
+-- Was soll der Spieler als Nächstes tun? (hängt davon ab, welche Gebiete schon frei sind)
+local function gespraech()
+	local frei = spieler:GetAttribute("Freigeschaltet") or 1
+	local zeilen = {}
+	local gebiet = Einstellungen.Level[frei]
+	if gebiet then
+		if frei == 1 then
+			table.insert(zeilen, "Willkommen in der Goldenen Halle, Wanderer.")
 		end
-		local tor = portal:FindFirstChild("Tor")
-		if tor then
-			local wirbel = tor:FindFirstChild("Wirbel")
-			if wirbel then
-				wirbel.Enabled = offen
-			end
-			local licht = tor:FindFirstChild("Licht")
-			if licht then
-				licht.Enabled = offen
-			end
+		table.insert(zeilen, "Dein nächstes Ziel: Reise in " .. hervor(gebiet.Name) .. " und besiege " .. hervor(gebiet.Boss.Name) .. ".")
+	else
+		table.insert(zeilen, "Alle Gebiete sind befreit. Der " .. hervor("Atlas") .. " wartet auf dich: Öffne die Weltkarte, Reiter „Endspiel“.")
+	end
+	table.insert(zeilen, "")
+	table.insert(zeilen, "• Der grüne " .. hervor("Wegpunkt") .. " im Norden öffnet die Weltkarte (oder überall Taste " .. hervor("N") .. "). Von dort reist du in jedes freie Gebiet.")
+	table.insert(zeilen, "• " .. hervor("Mirela") .. " (Westen) kauft und verkauft Waren und bildet dich aus.")
+	table.insert(zeilen, "• Bei " .. hervor("Brann") .. " am Amboss (Osten) verbesserst du Items mit Währung, die " .. hervor("Truhe") .. " daneben verwahrt deine Schätze.")
+	table.insert(zeilen, "• Mit Taste " .. hervor("T") .. " kommst du aus jedem Gebiet zurück in die Stadt.")
+	return table.concat(zeilen, "\n")
+end
+
+ProximityPromptService.PromptTriggered:Connect(function(prompt)
+	if prompt.Name == "GespraechPrompt" then
+		textFeld.Text = gespraech()
+		fenster.Visible = true
+	end
+end)
+spieler:GetAttributeChangedSignal("ImLevel"):Connect(function()
+	if spieler:GetAttribute("ImLevel") then
+		fenster.Visible = false
+	end
+end)
+
+---------------------------------------------------------------------
+-- FIGUREN: Kopf zum Spieler drehen
+---------------------------------------------------------------------
+-- versatz[teil] = Lage des Kopfteils relativ zum Hals (beim ersten Sehen gemerkt)
+local versatz = {}
+local blick = {} -- blick[npc] = aktueller Drehwinkel des Kopfes (in Bogenmaß)
+
+local function kopfDrehen(npc, dt, wurzel)
+	local kopf = npc:FindFirstChild("Kopf")
+	local hals = kopf and kopf:GetAttribute("Hals")
+	if not hals then
+		return
+	end
+	-- Die Grundrichtung des Körpers steckt im Gewand (schaut nach vorn = -Z des Gewands)
+	local gewand = npc:FindFirstChild("Gewand")
+	if not gewand then
+		return
+	end
+	local vorne = gewand.CFrame.LookVector
+	local basis = CFrame.lookAt(hals, hals + Vector3.new(vorne.X, 0, vorne.Z))
+	-- Offsets merken (auch neu, wenn per Streaming später noch Teile dazukommen)
+	for _, teil in kopf:GetChildren() do
+		if teil:IsA("BasePart") and not versatz[teil] then
+			versatz[teil] = basis:ToObjectSpace(teil.CFrame)
 		end
-		local sturz = portal:FindFirstChild("Sturz")
-		-- Das Namensschild über dem Portal (Text liegt in einer Platte, deshalb "true" = tief suchen)
-		local label = sturz and sturz:FindFirstChild("Schild") and sturz.Schild:FindFirstChild("Text", true)
-		if label then
-			local titel = UiStil.gross(portal:GetAttribute("Titel") or "")
-			label.Text = if offen then titel else "🔒 " .. titel
-			label.TextColor3 = if offen then Color3.fromRGB(228, 220, 205) else Color3.fromRGB(140, 132, 120)
+	end
+	-- Zielwinkel: zum Spieler, wenn er nah ist (höchstens 70° zur Seite), sonst geradeaus
+	local ziel = 0
+	if wurzel then
+		local zuMir = basis:PointToObjectSpace(wurzel.Position)
+		local abstand = Vector2.new(zuMir.X, zuMir.Z).Magnitude
+		if abstand < 18 and abstand > 0.5 then
+			ziel = math.clamp(math.atan2(-zuMir.X, -zuMir.Z), math.rad(-70), math.rad(70))
+		end
+	end
+	local jetzt = blick[npc] or 0
+	jetzt += (ziel - jetzt) * math.min(1, dt * 4) -- weich hinterherdrehen
+	blick[npc] = jetzt
+	local gedreht = basis * CFrame.Angles(0, jetzt, 0)
+	for teil, lage in versatz do
+		if teil.Parent == kopf then
+			teil.CFrame = gedreht * lage
 		end
 	end
 end
 
-portale.ChildAdded:Connect(function()
-	task.wait() -- kurz warten, bis alle Teile des Portals da sind
-	portaleAktualisieren()
-end)
-spieler:GetAttributeChangedSignal("Freigeschaltet"):Connect(portaleAktualisieren)
-portaleAktualisieren()
-
--- Jedes Bild (ca. 60-mal pro Sekunde) die Animationen weiterdrehen
-RunService.RenderStepped:Connect(function()
+---------------------------------------------------------------------
+-- JEDES BILD (ca. 60-mal pro Sekunde)
+---------------------------------------------------------------------
+RunService.RenderStepped:Connect(function(dt)
 	local zeit = os.clock()
 
-	-- PORTALE
-	for _, portal in portale:GetChildren() do
-		local mitte = portal:GetAttribute("Mitte")
-		if mitte then
-			local offen = istOffen(portal)
-			local tempo = if offen then 0.8 else 0.1 -- gesperrte Portale drehen sich kaum
-			for _, teil in portal:GetChildren() do
-				if teil.Name == "Rune" then
-					local winkel = (teil:GetAttribute("Winkel") or 0) + zeit * tempo
-					local radius = 5 + math.sin(zeit * 2 + winkel * 3) * 0.25 -- leichtes "Atmen"
-					teil.CFrame = CFrame.new(mitte + Vector3.new(math.cos(winkel) * radius, math.sin(winkel) * radius, 0))
-						* CFrame.Angles(0, 0, winkel + zeit)
-				elseif teil.Name == "Tor" and offen then
-					-- Scheibe pulsiert zwischen etwas durchsichtiger und etwas fester
-					teil.Transparency = 0.35 + math.sin(zeit * 3) * 0.1
-				end
-			end
+	-- FIGUREN (nur in der Stadt, im Gebiet sieht man sie ohnehin nicht)
+	if not spieler:GetAttribute("ImLevel") then
+		local figur = spieler.Character
+		local wurzel = figur and figur:FindFirstChild("HumanoidRootPart")
+		for _, npc in CollectionService:GetTagged("StadtNpc") do
+			kopfDrehen(npc, dt, wurzel)
 		end
 	end
 
@@ -94,14 +138,14 @@ RunService.RenderStepped:Connect(function()
 			basis = licht.Brightness
 			licht:SetAttribute("Basis", basis)
 		end
-		local versatz = (licht:GetAttribute("Versatz") or 0)
-		if versatz == 0 then
-			versatz = math.random() * 100
-			licht:SetAttribute("Versatz", versatz)
+		local versatzLicht = (licht:GetAttribute("Versatz") or 0)
+		if versatzLicht == 0 then
+			versatzLicht = math.random() * 100
+			licht:SetAttribute("Versatz", versatzLicht)
 		end
 		-- math.noise = weiches Zufallsrauschen: flackert unregelmäßig wie echtes Feuer,
 		-- mit ab und zu einem kurzen "Einknicken" der Flamme
-		local flackern = math.noise(zeit * 4, versatz) * 0.25 + math.noise(zeit * 13, versatz + 50) * 0.12
+		local flackern = math.noise(zeit * 4, versatzLicht) * 0.25 + math.noise(zeit * 13, versatzLicht + 50) * 0.12
 		licht.Brightness = basis * math.max(0.4, 0.9 + flackern)
 	end
 end)

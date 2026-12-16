@@ -27,3 +27,13 @@ Würfelt tausende Items, wendet alle Währungen zufällig an und prüft die Rege
 python3 tests/handwerk_buendeln.py . > /tmp/handwerk.luau
 luau /tmp/handwerk.luau
 ```
+
+## Flackern (Z-Fighting)
+
+Baut die Stadt und alle Gebiete und sucht Flächen, die in dieselbe Richtung zeigen, fast in derselben Ebene liegen
+und sich überlappen (dann „buggen“ sie in Studio ineinander), außerdem flache Teile direkt auf dem Terrain-Boden.
+Ein paar wenige Treffer, wo zufällig zwei Deko-Stücke nebeneinander landen, sind normal.
+```
+python3 tests/buendeln.py . tests/test_flackern.luau > /tmp/flackern.luau
+luau /tmp/flackern.luau
+```

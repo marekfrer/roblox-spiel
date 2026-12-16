@@ -1,7 +1,8 @@
 -- Gebiete.server.luau
--- Baut beim Spielstart die Lobby-Portale und alle Gebiete, und steuert die LÄUFE
+-- Baut beim Spielstart den Startpunkt der Stadt und alle Gebiete, und steuert die LÄUFE
 -- (Plan: ideen/level-masterprompt-2.md):
---   * Portal in der Stadt oder Weltkarte → am Wegpunkt des Gebiets erscheinen
+--   * Weltkarte (Wegpunkt in der Stadt oder Taste N) → am Wegpunkt des Gebiets erscheinen
+--     (Portale in der Stadt gibt es seit dem 16.12. nicht mehr, Marek fand die Karte besser)
 --   * Die Gebiete sind Landschaften: Monster-PACKS stehen in der Welt und erscheinen, wenn man näher kommt
 --   * Kontrollpunkte (Runensteine) merken sich den Fortschritt und füllen die Tränke auf
 --   * Nebenpfade: Schatztruhen und Schreine (F drücken), Elite-Lager mit besserer Truhe
@@ -37,7 +38,7 @@ local LOBBY_BODEN = 0.5
 local LOBBY_START = Vector3.new(0, LOBBY_BODEN, 40)
 
 ---------------------------------------------------------------------
--- LOBBY: Startpunkt und Portale
+-- LOBBY: Startpunkt
 ---------------------------------------------------------------------
 local lobby = Instance.new("Folder")
 lobby.Name = "Lobby"
@@ -46,22 +47,12 @@ lobby.Parent = workspace
 local startpunkt = Instance.new("SpawnLocation")
 startpunkt.Name = "LobbyStart"
 startpunkt.Anchored = true
-startpunkt.Size = Vector3.new(8, 1, 8)
+startpunkt.Size = Vector3.new(6.6, 1, 6.6) -- schmaler als die dunkle Teppichmitte (sonst flackern die Kanten)
 startpunkt.Position = LOBBY_START + Vector3.new(0, 0.5, 0)
 startpunkt.Color = Color3.fromRGB(190, 150, 70)
 startpunkt.Material = Enum.Material.Marble
 startpunkt.Duration = 0
 startpunkt.Parent = lobby
-
-local portale = Instance.new("Folder")
-portale.Name = "Portale"
-portale.Parent = lobby
-
--- Die Portale stehen nebeneinander in der Portalhalle im Norden der Stadt (gleiche Formel in LobbyDeko)
-local function portalPosition(nummer)
-	local anzahl = #Einstellungen.Level
-	return Vector3.new((nummer - (anzahl + 1) / 2) * 20, LOBBY_BODEN, -54)
-end
 
 ---------------------------------------------------------------------
 -- GEBIETE BAUEN
@@ -524,86 +515,6 @@ local function levelStarten(player, nummer)
 	task.spawn(laufSteuern, player, lauf)
 end
 ---------------------------------------------------------------------
--- PORTALE BAUEN (Marmortore mit Gold, die Animation macht Lobby.client.luau)
----------------------------------------------------------------------
-local letzteWarnung = {}
-
-for nummer, L in Einstellungen.Level do
-	local boden = portalPosition(nummer)
-	local portalFarbe = L.PortalFarbe
-	local modell = Instance.new("Model")
-	modell.Name = "Portal" .. nummer
-	local titel = L.Name .. " (Stufe " .. L.Stufe .. ")"
-	modell:SetAttribute("LevelNummer", nummer)
-	modell:SetAttribute("Titel", titel)
-
-	local marmor = Color3.fromRGB(196, 186, 170)
-	local gold = Color3.fromRGB(205, 165, 80)
-	block({ Name = "Sockel", Size = Vector3.new(14, 1, 6), Position = boden + Vector3.new(0, 0.5, 0), Color = marmor, Material = Enum.Material.Marble }, modell)
-	block({ Name = "Goldkante", Size = Vector3.new(14.4, 0.3, 6.4), Position = boden + Vector3.new(0, 1.05, 0), Color = gold, Material = Enum.Material.Metal }, modell)
-	block({ Name = "SaeuleL", Size = Vector3.new(2, 12, 2), Position = boden + Vector3.new(-5.2, 7, 0), Color = marmor, Material = Enum.Material.Marble }, modell)
-	block({ Name = "SaeuleR", Size = Vector3.new(2, 12, 2), Position = boden + Vector3.new(5.2, 7, 0), Color = marmor, Material = Enum.Material.Marble }, modell)
-	local sturz = block({ Name = "Sturz", Size = Vector3.new(14, 2, 2.6), Position = boden + Vector3.new(0, 14, 0), Color = marmor, Material = Enum.Material.Marble }, modell)
-	block({ Name = "Goldband", Size = Vector3.new(14.2, 0.5, 2.8), Position = boden + Vector3.new(0, 13.2, 0), Color = gold, Material = Enum.Material.Metal }, modell)
-
-	local mitteTor = boden + Vector3.new(0, 7, 0)
-	modell:SetAttribute("Mitte", mitteTor)
-	local portal = block({
-		Name = "Tor", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.4, 8, 8),
-		CFrame = CFrame.new(mitteTor) * CFrame.Angles(0, math.rad(90), 0),
-		Color = portalFarbe, Material = Enum.Material.Neon, Transparency = 0.35, CanCollide = false,
-	}, modell)
-	local wirbel = Instance.new("ParticleEmitter")
-	wirbel.Name = "Wirbel"
-	wirbel.Texture = "rbxasset://textures/particles/sparkles_main.dds"
-	wirbel.Color = ColorSequence.new(portalFarbe, Color3.new(1, 1, 1))
-	wirbel.LightEmission = 1
-	wirbel.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.6), NumberSequenceKeypoint.new(1, 0) })
-	wirbel.Lifetime = NumberRange.new(1, 1.6)
-	wirbel.Rate = 40
-	wirbel.Speed = NumberRange.new(1, 2)
-	wirbel.RotSpeed = NumberRange.new(-90, 90)
-	wirbel.SpreadAngle = Vector2.new(180, 180)
-	wirbel.Parent = portal
-	local licht = Instance.new("PointLight")
-	licht.Name = "Licht"
-	licht.Color = portalFarbe
-	licht.Range = 20
-	licht.Brightness = 3
-	licht.Parent = portal
-	for i = 1, 8 do
-		local winkel = (i / 8) * math.pi * 2
-		local rune = block({
-			Name = "Rune", Size = Vector3.new(0.6, 0.6, 0.3),
-			Position = mitteTor + Vector3.new(math.cos(winkel) * 4.6, math.sin(winkel) * 4.6, 0),
-			Color = portalFarbe, Material = Enum.Material.Neon, CanCollide = false,
-		}, modell)
-		rune:SetAttribute("Winkel", winkel)
-	end
-	Bauhelfer.schild(sturz, titel, 3)
-	modell.Parent = portale
-
-	portal.Touched:Connect(function(teil)
-		local player = Players:GetPlayerFromCharacter(teil.Parent)
-		if not player or laeufe[player] then
-			return
-		end
-		local humanoid = teil.Parent:FindFirstChildOfClass("Humanoid")
-		if not humanoid or humanoid.Health <= 0 then
-			return
-		end
-		if (player:GetAttribute("Freigeschaltet") or 1) < nummer then
-			if os.clock() - (letzteWarnung[player] or 0) > 2 then
-				letzteWarnung[player] = os.clock()
-				nachricht:FireClient(player, "Gesperrt! Besiege zuerst den Boss von " .. Einstellungen.Level[nummer - 1].Name)
-			end
-			return
-		end
-		levelStarten(player, nummer)
-	end)
-end
-
----------------------------------------------------------------------
 -- STADTPORTAL (Taste T): zurück in die Stadt
 ---------------------------------------------------------------------
 ReplicatedStorage.Remotes.ZurStadt.OnServerEvent:Connect(function(player)
@@ -692,6 +603,5 @@ end
 
 Players.PlayerRemoving:Connect(function(player)
 	laufBeenden(player)
-	letzteWarnung[player] = nil
 	letzteReise[player] = nil
 end)

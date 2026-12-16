@@ -77,7 +77,9 @@ end
 function S.Fass(ordner, pos, z)
 	local anzahl = z:NextInteger(1, 3)
 	for i = 1, anzahl do
-		local p = pos + Vector3.new(z:NextNumber(-1.6, 1.6), 0, z:NextNumber(-1.6, 1.6))
+		-- Fässer im Kreis nebeneinander, nicht ineinander (sonst flackern die Deckel)
+		local w = z:NextNumber(0, math.pi * 2)
+		local p = pos + Vector3.new(math.cos(w), 0, math.sin(w)) * (if i == 1 then 0 else 2.6)
 		local liegend = z:NextNumber() < 0.25
 		local cf = if liegend then CFrame.new(p + Vector3.new(0, 1.1, 0)) * drehung(z)
 			else CFrame.new(p + Vector3.new(0, 1.5, 0)) * drehung(z) * CFrame.Angles(0, 0, math.rad(90))
@@ -140,7 +142,7 @@ function S.Stuetzbalken(ordner, pos, z)
 	for _, x in { -4, 4 } do
 		block({ Name = "Stuetze", Size = Vector3.new(0.9, 9, 0.9), CFrame = cf * CFrame.new(x, 4.5, 0) * CFrame.Angles(0, 0, z:NextNumber(-0.05, 0.05)), Color = HOLZ, Material = Enum.Material.Wood }, ordner)
 	end
-	block({ Name = "Querbalken", Size = Vector3.new(10, 1, 1), CFrame = cf * CFrame.new(0, 9.2, 0) * CFrame.Angles(0, 0, z:NextNumber(-0.06, 0.06)), Color = HOLZ, Material = Enum.Material.Wood }, ordner)
+	block({ Name = "Querbalken", Size = Vector3.new(10, 1, 1.25), CFrame = cf * CFrame.new(0, 9.2, 0) * CFrame.Angles(0, 0, z:NextNumber(-0.06, 0.06)), Color = HOLZ, Material = Enum.Material.Wood }, ordner)
 end
 
 function S.Lore(ordner, pos, z)
@@ -179,16 +181,18 @@ function S.Banner(ordner, pos, z, stil)
 	local cf = CFrame.new(pos) * drehung(z)
 	local farbe = (stil and stil.banner) or Color3.fromRGB(110, 22, 20)
 	block({ Name = "Bannerstange", Size = Vector3.new(0.5, 11, 0.5), CFrame = cf * CFrame.new(0, 5.5, 0), Color = EISEN, Material = Enum.Material.CorrodedMetal }, ordner)
-	nurDeko({ Name = "Bannerquer", Size = Vector3.new(3.2, 0.3, 0.3), CFrame = cf * CFrame.new(0, 10.6, 0.3), Color = EISEN, Material = Enum.Material.Metal }, ordner)
-	nurDeko({ Name = "Banner", Size = Vector3.new(2.8, 6, 0.12), CFrame = cf * CFrame.new(0, 7.5, 0.4) * CFrame.Angles(math.rad(z:NextNumber(-4, 4)), 0, 0), Color = farbe, Material = Enum.Material.Fabric }, ordner)
-	nurDeko({ Name = "Bannerzeichen", Size = Vector3.new(1.2, 1.2, 0.14), CFrame = cf * CFrame.new(0, 8.3, 0.42) * CFrame.Angles(0, 0, math.rad(45)), Color = Color3.fromRGB(30, 26, 24), Material = Enum.Material.Fabric }, ordner)
+	nurDeko({ Name = "Bannerquer", Size = Vector3.new(3.2, 0.3, 0.3), CFrame = cf * CFrame.new(0, 10.75, 0.2), Color = EISEN, Material = Enum.Material.Metal }, ordner)
+	-- Banner und Zeichen sind gleich gekippt; das Zeichen liegt 0.13 Studs davor (sonst flackert es im Stoff)
+	local tuch = cf * CFrame.new(0, 7.5, 0.4) * CFrame.Angles(math.rad(z:NextNumber(-4, 4)), 0, 0)
+	nurDeko({ Name = "Banner", Size = Vector3.new(2.8, 6, 0.12), CFrame = tuch, Color = farbe, Material = Enum.Material.Fabric }, ordner)
+	nurDeko({ Name = "Bannerzeichen", Size = Vector3.new(1.2, 1.2, 0.14), CFrame = tuch * CFrame.new(0, 0.8, 0.13) * CFrame.Angles(0, 0, math.rad(45)), Color = Color3.fromRGB(30, 26, 24), Material = Enum.Material.Fabric }, ordner)
 end
 
 function S.Ambos(ordner, pos, z)
 	local cf = CFrame.new(pos) * drehung(z)
 	block({ Name = "Amboskloetz", Size = Vector3.new(1.8, 2, 1.8), CFrame = cf * CFrame.new(0, 1, 0), Color = HOLZ_DUNKEL, Material = Enum.Material.Wood }, ordner)
 	block({ Name = "Ambos", Size = Vector3.new(3, 1, 1.4), CFrame = cf * CFrame.new(0, 2.5, 0), Color = Color3.fromRGB(40, 38, 40), Material = Enum.Material.Metal }, ordner)
-	nurDeko({ Name = "Ambosspitze", Size = Vector3.new(1.2, 0.7, 0.9), CFrame = cf * CFrame.new(1.9, 2.6, 0), Color = Color3.fromRGB(40, 38, 40), Material = Enum.Material.Metal }, ordner)
+	nurDeko({ Name = "Ambosspitze", Size = Vector3.new(1.2, 0.7, 0.9), CFrame = cf * CFrame.new(1.9, 2.5, 0), Color = Color3.fromRGB(40, 38, 40), Material = Enum.Material.Metal }, ordner)
 end
 
 function S.Knochenhaufen(ordner, pos, z)
@@ -214,7 +218,8 @@ local function mauer(ordner, cf, laenge, hoehe, stil, z)
 	for i = 0, stuecke - 1 do
 		local h = hoehe * z:NextNumber(0.35, 1)
 		local x = -laenge / 2 + (i + 0.5) * laenge / stuecke
-		block({ Name = "Mauer", Size = Vector3.new(laenge / stuecke + 0.1, h, 2.2),
+		-- Nachbarsteine überlappen sich: jeder zweite ist dicker, sonst flackern die Vorderseiten
+		block({ Name = "Mauer", Size = Vector3.new(laenge / stuecke + 0.1, h, if i % 2 == 0 then 2.2 else 2.4),
 			CFrame = cf * CFrame.new(x, h / 2, 0), Color = stil.wand:Lerp(Color3.new(0, 0, 0), z:NextNumber(0, 0.25)),
 			Material = stil.wandMaterial }, ordner)
 	end
@@ -255,7 +260,7 @@ function W.Muehle(ordner, pos, z, stil)
 	block({ Name = "Nabe", Size = Vector3.new(1.4, 1.4, 1.4), CFrame = nabe, Color = HOLZ, Material = Enum.Material.Wood }, ordner)
 	for i, winkel in { 20, 110, 200 } do
 		local l = if i == 3 then 6 else 12 -- ein Flügel ist abgebrochen
-		local fluegel = nabe * CFrame.Angles(0, 0, math.rad(winkel)) * CFrame.new(0, l / 2, -0.3)
+		local fluegel = nabe * CFrame.Angles(0, 0, math.rad(winkel)) * CFrame.new(0, l / 2, -0.3 - i * 0.1) -- jeder Flügel etwas weiter vorn
 		nurDeko({ Name = "Fluegel", Size = Vector3.new(0.6, l, 0.4), CFrame = fluegel, Color = HOLZ, Material = Enum.Material.Wood }, ordner)
 		nurDeko({ Name = "Fluegeltuch", Size = Vector3.new(2.6, l * 0.75, 0.1), CFrame = fluegel * CFrame.new(1.5, l * 0.1, 0), Color = Color3.fromRGB(150, 140, 115), Material = Enum.Material.Fabric, Transparency = 0.1 }, ordner)
 	end
@@ -302,10 +307,10 @@ function W.Stollen(ordner, pos, z, stil)
 	local cf = CFrame.new(pos) * drehung(z)
 	S.Stuetzbalken(ordner, pos, z)
 	for i = -3, 3 do
-		nurDeko({ Name = "Schwelle", Size = Vector3.new(4, 0.3, 0.8), CFrame = cf * CFrame.new(0, 0.15, i * 2.2 + 6), Color = HOLZ_DUNKEL, Material = Enum.Material.Wood }, ordner)
+		nurDeko({ Name = "Schwelle", Size = Vector3.new(4, 0.5, 0.8), CFrame = cf * CFrame.new(0, 0.3, i * 2.2 + 6), Color = HOLZ_DUNKEL, Material = Enum.Material.Wood }, ordner)
 	end
 	for _, x in { -1.4, 1.4 } do
-		nurDeko({ Name = "Schiene", Size = Vector3.new(0.25, 0.3, 16), CFrame = cf * CFrame.new(x, 0.4, 6), Color = EISEN, Material = Enum.Material.Metal }, ordner)
+		nurDeko({ Name = "Schiene", Size = Vector3.new(0.25, 0.3, 16), CFrame = cf * CFrame.new(x, 0.65, 6), Color = EISEN, Material = Enum.Material.Metal }, ordner)
 	end
 	S.Lore(ordner, (cf * CFrame.new(0, 0, 9)).Position, z)
 	local laterne = nurDeko({ Name = "Grubenlampe", Size = Vector3.new(0.8, 1, 0.8), CFrame = cf * CFrame.new(-4, 8, 0.8), Color = Color3.fromRGB(255, 190, 100), Material = Enum.Material.Neon }, ordner)
@@ -346,7 +351,7 @@ function GebietDeko.lager(ordner, pos, z, thema, deko, stil)
 	-- Lagerfeuer: Steinring, Holzscheite, Feuer und warmes Licht
 	for i = 1, 8 do
 		local w = i / 8 * math.pi * 2
-		block({ Name = "Feuerstein", Size = Vector3.new(1, 0.7, 1), CFrame = CFrame.new(pos + Vector3.new(math.cos(w) * 2, 0.3, math.sin(w) * 2)) * drehung(z),
+		block({ Name = "Feuerstein", Size = Vector3.new(1, 0.7, 1), CFrame = CFrame.new(pos + Vector3.new(math.cos(w) * 2, 0.3 + (i % 2) * 0.1, math.sin(w) * 2)) * drehung(z), -- abwechselnd höher, damit sich Nachbarn nicht flackernd überschneiden
 			Color = Color3.fromRGB(70, 66, 62), Material = Enum.Material.Slate, CanCollide = false }, ordner)
 	end
 	for i = 1, 3 do

@@ -10,7 +10,7 @@ und **Rojo** überträgt sie automatisch in Roblox Studio.
 | `src/ServerScriptService/` | Skripte, die auf dem **Server** laufen (Spielregeln, Punkte, Runden). |
 | `src/StarterPlayer/StarterPlayerScripts/` | Skripte, die bei **jedem Spieler** laufen (Steuerung, Anzeigen). |
 | `src/ReplicatedStorage/` | **Gemeinsamer** Code und Einstellungen für Server und Spieler. |
-| `src/Workspace/` | Objekte in der **Spielwelt**, z. B. `Wiese.model.json` (die grüne Wiese, auf der die Lobby steht). Lobby-Portale und die Gebiete baut `Gebiete.server.luau` beim Start. |
+| `src/Workspace/` | Objekte in der **Spielwelt**, z. B. `Wiese.model.json` (die grüne Wiese, auf der die Lobby steht). Den Startpunkt der Stadt und die Gebiete baut `Gebiete.server.luau` beim Start. Gereist wird über den Wegpunkt in der Stadt bzw. die Weltkarte (Taste N). |
 | `default.project.json` | Sagt Rojo, welcher Ordner wohin in Roblox Studio gehört. Nur ändern, wenn ein neuer Bereich dazukommt. |
 | `ideen/` | Spielkonzept und Ideensammlung. Start: `konzept.md`. |
 | `recherche/` | Links, Tutorials, Notizen. |
