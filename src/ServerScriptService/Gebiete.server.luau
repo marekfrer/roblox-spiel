@@ -67,8 +67,23 @@ end
 -- GEBIETE BAUEN
 ---------------------------------------------------------------------
 local gebiete = {}
+-- LEISTUNG: Die Bauteile eines Gebiets (Deko, Lichter, Arena) liegen nur in der Welt, solange
+-- jemand darin spielt. Sonst warten sie im ServerStorage: So muss kein Gerät 4 volle Gebiete
+-- gleichzeitig darstellen. (Das Terrain bleibt immer, es kostet kaum etwas.)
+local ServerStorage = game:GetService("ServerStorage")
+local lager = Instance.new("Folder")
+lager.Name = "GebieteLager"
+lager.Parent = ServerStorage
+local besucher = {} -- besucher[nummer] = Anzahl Spieler im Gebiet
 for nummer, L in Einstellungen.Level do
 	gebiete[nummer] = GebietBau.bauen(nummer, L)
+	gebiete[nummer].ordner.Parent = lager
+	besucher[nummer] = 0
+end
+
+local function gebietZeigen(nummer, an)
+	besucher[nummer] = math.max(0, besucher[nummer] + (if an then 1 else -1))
+	gebiete[nummer].ordner.Parent = if besucher[nummer] > 0 then workspace else lager
 end
 
 ---------------------------------------------------------------------
@@ -102,6 +117,7 @@ local function laufBeenden(player)
 	lauf.aktiv = false
 	lauf.ordner:Destroy()
 	GebietBau.zuruecksetzen(gebiete[lauf.nummer])
+	gebietZeigen(lauf.nummer, false)
 	player:SetAttribute("ImLevel", false)
 	player:SetAttribute("Gebiet", 0)
 	for _, name in LAUF_ATTRIBUTE do
@@ -268,6 +284,9 @@ local function lagerErwecken(lauf, lager, spielerPos)
 		if i == 1 and (art == "Selten" or art == "Rufer") then
 			p = lager.pos + zumSpieler * (if eintrag.hinten then -7 else 0)
 		end
+		-- kleiner Staubring: das Monster steigt aus dem Boden statt einfach aufzutauchen
+		Effekte.ring(p, if eintrag.def.Elite then 5 else 3, if eintrag.def.Elite == 3 then Color3.fromRGB(255, 210, 90)
+			elseif eintrag.def.Elite == 2 then Color3.fromRGB(110, 150, 255) else Color3.fromRGB(120, 105, 90))
 		MonsterBauer.erstellen(p, eintrag.def, lauf.ordner)
 		task.wait(0.08)
 	end
@@ -466,6 +485,7 @@ local function levelStarten(player, nummer)
 	end
 	local gebiet = gebiete[nummer]
 	GebietBau.zuruecksetzen(gebiet)
+	gebietZeigen(nummer, true)
 	local ordner = Instance.new("Folder")
 	ordner.Name = "Lauf_" .. player.Name
 	ordner.Parent = workspace
