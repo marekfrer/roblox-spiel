@@ -950,7 +950,7 @@ function GebietBau.bauen(nummer, L)
 	end
 	-- BERGE rundherum (Marek: "außen drumherum Berge, sonst sieht es leer aus")
 	Bauhelfer.bergring(mitteGebiet - Vector3.new(0, 1, 0), (maxX - minX) / 2, (maxZ - minZ) / 2, 70, z,
-		a.Berg or Enum.Material.Rock, if a.Decke then 0.8 else 1.3)
+		a.Berg or Enum.Material.Rock, if a.Decke then 0.6 else 1.1, false)
 	if a.Wasser then
 		for _ = 1, 40 do
 			local p = mitteGebiet + Vector3.new(z:NextNumber(-streuung.X / 2 + 20, streuung.X / 2 - 20), 0, z:NextNumber(-streuung.Z / 2 + 20, streuung.Z / 2 - 20))
