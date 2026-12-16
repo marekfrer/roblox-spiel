@@ -62,19 +62,32 @@ end
 ---------------------------------------------------------------------
 -- GEBIET (oben rechts)
 ---------------------------------------------------------------------
-local gebietName = UiStil.text(gui, {
-	AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -20, 0, 46), Size = UDim2.fromOffset(320, 26),
-	Font = Enum.Font.Fantasy, TextSize = 24, TextColor3 = F.Titel, TextXAlignment = Enum.TextXAlignment.Right,
-	TextStrokeTransparency = 0.3,
+-- Eine verzierte Tafel oben rechts mit Gebietsname und Stufe. Darunter in klein die Tastenhilfe.
+local tafel = Instance.new("Frame")
+tafel.Name = "Gebietstafel"
+tafel.AnchorPoint = Vector2.new(1, 0)
+tafel.Position = UDim2.new(1, -22, 0, 64) -- unter der Roblox-Leiste oben
+tafel.Size = UDim2.fromOffset(290, 62)
+tafel.BackgroundColor3 = F.Eisen
+tafel.BackgroundTransparency = 0.12
+tafel.Parent = gui
+UiStil.ecken(tafel, 5)
+UiStil.verzieren(tafel)
+UiStil.hudSkala(tafel)
+local gebietName = UiStil.text(tafel, {
+	Position = UDim2.fromOffset(0, 6), Size = UDim2.new(1, 0, 0, 28),
+	Font = UiStil.Schrift.Titel, TextSize = 24, TextColor3 = F.GoldHell,
+	TextStrokeTransparency = 0.5,
 })
-local gebietInfo = UiStil.text(gui, {
-	AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -20, 0, 72), Size = UDim2.fromOffset(320, 18),
-	TextSize = 13, TextColor3 = F.TextLeise, TextXAlignment = Enum.TextXAlignment.Right, TextStrokeTransparency = 0.4,
+UiStil.trenner(tafel, 36, 0.75)
+local gebietInfo = UiStil.text(tafel, {
+	Position = UDim2.fromOffset(0, 40), Size = UDim2.new(1, 0, 0, 16),
+	Font = UiStil.Schrift.Schild, TextSize = 14, TextColor3 = F.TextLeise,
 })
-local tastenHilfe = UiStil.text(gui, {
-	AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -20, 0, 92), Size = UDim2.fromOffset(320, 16),
-	TextSize = 11, TextColor3 = Color3.fromRGB(120, 110, 100), TextXAlignment = Enum.TextXAlignment.Right,
-	TextStrokeTransparency = 0.6,
+local tastenHilfe = UiStil.text(tafel, {
+	AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 1, 8), Size = UDim2.fromOffset(420, 16),
+	TextSize = 11, TextColor3 = Color3.fromRGB(130, 120, 108), TextXAlignment = Enum.TextXAlignment.Right,
+	TextStrokeTransparency = 0.5,
 	Text = "Leertaste Rolle · 1/2 Tränke · T Stadtportal · Alt Beute-Namen",
 })
 
@@ -97,7 +110,11 @@ local titelUnter = UiStil.text(titelKarte, {
 	Position = UDim2.fromOffset(0, 74), Size = UDim2.new(1, 0, 0, 24), Font = Enum.Font.Garamond, TextSize = 22,
 	TextColor3 = F.Text, TextStrokeTransparency = 0.5,
 })
-UiStil.trenner(titelKarte, 68)
+UiStil.trenner(titelKarte, 68, 0.8)
+-- große Zier-Rauten links und rechts vom Titel
+for _, x in { 0.08, 0.92 } do
+	UiStil.raute(titelKarte, 12, F.Gold, UDim2.new(x, 0, 0, 34))
+end
 local titelSkala = Instance.new("UIScale")
 titelSkala.Parent = titelKarte
 local titelNummer = 0
@@ -125,11 +142,11 @@ local function gebietAktualisieren()
 	if spieler:GetAttribute("ImLevel") and level then
 		gebietName.Text = level.Name
 		local cp = spieler:GetAttribute("Checkpoint") or 0
-		gebietInfo.Text = "Gebietsstufe " .. level.Stufe .. (if cp > 0 then "   ·   Kontrollpunkt " .. cp else "")
+		gebietInfo.Text = "GEBIETSSTUFE " .. level.Stufe .. (if cp > 0 then "   ·   KONTROLLPUNKT " .. cp else "")
 		tastenHilfe.Visible = true
 	else
 		gebietName.Text = Einstellungen.SpielName or "Lobby"
-		gebietInfo.Text = "Lager · sicher"
+		gebietInfo.Text = "LAGER  ·  SICHER"
 		tastenHilfe.Visible = false
 	end
 	vignette.Visible = spieler:GetAttribute("ImLevel") == true
@@ -155,8 +172,8 @@ gebietAktualisieren()
 -- WIRKUNGEN (oben links)
 ---------------------------------------------------------------------
 local wirkungen = Instance.new("Frame")
-wirkungen.Position = UDim2.fromOffset(20, 46)
-wirkungen.Size = UDim2.fromOffset(400, 44)
+wirkungen.Position = UDim2.fromOffset(22, 64)
+wirkungen.Size = UDim2.fromOffset(400, 58)
 wirkungen.BackgroundTransparency = 1
 wirkungen.Parent = gui
 local wirkListe = Instance.new("UIListLayout")
@@ -173,46 +190,99 @@ local WIRKUNGEN = {
 	{ Attribut = "UnterkuehltBis", Name = "Unterkühlt", Farbe = Color3.fromRGB(127, 227, 240) },
 	{ Attribut = "BrenntBis", Name = "Brennt", Farbe = Color3.fromRGB(255, 120, 30) },
 }
+UiStil.hudSkala(wirkungen)
+-- Jede Wirkung ist ein kleines beschlagenes Kästchen: großer Anfangsbuchstabe, darunter
+-- der Name, ganz unten die Restzeit. Ein Schleier wandert von oben nach unten, je mehr
+-- von der Wirkung schon abgelaufen ist. Gute Wirkungen = Goldrand, schlechte = Rotrand.
 for i, w in WIRKUNGEN do
 	local feld = Instance.new("Frame")
-	feld.Size = UDim2.fromOffset(58, 40)
-	feld.BackgroundColor3 = Color3.fromRGB(14, 11, 10)
-	feld.BackgroundTransparency = 0.15
+	feld.Size = UDim2.fromOffset(48, 58)
+	feld.BackgroundColor3 = Color3.fromRGB(12, 10, 9)
+	feld.BackgroundTransparency = 0.1
 	feld.LayoutOrder = i
 	feld.Visible = false
 	feld.Parent = wirkungen
 	UiStil.ecken(feld, 4)
-	UiStil.rahmen(feld, if w.Gut then w.Farbe else Color3.fromRGB(170, 40, 40), 1)
+	UiStil.rahmen(feld, if w.Gut then F.Gold else Color3.fromRGB(170, 40, 40), 1)
+	local stein = Instance.new("Frame")
+	stein.AnchorPoint = Vector2.new(0.5, 0)
+	stein.Position = UDim2.new(0.5, 0, 0, 4)
+	stein.Size = UDim2.fromOffset(34, 26)
+	stein.BackgroundColor3 = w.Farbe
+	stein.BackgroundTransparency = 0.55
+	stein.BorderSizePixel = 0
+	stein.Parent = feld
+	UiStil.ecken(stein, 3)
+	UiStil.text(stein, {
+		Size = UDim2.fromScale(1, 1), Font = UiStil.Schrift.Titel, TextSize = 22,
+		TextColor3 = w.Farbe:Lerp(Color3.new(1, 1, 1), 0.5), TextStrokeTransparency = 0.3,
+		Text = string.sub(w.Name, 1, 1),
+	})
 	UiStil.text(feld, {
-		Size = UDim2.new(1, 0, 0, 20), Position = UDim2.fromOffset(0, 2), Font = Enum.Font.Merriweather,
+		Size = UDim2.new(1, 0, 0, 12), Position = UDim2.fromOffset(0, 31), Font = UiStil.Schrift.Schild,
 		TextSize = 10, TextColor3 = w.Farbe, Text = w.Name,
 	})
 	w.zeit = UiStil.text(feld, {
-		Size = UDim2.new(1, 0, 0, 16), Position = UDim2.fromOffset(0, 21), TextSize = 12, TextColor3 = F.Text,
+		Size = UDim2.new(1, 0, 0, 12), Position = UDim2.fromOffset(0, 43), TextSize = 10, TextColor3 = F.Text,
 	})
+	w.schleier = Instance.new("Frame")
+	w.schleier.Size = UDim2.fromScale(1, 0)
+	w.schleier.BackgroundColor3 = Color3.new(0, 0, 0)
+	w.schleier.BackgroundTransparency = 0.45
+	w.schleier.BorderSizePixel = 0
+	w.schleier.ZIndex = 3
+	w.schleier.Parent = feld
 	w.feld = feld
+	w.dauer = 1
 end
 
 ---------------------------------------------------------------------
 -- ZIELANZEIGE (oben Mitte)
 ---------------------------------------------------------------------
+-- Aufbau: eine schwarze Namensplatte, darunter der Lebensbalken in einer Bronzefassung
+-- mit Rauten an beiden Enden, darunter die dünne Wucht-Leiste und die Zustände.
 local ziel = Instance.new("Frame")
 ziel.AnchorPoint = Vector2.new(0.5, 0)
-ziel.Position = UDim2.new(0.5, 0, 0, 44)
-ziel.Size = UDim2.fromOffset(420, 70)
+ziel.Position = UDim2.new(0.5, 0, 0, 60)
+ziel.Size = UDim2.fromOffset(420, 80)
 ziel.BackgroundTransparency = 1
 ziel.Visible = false
 ziel.Parent = gui
+UiStil.hudSkala(ziel)
 
-local zielName = UiStil.text(ziel, {
-	Size = UDim2.new(1, 0, 0, 24), Font = Enum.Font.Garamond, TextSize = 22, TextStrokeTransparency = 0.2,
+local namensPlatte = Instance.new("Frame")
+namensPlatte.AnchorPoint = Vector2.new(0.5, 0)
+namensPlatte.Position = UDim2.fromScale(0.5, 0)
+namensPlatte.Size = UDim2.fromOffset(0, 24)
+namensPlatte.AutomaticSize = Enum.AutomaticSize.X
+namensPlatte.BackgroundColor3 = Color3.fromRGB(8, 7, 7)
+namensPlatte.BackgroundTransparency = 0.15
+namensPlatte.Parent = ziel
+UiStil.rahmen(namensPlatte, Color3.fromRGB(120, 110, 95), 1)
+local namensPolster = Instance.new("UIPadding")
+namensPolster.PaddingLeft = UDim.new(0, 12)
+namensPolster.PaddingRight = UDim.new(0, 12)
+namensPolster.Parent = namensPlatte
+local zielName = UiStil.text(namensPlatte, {
+	Size = UDim2.new(0, 0, 1, 0), AutomaticSize = Enum.AutomaticSize.X, TextWrapped = false,
+	Font = UiStil.Schrift.Schild, TextSize = 19, TextStrokeTransparency = 0.4,
 })
 local balken = Instance.new("Frame")
-balken.Position = UDim2.fromOffset(0, 26)
+balken.AnchorPoint = Vector2.new(0.5, 0)
+balken.Position = UDim2.new(0.5, 0, 0, 30)
 balken.Size = UDim2.new(1, 0, 0, 14)
 balken.BackgroundColor3 = Color3.fromRGB(12, 8, 8)
 balken.Parent = ziel
-UiStil.rahmen(balken, F.Rahmen, 1)
+UiStil.zierrahmen(balken, { ecken = false, radius = 2 })
+balken.Innenlinie:Destroy() -- die feine Innenlinie ist für einen so dünnen Balken zu viel
+-- Rauten an den Enden des Balkens
+for _, x in { 0, 1 } do
+	local r = UiStil.raute(balken, 14, F.Gold, UDim2.fromScale(x, 0.5))
+	r.ZIndex = 6
+	local kern = UiStil.raute(r, 5, Color3.fromRGB(150, 25, 25))
+	kern.Rotation = 0
+	kern.ZIndex = 7
+end
 local balkenNach = Instance.new("Frame") -- heller Rest, der langsam nachzieht (zeigt den Schaden)
 balkenNach.Size = UDim2.fromScale(1, 1)
 balkenNach.BackgroundColor3 = Color3.fromRGB(230, 200, 140)
@@ -220,26 +290,36 @@ balkenNach.BorderSizePixel = 0
 balkenNach.Parent = balken
 local balkenFuell = Instance.new("Frame")
 balkenFuell.Size = UDim2.fromScale(1, 1)
-balkenFuell.BackgroundColor3 = Color3.fromRGB(160, 20, 20)
+balkenFuell.BackgroundColor3 = Color3.fromRGB(165, 22, 22)
 balkenFuell.BorderSizePixel = 0
 balkenFuell.Parent = balken
+local balkenGlanz = Instance.new("UIGradient")
+balkenGlanz.Rotation = 90
+balkenGlanz.Color = ColorSequence.new({
+	ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 200, 190)),
+	ColorSequenceKeypoint.new(0.45, Color3.fromRGB(255, 255, 255)),
+	ColorSequenceKeypoint.new(1, Color3.fromRGB(110, 90, 90)),
+})
+balkenGlanz.Parent = balkenFuell
 local balkenText = UiStil.text(balken, {
-	Size = UDim2.fromScale(1, 1), Font = Enum.Font.Merriweather, TextSize = 11, TextStrokeTransparency = 0.3, ZIndex = 3,
+	Size = UDim2.fromScale(1, 1), Font = UiStil.Schrift.Fett, TextSize = 11, TextStrokeTransparency = 0.3, ZIndex = 3,
 })
 -- Wucht-Leiste (gelb, dünn): voll = betäubt
 local wucht = Instance.new("Frame")
-wucht.Position = UDim2.fromOffset(0, 42)
-wucht.Size = UDim2.new(1, 0, 0, 4)
+wucht.AnchorPoint = Vector2.new(0.5, 0)
+wucht.Position = UDim2.new(0.5, 0, 0, 50)
+wucht.Size = UDim2.new(0.8, 0, 0, 4)
 wucht.BackgroundColor3 = Color3.fromRGB(12, 10, 8)
 wucht.BorderSizePixel = 0
 wucht.Parent = ziel
+UiStil.rahmen(wucht, F.BronzeDunkel, 1)
 local wuchtFuell = Instance.new("Frame")
 wuchtFuell.Size = UDim2.fromScale(0, 1)
 wuchtFuell.BackgroundColor3 = Color3.fromRGB(240, 200, 70)
 wuchtFuell.BorderSizePixel = 0
 wuchtFuell.Parent = wucht
 local zielInfo = UiStil.text(ziel, {
-	Position = UDim2.fromOffset(0, 48), Size = UDim2.new(1, 0, 0, 18), RichText = true,
+	Position = UDim2.fromOffset(0, 58), Size = UDim2.new(1, 0, 0, 18), RichText = true,
 	TextSize = 13, TextStrokeTransparency = 0.3,
 })
 
@@ -310,9 +390,12 @@ local function zielZeigen(monster, istBoss)
 		elseif elite == 2 then Color3.fromRGB(120, 150, 255)
 		else Color3.fromRGB(230, 225, 215)
 	zielName.TextColor3 = farbe
-	zielName.Text = humanoid.DisplayName .. (if istBoss then "   ·   Phase " .. (monster:GetAttribute("Phase") or 1) else "")
-	ziel.Size = UDim2.fromOffset(if istBoss then 620 else 420, 70)
+	zielName.Text = UiStil.gross(humanoid.DisplayName) .. (if istBoss then "   ·   PHASE " .. (monster:GetAttribute("Phase") or 1) else "")
+	ziel.Size = UDim2.fromOffset(if istBoss then 640 else 420, 80)
 	balken.Size = UDim2.new(1, 0, 0, if istBoss then 20 else 14)
+	zielName.TextSize = if istBoss then 22 else 19
+	wucht.Position = UDim2.new(0.5, 0, 0, if istBoss then 56 else 50)
+	zielInfo.Position = UDim2.fromOffset(0, if istBoss then 64 else 58)
 
 	local anteil = math.clamp(humanoid.Health / math.max(1, humanoid.MaxHealth), 0, 1)
 	balkenFuell.Size = UDim2.fromScale(anteil, 1)
@@ -356,7 +439,15 @@ RunService.RenderStepped:Connect(function()
 		local rest = (spieler:GetAttribute(w.Attribut) or 0) - jetzt
 		w.feld.Visible = rest > 0
 		if rest > 0 then
-			w.zeit.Text = string.format("%.1f s", rest)
+			-- Wie lang war die Wirkung insgesamt? Wir merken uns die größte Restzeit seit dem Start.
+			if not w.aktiv or rest > w.dauer then
+				w.dauer = math.max(rest, 0.1)
+			end
+			w.aktiv = true
+			w.zeit.Text = string.format(if rest < 10 then "%.1f s" else "%d s", rest)
+			w.schleier.Size = UDim2.fromScale(1, math.clamp(1 - rest / w.dauer, 0, 1))
+		else
+			w.aktiv = false
 		end
 	end
 

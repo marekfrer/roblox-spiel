@@ -39,7 +39,7 @@ liste.ScrollBarThickness = 4
 liste.AutomaticCanvasSize = Enum.AutomaticSize.Y
 liste.CanvasSize = UDim2.new()
 liste.Parent = inhalt
-UiStil.ecken(liste, 8)
+UiStil.einsatz(liste)
 local listeAnordnung = Instance.new("UIListLayout")
 listeAnordnung.Padding = UDim.new(0, 4)
 listeAnordnung.SortOrder = Enum.SortOrder.LayoutOrder
@@ -55,7 +55,7 @@ details.Position = UDim2.fromOffset(272, 0)
 details.Size = UDim2.new(1, -272, 1, -150)
 details.BackgroundColor3 = Color3.fromRGB(14, 11, 10)
 details.Parent = inhalt
-UiStil.ecken(details, 8)
+UiStil.einsatz(details)
 
 local titel = UiStil.text(details, {
 	Position = UDim2.fromOffset(14, 8), Size = UDim2.new(1, -28, 0, 30),
@@ -68,7 +68,7 @@ local beschreibung = UiStil.text(details, {
 
 UiStil.text(details, {
 	Position = UDim2.fromOffset(14, 196), Size = UDim2.new(1, -28, 0, 18),
-	Font = Enum.Font.Merriweather, TextSize = 13, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = F.TextLeise,
+	Font = UiStil.Schrift.Schild, TextSize = 15, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = F.Titel,
 	Text = "Verstärkungen (mehr Plätze ab Skill-Stufe 4 und 7)",
 })
 local verstPlaetze = Instance.new("Frame")
@@ -84,7 +84,7 @@ verstAnordnung.Parent = verstPlaetze
 
 UiStil.text(details, {
 	Position = UDim2.fromOffset(14, 280), Size = UDim2.new(1, -28, 0, 18),
-	Font = Enum.Font.Merriweather, TextSize = 13, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = F.TextLeise,
+	Font = UiStil.Schrift.Schild, TextSize = 15, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = F.Titel,
 	Text = "Auf die Leiste legen",
 })
 local leistenKnoepfe = Instance.new("Frame")
@@ -101,7 +101,7 @@ leistenAnordnung.Parent = leistenKnoepfe
 -- UNTEN: Verstärkungen
 local untenTitel = UiStil.text(inhalt, {
 	Position = UDim2.new(0, 0, 1, -142), Size = UDim2.new(1, 0, 0, 18),
-	Font = Enum.Font.Merriweather, TextSize = 13, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = F.TextLeise,
+	Font = UiStil.Schrift.Schild, TextSize = 15, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = F.Titel,
 	Text = "Deine Verstärkungen",
 })
 local verstListe = Instance.new("ScrollingFrame")
@@ -112,7 +112,7 @@ verstListe.ScrollBarThickness = 4
 verstListe.AutomaticCanvasSize = Enum.AutomaticSize.Y
 verstListe.CanvasSize = UDim2.new()
 verstListe.Parent = inhalt
-UiStil.ecken(verstListe, 8)
+UiStil.einsatz(verstListe)
 local verstGitter = Instance.new("UIGridLayout")
 verstGitter.CellSize = UDim2.fromOffset(166, 50)
 verstGitter.CellPadding = UDim2.fromOffset(6, 6)

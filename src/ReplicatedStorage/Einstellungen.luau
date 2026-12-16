@@ -12,7 +12,7 @@ local Einstellungen = {
 	---------------------------------------------------------------------
 	-- GEFÜHL & AUSSEHEN (nur Anzeige, ändert nichts an den Spielwerten)
 	---------------------------------------------------------------------
-	Schadenszahlen = false, -- true = Schadenszahlen fliegen über getroffenen Monstern hoch
+	Schadenszahlen = true, -- true = Schadenszahlen fliegen über getroffenen Monstern hoch (false = aus)
 	Hitstop = true, -- kurzes Anhalten der Animationen bei schweren Treffern
 	Kamerawackeln = 1, -- Stärke des Kamerawackelns (0 = aus, 1 = normal, 1.5 = stark)
 	Leichen = true, -- besiegte Monster fallen um und bleiben ein paar Sekunden liegen

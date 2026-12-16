@@ -30,8 +30,8 @@ local fenster, inhalt = UiStil.fenster(gui, "AMBOSS", breite + 470, ZEILEN * (ZE
 local info = UiStil.infoKasten(gui)
 
 UiStil.text(inhalt, {
-	Size = UDim2.fromOffset(breite, 20), Font = Enum.Font.Fantasy, TextSize = 18, TextColor3 = F.Titel,
-	Text = "Item wählen",
+	Size = UDim2.fromOffset(breite, 20), Font = UiStil.Schrift.Schild, TextSize = 17, TextColor3 = F.GoldHell,
+	Text = "ITEM WÄHLEN",
 })
 local raster = Instance.new("ScrollingFrame")
 raster.Position = UDim2.fromOffset(0, 24)
@@ -46,9 +46,8 @@ raster.Parent = inhalt
 local rechts = Instance.new("Frame")
 rechts.Position = UDim2.fromOffset(breite + 20, 0)
 rechts.Size = UDim2.new(1, -(breite + 20), 1, 0)
-rechts.BackgroundColor3 = Color3.fromRGB(14, 11, 10)
 rechts.Parent = inhalt
-UiStil.ecken(rechts, 8)
+UiStil.einsatz(rechts)
 local itemText = UiStil.text(rechts, {
 	Position = UDim2.fromOffset(12, 10), Size = UDim2.new(1, -24, 0, 200), RichText = true,
 	TextSize = 14, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top,
@@ -74,7 +73,7 @@ for i, name in Items.MaterialReihenfolge do
 		if ausgewaehlt then
 			Remotes.Handwerk:FireServer(ausgewaehlt, name)
 		end
-	end, { LayoutOrder = i, TextSize = 14, TextColor3 = def.Farbe, BackgroundColor3 = Color3.fromRGB(30, 24, 20) })
+	end, { LayoutOrder = i, TextSize = 14, TextColor3 = def.Farbe, BackgroundColor3 = Color3.fromRGB(32, 26, 21) })
 	UiStil.rahmen(k, def.Farbe, 1)
 	k.MouseEnter:Connect(function()
 		info.zeigen("<b>" .. def.Name .. "</b>\n" .. def.Text, def.Farbe)

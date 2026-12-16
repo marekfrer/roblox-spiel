@@ -28,7 +28,7 @@ gui.ResetOnSpawn = false
 gui.DisplayOrder = 3
 gui.Parent = spieler:WaitForChild("PlayerGui")
 
-local fenster, inhalt = UiStil.fenster(gui, "HÄNDLER", 760, 520)
+local fenster, inhalt = UiStil.fenster(gui, "HÄNDLER", 760, 520, "links") -- Panel am linken Rand (Inventar geht rechts gleichzeitig auf)
 local info = UiStil.infoKasten(gui)
 
 local goldText = UiStil.text(inhalt, {
@@ -39,12 +39,15 @@ local goldText = UiStil.text(inhalt, {
 -- Eine Spalte mit Überschrift und Liste
 local function spalte(x, breite, titel)
 	UiStil.text(inhalt, {
-		Position = UDim2.fromOffset(x, 30), Size = UDim2.fromOffset(breite, 24),
-		Font = Enum.Font.Fantasy, TextSize = 20, TextColor3 = F.Titel, Text = titel,
+		Position = UDim2.fromOffset(x, 28), Size = UDim2.fromOffset(breite, 24),
+		Font = UiStil.Schrift.Schild, TextSize = 18, TextColor3 = F.GoldHell, Text = UiStil.gross(titel),
 	})
+	local linie = UiStil.trenner(inhalt, 54, 0)
+	linie.Position = UDim2.fromOffset(x + breite / 2, 54)
+	linie.Size = UDim2.fromOffset(breite * 0.8, 1)
 	local liste = Instance.new("ScrollingFrame")
-	liste.Position = UDim2.fromOffset(x, 58)
-	liste.Size = UDim2.new(0, breite, 1, -58)
+	liste.Position = UDim2.fromOffset(x, 62)
+	liste.Size = UDim2.new(0, breite, 1, -62)
 	liste.BackgroundTransparency = 1
 	liste.ScrollBarThickness = 4
 	liste.AutomaticCanvasSize = Enum.AutomaticSize.Y
@@ -66,7 +69,7 @@ local angebote = {} -- { knopf, preis = function() }
 local function angebot(eltern, reihenfolge, text, farbe, preis, beiKlick, infoText)
 	local k = UiStil.knopf(eltern, "", beiKlick, {
 		Size = UDim2.new(1, -6, 0, 52), LayoutOrder = reihenfolge, TextSize = 14,
-		TextXAlignment = Enum.TextXAlignment.Left, BackgroundColor3 = Color3.fromRGB(30, 24, 20),
+		TextXAlignment = Enum.TextXAlignment.Left, BackgroundColor3 = Color3.fromRGB(32, 26, 21),
 	})
 	local polster = Instance.new("UIPadding")
 	polster.PaddingLeft = UDim.new(0, 10)

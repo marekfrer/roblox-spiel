@@ -27,11 +27,19 @@ function ItemAnzeige.farbe(item)
 	return if s then s.Farbe else UiStil.Farben.TextLeise
 end
 
--- Text für den Infokasten
-function ItemAnzeige.text(item, zusatz)
+-- Kopfzeile für den Infokasten: der Item-Name (steht im farbigen Kopfband)
+function ItemAnzeige.kopf(item)
+	return "<b>" .. (item.Name or "?") .. "</b>"
+end
+
+-- Text für den Infokasten. ohneName = true lässt die erste Zeile (Name) weg,
+-- weil der Name dann schon im Kopfband steht.
+function ItemAnzeige.text(item, zusatz, ohneName)
 	local s = Einstellungen.Seltenheiten[item.Seltenheit or 1]
 	local zeilen = {}
-	table.insert(zeilen, string.format('<font size="17" color="%s"><b>%s</b></font>', UiStil.hex(ItemAnzeige.farbe(item)), item.Name or "?"))
+	if not ohneName then
+		table.insert(zeilen, string.format('<font size="17" color="%s"><b>%s</b></font>', UiStil.hex(ItemAnzeige.farbe(item)), item.Name or "?"))
+	end
 	local basis = item.Basis or Items.PlatzNamen[item.Typ] or item.Typ
 	table.insert(zeilen, string.format('<font color="%s">%s · %s · Stufe %d</font>', GRAU, basis, (s and s.Name) or "", item.Stufe or 1))
 	local grund = Items.grundText(item)
@@ -40,7 +48,7 @@ function ItemAnzeige.text(item, zusatz)
 		table.insert(zeilen, grund .. (if q > 0 then string.format('  <font color="%s">(Qualität +%d %%)</font>', GRAU, q) else ""))
 	end
 	if item.Mods and #item.Mods > 0 then
-		table.insert(zeilen, string.format('<font color="%s">───────────</font>', GRAU))
+		table.insert(zeilen, string.format('<font color="%s">─────  ◆  ─────</font>', "#7a5c34"))
 		-- Erst Vorsilben (P), dann Nachsilben
 		for _, vorsilbe in { true, false } do
 			for _, mod in item.Mods do
@@ -60,22 +68,33 @@ end
 -- Ein Kästchen für ein Item (oder leer). info = UiStil.infoKasten(...)
 -- beschriftung: Text, der im leeren Kästchen steht (z. B. "Helm")
 function ItemAnzeige.feld(eltern, item, groesse, beiKlick, info, beschriftung, zusatz)
+	-- Ein vertieftes Kästchen: dunkel, oben ein kleiner Schatten, Rand in Seltenheitsfarbe
 	local knopf = Instance.new("TextButton")
 	knopf.Size = groesse
 	knopf.AutoButtonColor = true
 	knopf.Text = ""
-	knopf.BackgroundColor3 = Color3.fromRGB(16, 13, 12)
+	knopf.BackgroundColor3 = Color3.fromRGB(11, 10, 9)
 	knopf.Parent = eltern
 	UiStil.ecken(knopf, 3)
-	local farbe = if item then ItemAnzeige.farbe(item) else Color3.fromRGB(70, 60, 50)
+	local farbe = if item then ItemAnzeige.farbe(item) else Color3.fromRGB(62, 50, 38)
 	local strich = UiStil.rahmen(knopf, farbe, if item then 1.5 else 1)
+	local schatten = Instance.new("Frame")
+	schatten.Size = UDim2.new(1, 0, 0, 8)
+	schatten.BackgroundColor3 = Color3.new(0, 0, 0)
+	schatten.BorderSizePixel = 0
+	schatten.Active = false
+	schatten.Parent = knopf
+	local schattenVerlauf = Instance.new("UIGradient")
+	schattenVerlauf.Rotation = 90
+	schattenVerlauf.Transparency = NumberSequence.new(0.4, 1)
+	schattenVerlauf.Parent = schatten
 
 	if item then
 		-- Schwacher Schimmer in der Seltenheitsfarbe
 		local schimmer = Instance.new("Frame")
 		schimmer.Size = UDim2.fromScale(1, 1)
 		schimmer.BackgroundColor3 = farbe
-		schimmer.BackgroundTransparency = 0.82
+		schimmer.BackgroundTransparency = 0.78
 		schimmer.BorderSizePixel = 0
 		schimmer.Active = false
 		schimmer.Parent = knopf
@@ -88,8 +107,8 @@ function ItemAnzeige.feld(eltern, item, groesse, beiKlick, info, beschriftung, z
 	UiStil.text(knopf, {
 		Size = UDim2.new(1, -4, 1, -4),
 		Position = UDim2.fromOffset(2, 2),
-		Font = if item then Enum.Font.Merriweather else Enum.Font.Merriweather,
-		TextSize = 10,
+		Font = if item then UiStil.Schrift.Schild else UiStil.Schrift.Text,
+		TextSize = if item then 12 else 10,
 		TextColor3 = if item then farbe:Lerp(Color3.new(1, 1, 1), 0.2) else Color3.fromRGB(90, 80, 70),
 		Text = if item then (KURZ[item.Typ] or item.Typ) else (beschriftung or ""),
 	})
@@ -104,9 +123,9 @@ function ItemAnzeige.feld(eltern, item, groesse, beiKlick, info, beschriftung, z
 	if info then
 		knopf.MouseEnter:Connect(function()
 			if item then
-				info.zeigen(ItemAnzeige.text(item, zusatz), farbe)
+				info.zeigen(ItemAnzeige.text(item, zusatz, true), farbe, ItemAnzeige.kopf(item))
 			elseif beschriftung then
-				info.zeigen(beschriftung .. "\n<font color=\"#a0968c\">(leer)</font>")
+				info.zeigen('<font color="#a0968c">(leer)</font>', nil, beschriftung)
 			end
 		end)
 		knopf.MouseLeave:Connect(info.verstecken)
