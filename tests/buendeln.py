@@ -16,6 +16,8 @@ mods = {
  'Effekte': 'src/ServerScriptService/Effekte.luau',
  'Atlas': 'src/ReplicatedStorage/Atlas.luau',
  'Karten': 'src/ReplicatedStorage/Karten.luau',
+ 'Skills': 'src/ReplicatedStorage/Skills.luau',
+ 'Edelsteine': 'src/ReplicatedStorage/Edelsteine.luau',
 }
 out = [open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "attrappe.luau")).read().replace('return true', '')]
 out.append('local QUELLEN = {}\nlocal require, game')

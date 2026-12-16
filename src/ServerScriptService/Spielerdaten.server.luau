@@ -50,6 +50,7 @@ local GESPEICHERT = {
 	Skills = "{}",
 	Leiste = "[]",
 	Verstaerkungen = "[]",
+	Edelsteine = "{}", -- rohe Runen-/Verstärkungssteine, Meißel, Schleifstaub (siehe Edelsteine.luau)
 	Stufe = 1,
 	Erfahrung = 0,
 	Passiv = "[]",

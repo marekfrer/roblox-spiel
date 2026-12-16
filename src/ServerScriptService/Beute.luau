@@ -1,7 +1,7 @@
 -- Beute.luau (ModuleScript)
 -- Alles, was Monster fallen lassen:
 --   * Items (Waffe, Rüstungsteile, Schmuck) mit Seltenheit und zufälligen Eigenschaften
---   * Runensteine (neue Skills) und Verstärkungen
+--   * Rohe Runensteine, rohe Verstärkungssteine, Fassungsmeißel und Schleifstaub (Edelsteine.luau)
 --   * Währung (Funkenstaub & Co., siehe Waehrung.luau) und Gold
 -- Beute springt in einem kleinen Bogen aus dem Monster und bleibt mit einem farbigen
 -- Namensschild liegen. Wertvolles bekommt eine Lichtsäule. Aufheben: drüberlaufen.
@@ -14,7 +14,7 @@ local TweenService = game:GetService("TweenService")
 local Einstellungen = require(ReplicatedStorage.Einstellungen)
 local Inventar = require(ReplicatedStorage.Inventar)
 local Items = require(ReplicatedStorage.Items)
-local Skills = require(ReplicatedStorage.Skills)
+local Edelsteine = require(ReplicatedStorage.Edelsteine)
 local Waehrung = require(ReplicatedStorage.Waehrung)
 local UiStil = require(ReplicatedStorage.UiStil)
 local ItemWuerfel = require(script.Parent.ItemWuerfel)
@@ -204,60 +204,39 @@ function Beute.itemObjektFallenLassen(position, item, besitzer)
 	end, "Inventar voll! Verkaufe, zerlege oder lagere Items in der Lobby (Taste I).")
 end
 
--- Einen Runenstein (neuer Skill) fallen lassen, den der Spieler noch nicht hat
-function Beute.runeFallenLassen(position, besitzer)
-	local skills = Inventar.skills(besitzer)
-	local fehlt = {}
-	for _, id in Skills.Reihenfolge do
-		if not skills[id] then
-			table.insert(fehlt, id)
-		end
-	end
-	if #fehlt == 0 then
-		return false
-	end
-	local id = fehlt[zufall:NextInteger(1, #fehlt)]
-	local skill = Skills.Liste[id]
-	local zone, modell = dropBauen(position, "Rune", "Runenstein: " .. skill.Name, FARBE_RUNE, "sehr",
-		{ Enum.PartType.Block, Vector3.new(1, 1.2, 0.4) })
+-- Einen ROHEN Stein fallen lassen (schluessel wie in Edelsteine.luau: "R5", "V2", "Meissel1", "Schleifstaub")
+local function edelsteinFallenLassen(position, besitzer, schluessel)
+	local art = Edelsteine.zerlegen(schluessel)
+	local farbe = if art == "R" then FARBE_RUNE elseif art == "V" then FARBE_VERST
+		else (Edelsteine.Waren[schluessel] and Edelsteine.Waren[schluessel].Farbe or FARBE_RUNE)
+	local form = if art == "R" then { Enum.PartType.Block, Vector3.new(1, 1.2, 0.4) }
+		elseif art == "V" then { Enum.PartType.Ball, Vector3.new(0.9, 0.9, 0.9) }
+		else { Enum.PartType.Block, Vector3.new(0.5, 0.9, 0.5) }
+	local name = Edelsteine.name(schluessel)
+	local zone, modell = dropBauen(position, if art == "V" then "Verst" else "Rune", name, farbe, "sehr", form)
 	aufhebbarMachen(zone, modell, besitzer, function(player)
-		local aktuell = Inventar.skills(player)
-		if not aktuell[id] then
-			aktuell[id] = { S = 1, E = 0, V = {} }
-			Inventar.jsonSchreiben(player, "Skills", aktuell)
-			nachricht:FireClient(player, "Neuer Skill: " .. skill.Name .. "!\nLege ihn mit Taste G auf deine Leiste.")
-		end
+		local beutel = Inventar.json(player, "Edelsteine")
+		Edelsteine.dazu(beutel, schluessel, 1)
+		Inventar.jsonSchreiben(player, "Edelsteine", beutel)
+		nachricht:FireClient(player, "Gefunden: " .. name .. "\nSchleifen und einsetzen mit Taste G.")
 		return true
 	end)
 	return true
 end
 
--- Eine Verstärkung fallen lassen, die der Spieler noch nicht hat
-function Beute.verstFallenLassen(position, besitzer)
-	local habe = Inventar.verstaerkungen(besitzer)
-	local fehlt = {}
-	for _, id in Skills.VerstaerkungReihenfolge do
-		if not table.find(habe, id) then
-			table.insert(fehlt, id)
-		end
-	end
-	if #fehlt == 0 then
-		return false
-	end
-	local id = fehlt[zufall:NextInteger(1, #fehlt)]
-	local v = Skills.Verstaerkungen[id]
-	local zone, modell = dropBauen(position, "Verst", "Verstärkung: " .. v.Name, FARBE_VERST, "sehr",
-		{ Enum.PartType.Ball, Vector3.new(0.9, 0.9, 0.9) })
-	aufhebbarMachen(zone, modell, besitzer, function(player)
-		local liste = Inventar.verstaerkungen(player)
-		if not table.find(liste, id) then
-			table.insert(liste, id)
-			Inventar.jsonSchreiben(player, "Verstaerkungen", liste)
-			nachricht:FireClient(player, "Neue Verstärkung: " .. v.Name .. "!\nSetze sie in der Lobby ein (Taste G).")
-		end
-		return true
-	end)
-	return true
+-- Einen rohen Runenstein fallen lassen (Stufe passend zur Gebietsstufe)
+function Beute.runeFallenLassen(position, besitzer, stufe)
+	return edelsteinFallenLassen(position, besitzer, Edelsteine.runeSchluessel(Edelsteine.runeStufeWuerfeln(stufe or 1, zufall)))
+end
+
+-- Einen rohen Verstärkungsstein fallen lassen (Rang passend zur Gebietsstufe)
+function Beute.verstFallenLassen(position, besitzer, stufe)
+	return edelsteinFallenLassen(position, besitzer, Edelsteine.verstSchluessel(Edelsteine.rangWuerfeln(stufe or 1, zufall)))
+end
+
+-- Einen Fassungsmeißel oder Schleifstaub fallen lassen
+function Beute.wareFallenLassen(position, besitzer, stufe)
+	return edelsteinFallenLassen(position, besitzer, Edelsteine.wareWuerfeln(stufe or 1, zufall))
 end
 
 -- Eine Währung fallen lassen (name = Id aus Waehrung.luau, sonst zufällig passend zur Gebietsstufe)
@@ -320,11 +299,15 @@ function Beute.monsterBeute(position, player, infos)
 		end
 	end
 	local faktor = if infos.Boss then 10 elseif (infos.MindestSeltenheit or 1) > 1 then 3 else 1
-	if zufall:NextNumber() < Einstellungen.RunensteinChance * faktor then
-		Beute.runeFallenLassen(position, player)
+	-- Rohe Steine, Meißel und Schleifstaub (siehe Edelsteine.luau)
+	if zufall:NextNumber() < Edelsteine.ChanceRune * faktor then
+		Beute.runeFallenLassen(position, player, infos.Stufe)
 	end
-	if zufall:NextNumber() < Einstellungen.VerstaerkungChance * faktor then
-		Beute.verstFallenLassen(position, player)
+	if zufall:NextNumber() < Edelsteine.ChanceVerst * faktor then
+		Beute.verstFallenLassen(position, player, infos.Stufe)
+	end
+	if zufall:NextNumber() < Edelsteine.ChanceWare * faktor then
+		Beute.wareFallenLassen(position, player, infos.Stufe)
 	end
 	-- Währung: Bosse würfeln mehrmals
 	local wuerfe = if infos.Boss then Waehrung.BossWuerfe else 1

@@ -27,3 +27,13 @@ Würfelt tausende Items, wendet alle Währungen zufällig an und prüft die Rege
 python3 tests/handwerk_buendeln.py . > /tmp/handwerk.luau
 luau /tmp/handwerk.luau
 ```
+
+## Runensteine, Verstärkungen und Fassungen
+
+Rechnet jeden Skill mit jeder passenden Verstärkung auf Stufe 1, 10 und 20 durch und prüft die Regeln
+(Schleifen, Stufe erhöhen, Fassungsmeißel, Qualität, Familien, alte Spielstände, Drop-Würfel).
+
+```
+python3 tests/buendeln.py . tests/test_edelsteine.luau > /tmp/edel.luau
+luau /tmp/edel.luau
+```
