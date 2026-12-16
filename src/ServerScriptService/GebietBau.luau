@@ -931,7 +931,24 @@ function GebietBau.bauen(nummer, L)
 	table.insert(tor, block({ Name = "Nebeltor", Size = Vector3.new(TRICHTER_BREITE + 4, 12, 1.5), CFrame = torCF, Color = Color3.fromRGB(190, 190, 210), Material = Enum.Material.ForceField, Transparency = 1, CanCollide = false }, ordner))
 	Bauhelfer.schild(tor[1], L.Boss.Name, 8)
 
+	-- KARTE für die Kartenansicht (Tab): nur Grundriss in Weltkoordinaten (x/z), siehe Gebietskarte.client.luau
+	local karte = { orte = {}, wege = {}, punkte = {}, arena = { x = arenaMitte.X, z = arenaMitte.Z, r = ARENA_RADIUS } }
+	for _, ort in orte do
+		table.insert(karte.orte, { x = ort.pos.X, z = ort.pos.Z, r = ort.r, art = ort.art })
+	end
+	for _, w in wege do
+		table.insert(karte.wege, { ax = w.a.pos.X, az = w.a.pos.Z, bx = w.b.pos.X, bz = w.b.pos.Z, b = w.breite, art = w.art })
+	end
+	table.insert(karte.punkte, { x = start.pos.X, z = start.pos.Z, art = "Wegpunkt" })
+	for _, k in kontrollpunkte do
+		table.insert(karte.punkte, { x = k.zone.X, z = k.zone.Z, art = "Kontrollpunkt", nr = k.nr })
+	end
+	for _, sz in schaetze do
+		table.insert(karte.punkte, { x = sz.pos.X, z = sz.pos.Z, art = sz.art })
+	end
+
 	return {
+		karte = karte,
 		ordner = ordner,
 		start = start.pos + Vector3.new(0, 3.5, 0),
 		startRichtung = ((wege[1].b.pos - start.pos) * Vector3.new(1, 0, 1)).Unit,

@@ -31,7 +31,7 @@ Karte, Gebäude und Objekte kannst du weiterhin ganz normal in Roblox Studio bau
 ## Steuerung im Spiel
 
 Linke/rechte Maustaste und Q, E, R, F = Skills · Leertaste = Rolle · 1/2 = Tränke · T = zurück in die Lobby ·
-I = Inventar · G = Fertigkeiten · P = Passivbaum · N = Weltkarte · F = Händler/Truhe/Amboss/Wegpunkt in der Lobby · Alt = Beute-Namen · Esc = Fenster zu.
+I = Inventar · G = Fertigkeiten · P = Passivbaum · N = Weltkarte · Tab = Gebietskarte (im Gebiet) · F = Händler/Truhe/Amboss/Wegpunkt in der Lobby · Alt = Beute-Namen · Esc = Fenster zu.
 Mehr dazu in `ideen/konzept.md`.
 
 ## Rojo mit Roblox Studio verbinden (einmalig)
