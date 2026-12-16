@@ -198,6 +198,7 @@ end)
 
 ---------------------------------------------------------------------
 -- INVENTAR (Taste I oder Knopf unter dem Shop, nur in der Lobby)
+-- Schließen: nochmal I, der Knopf, das X oben rechts oder Esc
 ---------------------------------------------------------------------
 
 local UserInputService = game:GetService("UserInputService")
@@ -366,10 +367,27 @@ local function inventarUmschalten()
 end
 
 inventarKnopf.Activated:Connect(inventarUmschalten)
+
+-- Schließen-Knopf (X) oben rechts im Fenster
+local schliessen = Instance.new("TextButton")
+schliessen.Size = UDim2.fromOffset(32, 32)
+schliessen.Position = UDim2.new(1, -40, 0, 6)
+schliessen.BackgroundColor3 = Color3.fromRGB(110, 40, 30)
+schliessen.Font = Enum.Font.GothamBold
+schliessen.TextSize = 18
+schliessen.TextColor3 = Color3.new(1, 1, 1)
+schliessen.Text = "X"
+schliessen.Parent = fenster
+rundeEcken(schliessen, 6)
+schliessen.Activated:Connect(function()
+	fenster.Visible = false
+end)
 UserInputService.InputBegan:Connect(function(eingabe, schonBenutzt)
 	-- "schonBenutzt" ist true, wenn man z. B. gerade im Chat tippt
 	if not schonBenutzt and eingabe.KeyCode == Enum.KeyCode.I then
 		inventarUmschalten()
+	elseif eingabe.KeyCode == Enum.KeyCode.Escape and fenster.Visible then
+		fenster.Visible = false -- Esc schließt das Inventar auch
 	end
 end)
 
