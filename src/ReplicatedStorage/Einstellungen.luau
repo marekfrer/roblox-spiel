@@ -180,6 +180,13 @@ local Einstellungen = {
 	BossGoldFaktor = 15,
 	BossGroesse = 2.4,
 	BossErschoepft = 1.6, -- nach großen Angriffen so lange verwundbar (+30 % Schaden)
+	-- BOSSKÄMPFE (Ablauf und Angriffe je Boss: ReplicatedStorage/BossDaten.luau, Steuerung: Bosse.luau)
+	BossIntro = 3.2, -- so lange zeigt die Kamera den Boss mit Namen, bevor der Kampf losgeht
+	BossWutStandard = 180, -- nach so vielen Sekunden gerät ein Boss in RASEREI (schneller, härter)
+	BossWutSchaden = 1.5, -- Schaden in Raserei (mal)
+	BossEinzigartigChance = 0.4, -- Chance auf ein einzigartiges Boss-Item (der erste Sieg pro Boss bringt immer eins)
+	KonterDauer = 4, -- Wer mit der Rolle durch einen Angriff rollt, macht so lange mehr Schaden …
+	KonterBonus = 0.25, -- … nämlich 25 % mehr
 
 	---------------------------------------------------------------------
 	-- GEBIETE ALS LANDSCHAFT (Plan: ideen/level-masterprompt-2.md)

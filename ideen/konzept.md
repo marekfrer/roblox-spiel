@@ -256,3 +256,7 @@ Nach Mareks Referenzvideo (rote Glühbögen, Bodenbruch in X-Form), komplett sel
 Nach Mareks Wunsch enger an der Genre-Vorlage (eigene Namen und Grafik, nichts übernommen):
 - **Weltkarte (N, Wegpunkt-Stein in der Stadt):** gemalte Landschaft aus Frames, Reiter für Akte (Akt II/III/Endspiel noch verschlossen), grüne Wegpunkt-Medaillons, rote Boss-Zeichen, gestrichelte Goldwege, Nebel über gesperrten Gebieten, Raute „Du bist hier“. Klick reist (Remote `Reisen`), die Portale bleiben zusätzlich.
 - **Passivbaum als Netz:** Herzkreis mit Startpunkten, 12 Speichen, 2 runde Querwege, 36 Knotengruppen (Kreis aus kleinen Knoten, innen 1–3 bedeutende Knoten), Regelknoten außen. Alte Spielstände bekommen ihre Punkte zurück.
+
+## Bosskämpfe (16.12.)
+Plan und Ablauf: `ideen/boss-masterprompt.md`. Daten je Boss: `ReplicatedStorage/BossDaten.luau`, Steuerung: `Bosse.luau`,
+Anzeige (Intro, Boss-Leiste oben): `Bosskampf.client.luau`, einzigartige Beute: `BossBeute.luau`.

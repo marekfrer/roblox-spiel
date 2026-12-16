@@ -65,6 +65,15 @@ function Kampf.treffen(player, monster, skill, info)
 		return 0
 	end
 
+	-- Bosse sind während Intro und Phasenwechsel kurz unverwundbar (Bosse.luau)
+	if (monster:GetAttribute("Unverwundbar") or 0) > jetzt() then
+		if os.clock() - (monster:GetAttribute("ImmunHinweis") or 0) > 0.6 then
+			monster:SetAttribute("ImmunHinweis", os.clock())
+			Effekte.hinweis(wurzel, "Unverwundbar", Color3.fromRGB(200, 200, 220))
+		end
+		return 0
+	end
+
 	local grund = w(player, "Schaden", Einstellungen.SchwertSchaden) * skill.Faktor * (info.Faktor or 1)
 	local istNahkampf = Skills.hatTag(skill, "Nahkampf")
 	local istGeschoss = Skills.hatTag(skill, "Geschoss")
@@ -92,6 +101,10 @@ function Kampf.treffen(player, monster, skill, info)
 	local mehr = skill.MehrFaktor * (1 + w(player, "MehrSchaden") / 100)
 	if Kampf.kriegsrufAktiv(player) then
 		mehr *= 1.25
+	end
+	-- KONTER: Wer einem Angriff mit der Rolle ausgewichen ist, macht kurz mehr Schaden
+	if (player:GetAttribute("KonterBis") or 0) > jetzt() then
+		mehr *= 1 + Einstellungen.KonterBonus
 	end
 
 	-- 4. Kritischer Treffer?
@@ -210,7 +223,7 @@ end
 
 ---------------------------------------------------------------------
 -- EIN MONSTER TRIFFT EINEN SPIELER
--- art = "Angriff" (kann ausgewichen werden) oder "Flaeche" (Bodenflächen, Explosionen)
+-- art = "Angriff" (kann ausgewichen werden), "Flaeche" (Bodenwarnungen, Explosionen) oder "Dauer" (brennender Boden)
 -- element = "Koerper", "Glut", "Frost" oder "Sturm"
 -- Gibt den echten Schaden zurück (0 = nichts passiert).
 ---------------------------------------------------------------------
@@ -225,10 +238,18 @@ function Kampf.spielerTreffen(player, schaden, element, art)
 		return 0
 	end
 	if (player:GetAttribute("UnverwundbarBis") or 0) > jetzt() then
+		-- Mitten durch einen Angriff gerollt: Das lohnt sich! Kurzer Schadensbonus ("Konter").
+		-- (Nicht bei Flächen, die nur langsam brennen: art = "Dauer")
+		if art ~= "Dauer" then
+			if (player:GetAttribute("KonterBis") or 0) < jetzt() + Einstellungen.KonterDauer - 0.5 then
+				Effekte.hinweis(wurzel, "Ausgewichen!", Color3.fromRGB(150, 230, 150))
+			end
+			player:SetAttribute("KonterBis", jetzt() + Einstellungen.KonterDauer)
+		end
 		return 0
 	end
 	-- Ausweichen (nur gegen Angriffe, nicht gegen Flächen)
-	if art ~= "Flaeche" and math.random() * 100 < w(player, "Ausweichen") then
+	if art == "Angriff" and math.random() * 100 < w(player, "Ausweichen") then
 		Effekte.hinweis(wurzel, "Ausgewichen", Color3.fromRGB(150, 230, 150))
 		return 0
 	end

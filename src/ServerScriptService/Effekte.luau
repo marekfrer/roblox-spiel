@@ -209,6 +209,139 @@ function Effekte.warnung(cframe, form, groesse, dauer)
 	end
 end
 
+---------------------------------------------------------------------
+-- WEITERE BODENWARNUNGEN FÜR BOSSE: Kegel (Fächer vor dem Boss) und Ring (Donut)
+---------------------------------------------------------------------
+-- Ein flaches Dreieck aus zwei Keilen (WedgePart). a, b, c = Eckpunkte am Boden.
+-- (Bekannter Roblox-Trick: Jedes Dreieck lässt sich aus zwei rechtwinkligen Keilen legen.)
+local function dreieck(a, b, c, farbe, transparenz)
+	local teile = {}
+	local ab, ac, bc = b - a, c - a, c - b
+	local abd, acd, bcd = ab:Dot(ab), ac:Dot(ac), bc:Dot(bc)
+	-- a soll gegenüber der längsten Seite liegen
+	if abd > acd and abd > bcd then
+		c, a = a, c
+	elseif acd > bcd and acd > abd then
+		a, b = b, a
+	end
+	ab, ac, bc = b - a, c - a, c - b
+	if ac:Cross(ab).Magnitude < 1e-4 then
+		return teile -- entartetes Dreieck (alle Punkte auf einer Linie)
+	end
+	local rechts = ac:Cross(ab).Unit
+	local oben = bc:Cross(rechts).Unit
+	local hinten = bc.Unit
+	local hoehe = math.abs(ab:Dot(oben))
+	for i, daten in { { (a + b) / 2, rechts, hinten, math.abs(ab:Dot(hinten)) }, { (a + c) / 2, -rechts, -hinten, math.abs(ac:Dot(hinten)) } } do
+		local keil = Instance.new("WedgePart")
+		keil.Anchored = true
+		keil.CanCollide = false
+		keil.CanQuery = false
+		keil.CanTouch = false
+		keil.Material = Enum.Material.Neon
+		keil.Color = farbe
+		keil.Transparency = transparenz
+		keil.Size = Vector3.new(0.12, hoehe, daten[4])
+		keil.CFrame = CFrame.fromMatrix(daten[1], daten[2], oben, daten[3])
+		keil.Parent = ordner
+		teile[i] = keil
+	end
+	return teile
+end
+
+-- Blendet eine Liste von Teilen von unsichtbar bis "ziel" ein (die Füllung der Warnung)
+local function einblenden(teile, dauer, ziel)
+	for _, teil in teile do
+		local echt = teil.Transparency
+		teil.Transparency = 1
+		TweenService:Create(teil, TweenInfo.new(dauer, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Transparency = ziel or echt }):Play()
+		Debris:AddItem(teil, dauer + 0.05)
+	end
+end
+
+-- KEGEL: spitze = Punkt am Boden, richtung = wohin der Fächer zeigt, radius, winkel in Grad
+function Effekte.warnungKegel(spitze, richtung, radius, winkel, dauer)
+	local flach = Vector3.new(richtung.X, 0, richtung.Z)
+	if flach.Magnitude < 0.01 then
+		flach = Vector3.new(0, 0, -1)
+	end
+	local basis = CFrame.lookAt(spitze, spitze + flach)
+	local stuecke = math.max(3, math.ceil(winkel / 15))
+	local umriss, fuellung = {}, {}
+	local hoch = Vector3.new(0, 0.12, 0)
+	for i = 0, stuecke - 1 do
+		local w1 = math.rad(-winkel / 2 + winkel * i / stuecke)
+		local w2 = math.rad(-winkel / 2 + winkel * (i + 1) / stuecke)
+		local p1 = (basis * CFrame.Angles(0, w1, 0) * CFrame.new(0, 0, -radius)).Position
+		local p2 = (basis * CFrame.Angles(0, w2, 0) * CFrame.new(0, 0, -radius)).Position
+		for _, t in dreieck(spitze + hoch, p1 + hoch, p2 + hoch, Color3.fromRGB(200, 30, 20), 0.65) do
+			table.insert(umriss, t)
+		end
+		for _, t in dreieck(spitze + hoch * 1.5, p1 + hoch * 1.5, p2 + hoch * 1.5, Color3.fromRGB(255, 80, 40), 0.4) do
+			table.insert(fuellung, t)
+		end
+	end
+	for _, t in umriss do
+		Debris:AddItem(t, dauer + 0.05)
+	end
+	einblenden(fuellung, dauer)
+end
+
+-- RING ("Donut"): sicher ist nur die Mitte (innen) und alles außerhalb von aussen
+function Effekte.warnungRing(mitte, innen, aussen, dauer)
+	local stuecke = math.clamp(math.floor(aussen * 0.9), 16, 40)
+	local breite = aussen - innen
+	local radius = (aussen + innen) / 2
+	local laenge = 2 * math.pi * aussen / stuecke + 0.3
+	local umriss, fuellung = {}, {}
+	for i = 1, stuecke do
+		local w = i / stuecke * math.pi * 2
+		local stelle = mitte + Vector3.new(math.cos(w), 0, math.sin(w)) * radius
+		for nr, angaben in { { 0.08, Color3.fromRGB(200, 30, 20), 0.65 }, { 0.14, Color3.fromRGB(255, 80, 40), 0.42 } } do
+			local teil = Instance.new("Part")
+			teil.Anchored = true
+			teil.CanCollide = false
+			teil.CanQuery = false
+			teil.CanTouch = false
+			teil.Material = Enum.Material.Neon
+			teil.Color = angaben[2]
+			teil.Transparency = angaben[3]
+			-- Innen etwas schmaler als außen: wir nehmen die mittlere Länge (reicht zum Lesen)
+			teil.Size = Vector3.new(breite, 0.12, laenge * radius / aussen)
+			teil.CFrame = CFrame.lookAt(stelle + Vector3.new(0, angaben[1], 0), mitte + Vector3.new(0, angaben[1], 0)) * CFrame.Angles(0, math.rad(90), 0)
+			teil.Parent = ordner
+			table.insert(if nr == 1 then umriss else fuellung, teil)
+		end
+	end
+	for _, t in umriss do
+		Debris:AddItem(t, dauer + 0.05)
+	end
+	einblenden(fuellung, dauer)
+end
+
+-- METEOR: eine glühende Kugel fällt in "dauer" Sekunden vom Himmel auf "ziel"
+function Effekte.meteor(ziel, dauer, farbe, groesse)
+	local kugel = Instance.new("Part")
+	kugel.Shape = Enum.PartType.Ball
+	kugel.Size = Vector3.one * (groesse or 3)
+	kugel.Material = Enum.Material.Neon
+	kugel.Color = farbe
+	kugel.Anchored = true
+	kugel.CanCollide = false
+	kugel.CanQuery = false
+	kugel.CanTouch = false
+	kugel.CFrame = CFrame.new(ziel + Vector3.new(8, 60, 4))
+	kugel.Parent = ordner
+	local licht = Instance.new("PointLight")
+	licht.Color = farbe
+	licht.Range = 16
+	licht.Brightness = 3
+	licht.Parent = kugel
+	Effekte.geschossSchmuck(kugel, farbe, "Glut")
+	TweenService:Create(kugel, TweenInfo.new(dauer, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { CFrame = CFrame.new(ziel) }):Play()
+	Debris:AddItem(kugel, dauer)
+end
+
 -- FLÄCHE AM BODEN: brennender Boden (Glut), Eisfläche (Frost) …
 -- Gibt das Teil zurück, damit der Aufrufer prüfen kann, wer darin steht.
 function Effekte.bodenFlaeche(cframe, groesse, element, dauer)

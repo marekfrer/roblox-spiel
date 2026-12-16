@@ -189,6 +189,7 @@ local WIRKUNGEN = {
 	{ Attribut = "TrankLebenBis", Name = "Heilung", Farbe = Color3.fromRGB(220, 50, 50), Gut = true },
 	{ Attribut = "TrankManaBis", Name = "Mana", Farbe = Color3.fromRGB(70, 110, 240), Gut = true },
 	{ Attribut = "UnverwundbarBis", Name = "Schatten", Farbe = Color3.fromRGB(150, 120, 200), Gut = true },
+	{ Attribut = "KonterBis", Name = "Konter", Farbe = Color3.fromRGB(150, 230, 150), Gut = true },
 	{ Attribut = "UnterkuehltBis", Name = "Unterkühlt", Farbe = Color3.fromRGB(127, 227, 240) },
 	{ Attribut = "BrenntBis", Name = "Brennt", Farbe = Color3.fromRGB(255, 120, 30) },
 }
@@ -457,7 +458,8 @@ RunService.RenderStepped:Connect(function()
 	if imLevel then
 		local boss = bossInDerNaehe()
 		if boss then
-			zielZeigen(boss, true)
+			-- Bosse haben ihre eigene große Leiste oben (Bosskampf.client.luau)
+			ziel.Visible = false
 		else
 			local m = monsterImVisier()
 			if m then

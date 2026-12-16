@@ -137,7 +137,7 @@ task.spawn(function()
 				for _, s in spielerListe() do
 					local hoehe = s.wurzel.Position.Y - f.teil.Position.Y
 					if hoehe > -2 and hoehe < 6 and Effekte.inFlaeche(f.teil, s.wurzel.Position) then
-						Kampf.spielerTreffen(s.player, f.schaden, f.element, "Flaeche")
+						Kampf.spielerTreffen(s.player, f.schaden, f.element, "Dauer")
 					end
 				end
 			end
@@ -185,6 +185,48 @@ function Gefahren.linienAngriff(start, richtung, breite, laenge, dauer, schaden,
 	end
 	-- Felsbrocken, die nacheinander entlang der Linie aus dem Boden brechen (baut jedes Gerät selbst)
 	Effekte.linie(cframe, breite, laenge, element)
+end
+
+-- Kegel (Fächer) vor einem Punkt: radius und winkel (Grad). Wartet bis zum Einschlag.
+function Gefahren.kegelAngriff(spitze, richtung, radius, winkel, dauer, schaden, element, istLebendig)
+	local flach = Vector3.new(richtung.X, 0, richtung.Z)
+	flach = if flach.Magnitude > 0.01 then flach.Unit else Vector3.new(0, 0, -1)
+	Effekte.warnungKegel(spitze, flach, radius, winkel, dauer)
+	task.wait(dauer)
+	if istLebendig and not istLebendig() then
+		return
+	end
+	local halb = math.cos(math.rad(winkel / 2))
+	for _, s in spielerListe() do
+		local d = s.wurzel.Position - spitze
+		local dFlach = Vector3.new(d.X, 0, d.Z)
+		if math.abs(d.Y) < 8 and dFlach.Magnitude <= radius and (dFlach.Magnitude < 1.5 or dFlach.Unit:Dot(flach) >= halb) then
+			Kampf.spielerTreffen(s.player, schaden, element, "Flaeche")
+		end
+	end
+	local farbe = ELEMENT_FARBE[element or "Koerper"]
+	Effekte.einschlag(spitze + flach * radius * 0.55 + Vector3.new(0, 0.2, 0), radius * 0.45, farbe, element)
+end
+
+-- Ring ("Donut"): trifft alle zwischen innen und aussen. Wartet bis zum Einschlag.
+function Gefahren.ringAngriff(mitte, innen, aussen, dauer, schaden, element, istLebendig)
+	if innen < 1 then
+		Effekte.warnung(CFrame.new(mitte), "Kreis", aussen, dauer) -- ohne Loch = einfacher Kreis
+	else
+		Effekte.warnungRing(mitte, innen, aussen, dauer)
+	end
+	task.wait(dauer)
+	if istLebendig and not istLebendig() then
+		return
+	end
+	for _, s in spielerListe() do
+		local d = s.wurzel.Position - mitte
+		local abstand = Vector3.new(d.X, 0, d.Z).Magnitude
+		if math.abs(d.Y) < 8 and abstand >= innen and abstand <= aussen then
+			Kampf.spielerTreffen(s.player, schaden, element, "Flaeche")
+		end
+	end
+	Effekte.ring(mitte + Vector3.new(0, 0.3, 0), aussen, ELEMENT_FARBE[element or "Koerper"])
 end
 
 return Gefahren
