@@ -2,7 +2,7 @@
 -- Verschönert die Lobby im düsteren Fantasy-Stil:
 -- Steinplatz, Lagerfeuer in der Mitte, Feuerschalen, Ruinensäulen,
 -- tote Bäume, ein Händlerstand und Banner neben den Portalen.
--- (Startpunkt und Portale baut Level.server.luau.)
+-- (Startpunkt und Portale baut Gebiete.server.luau.)
 --
 -- Grundriss (von oben, Norden = Portale):
 --   Banner  Portal1  Portal2  Portal3  Banner       z = -33
@@ -272,13 +272,21 @@ do
 	licht.Parent = laterne
 	licht:AddTag("Flackern")
 
-	Bauhelfer.schild(laterne, "Händler\n(Shop links am Bildschirm)", 4)
+	Bauhelfer.schild(laterne, "Händler", 4)
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.Name = "HaendlerPrompt"
+	prompt.ActionText = "Handeln"
+	prompt.ObjectText = "Händler"
+	prompt.KeyboardKeyCode = Enum.KeyCode.F
+	prompt.MaxActivationDistance = 12
+	prompt.RequiresLineOfSight = false
+	prompt.Parent = stand:FindFirstChild("Tisch")
 end
 
 ---------------------------------------------------------------------
 -- BANNER NEBEN DEN PORTALEN
 ---------------------------------------------------------------------
-for _, x in { -33, 33 } do
+for _, x in { -36, 36 } do
 	local stange = block({
 		Name = "Bannerstange",
 		Size = Vector3.new(0.5, 14, 0.5),
@@ -303,4 +311,76 @@ for _, x in { -33, 33 } do
 		Material = Enum.Material.Metal,
 		CanCollide = false,
 	}, deko)
+end
+
+---------------------------------------------------------------------
+-- LAGER: Truhe, Amboss, Zelte und Palisade (rechts)
+-- Truhe und Amboss haben ein "ProximityPrompt": Wer davorsteht, sieht "E drücken".
+-- Das Fenster öffnet dann das Gerät (Truhe.client.luau, Handwerk.client.luau).
+---------------------------------------------------------------------
+local function prompt(teil, name, text, objekt)
+	local p = Instance.new("ProximityPrompt")
+	p.Name = name
+	p.ActionText = text
+	p.ObjectText = objekt
+	p.KeyboardKeyCode = Enum.KeyCode.F
+	p.MaxActivationDistance = 10
+	p.RequiresLineOfSight = false
+	p.Parent = teil
+	return p
+end
+
+do
+	-- Truhe: eine große beschlagene Holzkiste
+	local truhe = Instance.new("Model")
+	truhe.Name = "Truhe"
+	truhe.Parent = deko
+	local mitte = Vector3.new(27, BODEN, -6)
+	local kiste = block({ Name = "Kiste", Size = Vector3.new(4, 2.4, 2.6), Position = mitte + Vector3.new(0, 1.2, 0), Color = HOLZ, Material = Enum.Material.WoodPlanks }, truhe)
+	block({ Name = "Deckel", Size = Vector3.new(4.2, 0.6, 2.8), Position = mitte + Vector3.new(0, 2.7, 0), Color = HOLZ:Lerp(Color3.new(0, 0, 0), 0.2), Material = Enum.Material.WoodPlanks }, truhe)
+	for _, x in { -1.6, 1.6 } do
+		block({ Name = "Beschlag", Size = Vector3.new(0.3, 3.1, 2.9), Position = mitte + Vector3.new(x, 1.5, 0), Color = METALL, Material = Enum.Material.CorrodedMetal }, truhe)
+	end
+	block({ Name = "Schloss", Size = Vector3.new(0.6, 0.7, 0.2), Position = mitte + Vector3.new(0, 2.2, -1.4), Color = Color3.fromRGB(190, 150, 60), Material = Enum.Material.Metal }, truhe)
+	prompt(kiste, "TruhePrompt", "Öffnen", "Truhe")
+	Bauhelfer.schild(kiste, "Truhe", 3)
+
+	-- Amboss mit Esse (Glut) daneben
+	local schmiede = Instance.new("Model")
+	schmiede.Name = "Amboss"
+	schmiede.Parent = deko
+	local m2 = Vector3.new(27, BODEN, 6)
+	block({ Name = "Klotz", Size = Vector3.new(2, 2, 2), Position = m2 + Vector3.new(0, 1, 0), Color = Color3.fromRGB(70, 50, 35), Material = Enum.Material.Wood }, schmiede)
+	local amboss = block({ Name = "AmbossKopf", Size = Vector3.new(3.4, 1, 1.4), Position = m2 + Vector3.new(0, 2.5, 0), Color = METALL, Material = Enum.Material.Metal }, schmiede)
+	block({ Name = "Horn", Shape = Enum.PartType.Cylinder, Size = Vector3.new(1.4, 0.8, 0.8), Position = m2 + Vector3.new(2.3, 2.6, 0), Color = METALL, Material = Enum.Material.Metal }, schmiede)
+	local esse = block({ Name = "Esse", Size = Vector3.new(3, 2.5, 3), Position = m2 + Vector3.new(0, 1.25, 4), Color = STEIN_DUNKEL, Material = Enum.Material.Brick }, schmiede)
+	local glut = block({ Name = "Glut", Size = Vector3.new(2.2, 0.3, 2.2), Position = m2 + Vector3.new(0, 2.6, 4), Color = Color3.fromRGB(255, 110, 30), Material = Enum.Material.Neon, CanCollide = false }, schmiede)
+	Bauhelfer.feuer(glut, 2)
+	prompt(amboss, "AmbossPrompt", "Schmieden", "Amboss")
+	Bauhelfer.schild(esse, "Amboss", 5)
+
+	-- Zwei Zelte hinter dem Lager
+	local function zelt(pos, drehung, farbe)
+		local cf = CFrame.new(pos) * CFrame.Angles(0, drehung, 0)
+		for _, seite in { -1, 1 } do
+			block({
+				Name = "Zeltplane", Size = Vector3.new(0.3, 7, 8),
+				CFrame = cf * CFrame.new(seite * 2.4, 3, 0) * CFrame.Angles(0, 0, math.rad(seite * 35)),
+				Color = farbe, Material = Enum.Material.Fabric,
+			}, deko)
+		end
+		block({ Name = "Zeltstange", Size = Vector3.new(0.3, 6, 0.3), CFrame = cf * CFrame.new(0, 3, 4), Color = HOLZ, Material = Enum.Material.Wood }, deko)
+	end
+	zelt(Vector3.new(30, BODEN, 20), math.rad(-20), Color3.fromRGB(90, 75, 55))
+	zelt(Vector3.new(-30, BODEN, 20), math.rad(20), Color3.fromRGB(70, 40, 35))
+
+	-- Palisade hinten: angespitzte Pfähle
+	for x = -40, 40, 2 do
+		local h = zufall:NextNumber(5, 7)
+		block({
+			Name = "Pfahl", Size = Vector3.new(1.4, h, 1.4),
+			CFrame = CFrame.new(x, BODEN + h / 2, 34) * CFrame.Angles(zufall:NextNumber(-0.06, 0.06), 0, zufall:NextNumber(-0.06, 0.06)),
+			Color = HOLZ:Lerp(Color3.new(0, 0, 0), zufall:NextNumber(0, 0.3)), Material = Enum.Material.Wood,
+		}, deko)
+	end
 end

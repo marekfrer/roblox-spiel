@@ -51,30 +51,46 @@ Level geschafft?  →  nächstes Level wird freigeschaltet
 
 ## Stand der Umsetzung
 
-Alle Aufgaben 1–11 und die Blöcke A–J (siehe unten) sind gebaut (16.12.). Wo was steckt:
+Alle Aufgaben 1–11 und die Blöcke A–R (siehe unten) sind gebaut (Stand 16.12., noch nicht in Studio getestet).
+Wo was steckt:
 
 | Datei | Was sie macht |
 |---|---|
-| `src/ReplicatedStorage/Einstellungen.luau` | Alle Zahlen (Schaden, Preise, Monster pro Level). Hier wird feingetunt. |
-| `src/ReplicatedStorage/Upgrades.luau` | Rechnet Preise und Upgrade-Werte aus. |
-| `src/ServerScriptService/Spielerdaten.server.luau` | Gold, Upgrade-Stufen, freigeschaltete Level, Speichern/Laden. |
-| `src/ServerScriptService/Level.server.luau` | Baut Lobby, Portale und Arenen, steuert Wellen, Sieg und Tod. |
-| `src/ServerScriptService/MonsterBauer.luau` | Bauplan für Monster: laufen, angreifen, Gold geben. |
-| `src/ServerScriptService/Schwert.server.luau` | Schwert, Treffer, Schwert wächst mit Upgrades. |
-| `src/ServerScriptService/Shop.server.luau` | Prüft Käufe auf dem Server. |
-| `src/ServerScriptService/Effekte.luau` | Schadenszahlen und Funkeln. |
-| `src/StarterPlayer/StarterPlayerScripts/Oberflaeche.client.luau` | Shop-Knöpfe, Nachrichten, Jubel beim Kauf, Inventar-Fenster, Boss-Lebensbalken. |
-| `src/ServerScriptService/Kampf.luau` | Gemeinsame Kampfregeln: Schaden berechnen, Treffer, Rückstoß. |
-| `src/ServerScriptService/Beute.luau` + `src/ReplicatedStorage/Inventar.luau` | Waffen mit Seltenheit erzeugen, fallen lassen, Inventar lesen/schreiben. |
-| `src/ServerScriptService/Faehigkeiten.server.luau` | Wirbelschlag und Heiltrank (Server-Seite). |
-| `src/ServerScriptService/Stimmung.server.luau` | Licht, Dunst und Farben (düstere Abendstimmung). |
-| `src/ServerScriptService/LobbyDeko.server.luau` + `Bauhelfer.luau` | Lobby-Deko: Lagerfeuer, Ruinen, Händlerstand, Banner. |
-| `src/StarterPlayer/StarterPlayerScripts/Kamera.client.luau` | Kamera über der Schulter, Figur schaut in Kamerarichtung. |
-| `src/StarterPlayer/StarterPlayerScripts/Leiste.client.luau` | Fähigkeiten-Leiste (Q, E, R) und Sprung. |
-| `src/ReplicatedStorage/Werte.luau`, `Items.luau`, `Passivbaum.luau`, `UiStil.luau` | Charakterwerte, Item-Eigenschaften, Passivbaum-Layout, gemeinsamer UI-Stil. |
-| `src/ServerScriptService/Charakter.luau` | Werte anwenden, Erfahrung und Stufenaufstieg. |
-| `.../Kugeln.client.luau`, `Inventar.client.luau`, `Passivbaum.client.luau`, `Klassenwahl.client.luau` | Lebens-/Manakugel, Inventar, Passivbaum-Fenster, Klassenwahl. |
-| `.../SchwertAnimation.client.luau`, `MonsterAnimation.client.luau`, `Lobby.client.luau`, `Beute.client.luau` | Animationen: Schwung, Monster, Portale, flackernde Feuer, schwebende Beute. |
+| `src/ReplicatedStorage/Einstellungen.luau` | Alle Zahlen: Klassen, Zustände, Tränke, Rolle, Drop-Chancen, die 4 Gebiete (Monster, Boss, Aussehen, Licht). Hier wird feingetunt. |
+| `src/ReplicatedStorage/Skills.luau` | Alle Skills (Runensteine) und Verstärkungen, Skill-Werte je Stufe. |
+| `src/ReplicatedStorage/Items.luau` | Ausrüstungsplätze, Grundtypen, Eigenschaften (Vorsilben/Nachsilben), Handwerks-Materialien. |
+| `src/ReplicatedStorage/Werte.luau` | Rechnet alle Charakterwerte zusammen (Klasse, Attribute, Items, Passivbaum, Regelknoten). |
+| `src/ReplicatedStorage/Passivbaum.luau` | Aufbau des Passivbaums (~180 Knoten, 6 Bereiche, 6 Regelknoten, 4 Startpunkte). |
+| `src/ReplicatedStorage/Inventar.luau`, `UiStil.luau`, `Upgrades.luau` | Spielerdaten lesen/schreiben, gemeinsamer Fensterstil, Preise der Ausbildung. |
+| `src/ServerScriptService/Spielerdaten.server.luau` | Laden/Speichern (mit Sitzungssperre und Autosave), Regeneration von Mana, Schild und Leben. |
+| `src/ServerScriptService/Gebiete.server.luau` + `GebietBau.luau` | Lobby-Portale, baut die 4 Gebiete (Weg, Packs, Kontrollpunkte, Boss-Arena), steuert einen Lauf. |
+| `src/ServerScriptService/SkillDienst.server.luau` | Führt Skills aus, Rolle, Tränke, Leiste belegen, Verstärkungen einsetzen. |
+| `src/ServerScriptService/Kampf.luau` + `Zustaende.luau` | Schadensformel, Widerstände, Rüstung, Schild, Brand/Kälte/Schock/Wucht/Gebrochen. |
+| `src/ServerScriptService/MonsterBauer.luau`, `Bosse.luau`, `Gefahren.luau` | Monster mit Rollen und Seltenheit, Boss-Phasen, Geschosse und rote Bodenwarnungen. |
+| `src/ServerScriptService/Beute.luau` + `ItemWuerfel.luau` | Beute würfeln und fallen lassen (Items, Runensteine, Verstärkungen, Materialien, Gold). |
+| `src/ServerScriptService/Shop.server.luau`, `Handwerk.server.luau` | Anlegen, Verkaufen, Klasse, Passivbaum, Händler, Amboss, Truhe (alles vom Server geprüft). |
+| `src/ServerScriptService/Charakter.luau`, `Schwert.server.luau`, `Effekte.luau` | Werte anwenden und Stufenaufstieg, Schwert in der Hand, Funken/Ringe/Warnungen. |
+| `src/ServerScriptService/Stimmung.server.luau`, `LobbyDeko.server.luau`, `Bauhelfer.luau` | Licht der Lobby, Lagerstadt mit Händler, Truhe, Amboss, Zelten. |
+| `.../StarterPlayerScripts/Leiste.client.luau` + `Animationen.luau` | Skill-Leiste mit 6 Plätzen, alle Kampftasten, Bewegungen der Figur. |
+| `.../Kugeln.client.luau`, `Hud.client.luau` | Lebens-/Manakugel mit Schutzschild, Tränke, Erfahrung; Zielanzeige, Boss-Balken, Gebietsname, Wirkungen, Vignette. |
+| `.../Inventar.client.luau`, `ItemAnzeige.luau`, `Truhe.client.luau`, `Handwerk.client.luau`, `Haendler.client.luau` | Inventar mit Figur und Gitter, Item-Infokästen, Truhe, Amboss, Händler. |
+| `.../Fertigkeiten.client.luau`, `Passivbaum.client.luau`, `Klassenwahl.client.luau` | Skills und Verstärkungen verwalten (G), Passivbaum mit Zoom (P), Klassenwahl. |
+| `.../Kamera.client.luau`, `Stimmung.client.luau` | Schulterkamera mit Treffer-Wackeln, Licht je Gebiet und Laterne an der Figur. |
+| `.../MonsterAnimation.client.luau`, `Lobby.client.luau`, `Beute.client.luau`, `Oberflaeche.client.luau` | Monster-Animationen und Zustände, Portale, schwebende Beute (Alt = alle Namen), Nachrichten und Menü. |
+
+### Steuerung (ab dem dritten Ausbau)
+
+| Taste | Was passiert |
+|---|---|
+| Linke / rechte Maustaste | Skill auf Platz 1 / 2 (gedrückt halten = wiederholen) |
+| Q, E, R, F | Skills auf Platz 3 bis 6 |
+| Leertaste | Ausweichrolle (durch Gegner hindurch) |
+| 1 / 2 | Lebenstrank / Manatrank |
+| T | Stadtportal zurück in die Lobby |
+| I / G / P | Inventar / Fertigkeiten / Passivbaum |
+| F (in der Lobby) | Händler, Truhe, Amboss benutzen |
+| Alt (gedrückt) | Namen aller Beute am Boden zeigen |
+| Esc | Alle Fenster schließen |
 
 ## Kleinste spielbare Version (MVP)
 
@@ -140,6 +156,27 @@ Wieder gilt: **eigene Ausgestaltung**, nichts aus einem anderen Spiel übernomme
 
 **Steuerung:** Linksklick = Schwert (Combo) · Rechtsklick oder F = Glutgeschoss · Q = Wirbelschlag · E = Ausweichrolle ·
 R = Heiltrank · I = Inventar · P = Passivbaum (beides in der Lobby) · Esc schließt Fenster.
+
+### Dritter Ausbau (Blöcke K–R, gebaut 16.12.)
+
+Grundlage ist Mareks Design-Vorlage `ideen/vorlage-arpg-prompt.md`. Wir nehmen daraus Spielgefühl, Look,
+HUD-Aufbau, Gegner-Seltenheiten, Loot-Aufbau, Technikregeln und Reihenfolge, bauen aber **eigene Varianten**:
+eigene Namen, Klassen, Bosse und Gebiete, kein Nachbau von Sockel-Verlinkung oder einer Orb-Liste.
+**Abweichung von der Vorlage:** Die Kamera bleibt über der Schulter (Mareks Entscheidung), keine feste Schrägansicht.
+
+| Block | Inhalt | Status |
+|---|---|---|
+| K | **Elemente & Zustände:** Schaden ist Körper, Glut, Frost oder Sturm. Glut setzt in Brand (Schaden über Zeit), Frost verlangsamt und friert bei vollem Balken ein, Sturm lässt Ziele mehr Schaden nehmen. Wucht-Balken: volle Leiste = Monster kurz betäubt, eingefrorene oder betäubte Ziele nehmen Bonusschaden. Widerstände pro Element (max. 75 %). | gebaut |
+| L | **Schutzschild & Tränke:** Schutzschild als zweite Leiste über der Lebenskugel, lädt nach 3 s ohne Treffer wieder auf. Lebenstrank und Manatrank, beide laden durch Kills. Rolle auch auf Leertaste, kürzere Unverwundbarkeit, dafür ohne Abklingzeit, nur kurze Erholung. | gebaut |
+| M | **Eigenes Skill-System „Runensteine“:** Skills droppen als Runensteine und werden frei auf 6 Plätze gelegt (Linksklick, Rechtsklick, Q, E, R, F). Jeder Skill steigt durch Benutzung bis Stufe 10 und schaltet dabei 2 Verstärkungsplätze frei. Verstärkungen sind eigene Drops (z. B. Mehrfachgeschoss, Größerer Radius, Glutfunke, Schnelle Hand), jede pro Charakter nur einmal. Neue Skills: Frostwelle, Sturmlanze, Erdstoß, Klingensprint, Glutwall, Kriegsruf (9 insgesamt, 13 Verstärkungen). | gebaut |
+| N | **Attribute & größerer Baum:** Kraft, Gewandtheit, Geist (Leben, Tempo/Krit, Mana/Schutzschild). Baum wächst auf ~180 Knoten mit Attribut-Knoten, großen Kernknoten und 6 Regelknoten (z. B. „Blutpreis: Skills kosten Leben statt Mana“). Zoomen und Verschieben, goldene Linien. Vierte Klasse: Aschenrufer (Krieger + Glut). | gebaut |
+| O | **Gegner & Bosse:** Packs mit Rollen (Stürmer, Fernkämpfer mit Geschossen, Rufer der Verstärkung holt), Seltenheit weiß/blau/gelb mit Namensgenerator, rote Bodenmarkierungen vor starken Angriffen. Bosse mit 2–3 Phasen, Arena schließt sich, Schadensfenster nach großen Angriffen. | gebaut |
+| P | **Mehr Ausrüstung & Handwerk:** Plätze Handschuhe, Stiefel, Gürtel, Amulett, 2. Ring. Eigenschaften als Vorsilben/Nachsilben mit Stufen nach Gebietsstufe. Eigene Handwerks-Materialien: Funkenstaub (Seltenheit hoch), Wandelsand (neu würfeln), Runenkern (schwächste Eigenschaft ersetzen), Härteöl (Qualität), Zerlegen am Amboss, Truhe in der Lobby. Tooltips im neuen Stil. | gebaut |
+| Q | **Welt & Look:** Lobby wird Lagerstadt, Gebiete als größere Wege statt runder Arenen (Felder, Moor-Friedhof, Höhle, Glutfeste), Kontrollpunkte, Spielerlicht, Nebel, Vignette, Licht auf Geschossen, Bodenzustände (brennender Boden, Eis). Klang bei wertvoller Beute; eigene Sounds je Schadensart kommen später. | gebaut |
+| R | **Feinschliff Kampf & HUD:** Trefferstopp bei schweren Treffern, Monster zucken und zerfallen je nach Element, Skill-Leiste mit 6 Plätzen und Abklinguhr, Leiste des anvisierten Gegners oben mittig, Gebietsname oben rechts, Buff-Symbole oben links. | gebaut |
+
+Reihenfolge: K → L → M → N → O → P → Q → R. Später (nicht in diesem Ausbau): Endgame-Weltkarte mit
+Kartensteinen, Gruppenspiel, Handel, Handy-Steuerung.
 
 ## Später-Liste (bewusst noch nicht)
 

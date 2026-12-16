@@ -51,20 +51,48 @@ local Inventar = require(ReplicatedStorage.Inventar)
 local Items = require(ReplicatedStorage.Items)
 local Passivbaum = require(ReplicatedStorage.Passivbaum)
 local Werte = require(ReplicatedStorage.Werte)
+local Einstellungen = require(ReplicatedStorage.Einstellungen)
 local HttpService = game:GetService("HttpService")
 
 -- Item anlegen: kommt auf den Platz, der zu seiner Art passt (Waffe, Helm, …). Geht überall.
-ReplicatedStorage.Remotes.Ausruesten.OnServerEvent:Connect(function(player, id)
+-- Ringe: "platz" kann "Ring1" oder "Ring2" sein (sonst der freie oder der linke Ringplatz).
+-- Ist id = "" und platz gesetzt, wird der Platz geleert (ablegen).
+ReplicatedStorage.Remotes.Ausruesten.OnServerEvent:Connect(function(player, id, platz)
 	if typeof(id) ~= "string" then
 		return
 	end
-	local item = Inventar.finden(Inventar.lesen(player), id)
-	if item then
-		local ids = Inventar.ausruestungIds(player)
-		ids[item.Typ] = id
-		Inventar.ausruestungSchreiben(player, ids)
-		Effekte.funkeln(player.Character)
+	local ids = Inventar.ausruestungIds(player)
+	if id == "" then
+		if typeof(platz) == "string" and table.find(Items.Plaetze, platz) then
+			ids[platz] = nil
+			Inventar.ausruestungSchreiben(player, ids)
+		end
+		return
 	end
+	local item = Inventar.finden(Inventar.lesen(player), id)
+	if not item then
+		return
+	end
+	local erlaubt = Items.plaetzeFuer(item.Typ)
+	local ziel = if typeof(platz) == "string" and table.find(erlaubt, platz) then platz else nil
+	if not ziel then
+		ziel = erlaubt[1]
+		for _, p in erlaubt do
+			if not ids[p] then
+				ziel = p
+				break
+			end
+		end
+	end
+	-- Schon auf einem anderen Platz angelegt (z. B. anderer Ringplatz)? Dort entfernen.
+	for p, angelegt in ids do
+		if angelegt == id then
+			ids[p] = nil
+		end
+	end
+	ids[ziel] = id
+	Inventar.ausruestungSchreiben(player, ids)
+	Effekte.funkeln(player.Character)
 end)
 
 -- Item verkaufen: gibt Gold, nur in der Lobby
@@ -130,9 +158,52 @@ ReplicatedStorage.Remotes.PassivWaehlen.OnServerEvent:Connect(function(player, i
 	player:SetAttribute("Passiv", HttpService:JSONEncode(liste))
 end)
 
--- Passivbaum zurücksetzen (kostenlos, nur in der Lobby)
+-- Passivbaum zurücksetzen (nur in der Lobby). Kostet etwas Gold pro gewähltem Knoten.
 ReplicatedStorage.Remotes.PassivZuruecksetzen.OnServerEvent:Connect(function(player)
-	if not player:GetAttribute("ImLevel") then
-		player:SetAttribute("Passiv", "[]")
+	if player:GetAttribute("ImLevel") then
+		return
+	end
+	local anzahl = 0
+	for _ in Werte.passiv(player) do
+		anzahl += 1
+	end
+	local preis = anzahl * Einstellungen.UmskillenProKnoten
+	local gold = player:FindFirstChild("leaderstats") and player.leaderstats:FindFirstChild("Gold")
+	if not gold or gold.Value < preis then
+		ReplicatedStorage.Remotes.Nachricht:FireClient(player, "Zurücksetzen kostet " .. preis .. " Gold")
+		return
+	end
+	gold.Value -= preis
+	player:SetAttribute("Passiv", "[]")
+end)
+
+---------------------------------------------------------------------
+-- HÄNDLER: Materialien und Runensteine kaufen (nur in der Lobby)
+---------------------------------------------------------------------
+local Skills = require(ReplicatedStorage.Skills)
+local RUNENSTEIN_PREIS = 150
+
+ReplicatedStorage.Remotes.HaendlerKaufen.OnServerEvent:Connect(function(player, art, name)
+	if player:GetAttribute("ImLevel") or typeof(art) ~= "string" then
+		return
+	end
+	local gold = player:FindFirstChild("leaderstats") and player.leaderstats:FindFirstChild("Gold")
+	if not gold then
+		return
+	end
+	if art == "Material" and typeof(name) == "string" and Items.MaterialPreise[name] then
+		local preis = Items.MaterialPreise[name]
+		if gold.Value >= preis then
+			gold.Value -= preis
+			Inventar.materialAendern(player, name, 1)
+		end
+	elseif art == "Runenstein" and typeof(name) == "string" and Skills.Liste[name] then
+		local skills = Inventar.skills(player)
+		if not skills[name] and gold.Value >= RUNENSTEIN_PREIS then
+			gold.Value -= RUNENSTEIN_PREIS
+			skills[name] = { S = 1, E = 0, V = {} }
+			Inventar.jsonSchreiben(player, "Skills", skills)
+			ReplicatedStorage.Remotes.Nachricht:FireClient(player, "Neuer Skill: " .. Skills.Liste[name].Name .. "!\nLege ihn mit Taste G auf deine Leiste.")
+		end
 	end
 end)

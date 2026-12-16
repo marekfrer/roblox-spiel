@@ -1,111 +1,126 @@
 -- MonsterBauer.luau (ModuleScript)
--- Ein "Baukasten" für Monster. Andere Skripte laden ihn mit require()
--- und rufen MonsterBauer.erstellen(position, levelWerte, ordner) auf, um ein Monster zu bauen.
--- So steht der Bauplan nur an EINER Stelle, auch wenn später viele Monster kommen.
+-- Baut Monster und steuert ihr Verhalten. Andere Skripte rufen
+--   MonsterBauer.erstellen(position, def, ordner)
+-- auf. "def" beschreibt das Monster (siehe Gebiete.server.luau), z. B.
+--   { Name = "Moderling", Rolle = "Stuermer", Leben = 90, Schaden = 9, Tempo = 10, Farbe = ..., Augen = ...,
+--     Element = "Koerper", Stufe = 1, Gold = 4, Elite = nil/2/3, EliteMods = { "Schnell" }, Res = { Frost = 20 } }
 --
--- Ein Monster kann:
---   * Lebenspunkte haben (mit eigenem Namensschild und Lebensbalken über dem Kopf)
---   * auf den nächsten Spieler zulaufen
---   * sichtbar ausholen und dann zuschlagen (wer rechtzeitig weggeht oder rollt, wird nicht getroffen)
---   * als Elite besondere Eigenschaften haben (schnell, zäh, wuchtig, vampirisch, glühend)
---   * beim Sterben dem Spieler, der zuletzt zugeschlagen hat, Gold, Erfahrung und manchmal ein Item geben
+-- ROLLEN (jede Rolle verhält sich anders):
+--   Stuermer      = läuft auf dich zu, holt sichtbar aus und schlägt zu
+--   Schuetze      = hält Abstand und schießt Geschosse (man kann ausweichen)
+--   Rufer         = bleibt hinten und ruft Diener herbei (oder stärkt andere Monster)
+--   Schildtraeger = langsam, blockt Treffer von vorne (von der Seite angreifen oder betäuben!)
+-- SELTENHEIT: normal (weißer Name), magisch (blau, 1–2 Eigenschaften), selten (gelb, eigener Name, 3 Eigenschaften)
+-- ZUSTAND-ABLAUF eines Monsters: Leerlauf → Verfolgen → Ausholen → Angriff → Erholung → Verfolgen …
 
-local CollectionService = game:GetService("CollectionService") -- verteilt "Etiketten" (Tags) an Dinge
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
 local Einstellungen = require(ReplicatedStorage.Einstellungen)
 local Beute = require(script.Parent.Beute)
-local Effekte = require(script.Parent.Effekte)
-local Kampf = require(script.Parent.Kampf)
 local Charakter = require(script.Parent.Charakter)
-
--- Farben der Namen über den Monstern: normal, magisch (blau), selten (gelb), Boss (orange)
-local NAMENSFARBE = {
-	[1] = Color3.fromRGB(230, 225, 215),
-	[2] = Color3.fromRGB(110, 150, 255),
-	[3] = Color3.fromRGB(255, 220, 80),
-	Boss = Color3.fromRGB(255, 130, 40),
-}
+local Effekte = require(script.Parent.Effekte)
+local Gefahren = require(script.Parent.Gefahren)
+local Kampf = require(script.Parent.Kampf)
+local Zustaende = require(script.Parent.Zustaende)
 
 local MonsterBauer = {}
 
--- Sucht den Spieler, dessen Figur dem Punkt "position" am nächsten ist.
--- Gibt nur Spieler zurück, die näher als "maxAbstand" sind (sonst nil).
+local NAMENSFARBE = {
+	[1] = Color3.fromRGB(230, 225, 215),
+	[2] = Color3.fromRGB(120, 150, 255),
+	[3] = Color3.fromRGB(255, 220, 90),
+	Boss = Color3.fromRGB(200, 120, 50),
+}
+
+-- ELITE-EIGENSCHAFTEN: Name → was sie an den Werten ändern (die Wirkung im Kampf steckt weiter unten)
+MonsterBauer.EliteMods = {
+	Schnell = function(d) d.Tempo *= 1.35 end,
+	["Zäh"] = function(d) d.Leben = math.floor(d.Leben * 1.8) end,
+	Wuchtig = function(d) d.Schaden = math.floor(d.Schaden * 1.5) end,
+	Vampirisch = function() end,
+	["Glühend"] = function(d) d.Res = d.Res or {}; d.Res.Glut = (d.Res.Glut or 0) + 30 end,
+	Frostig = function(d) d.Element = "Frost"; d.Res = d.Res or {}; d.Res.Frost = (d.Res.Frost or 0) + 30 end,
+	Schattensprung = function() end,
+	Berstend = function() end,
+	["Verstärkend"] = function() end,
+	Brandspur = function() end,
+}
+MonsterBauer.EliteNamen = { "Schnell", "Zäh", "Wuchtig", "Vampirisch", "Glühend", "Frostig", "Schattensprung", "Berstend", "Verstärkend", "Brandspur" }
+
+local NAME_A = { "Grab", "Moder", "Blut", "Aschen", "Nacht", "Knochen", "Schatten", "Fäulnis" }
+local NAME_B = { "zahn", "fresser", "schlund", "klaue", "wühler", "seele", "schrei", "brut" }
+
+-- Macht aus einer Monster-Beschreibung ein magisches (2) oder seltenes (3) Monster
+function MonsterBauer.eliteMachen(def, stufe)
+	local d = table.clone(def)
+	d.Res = table.clone(def.Res or {})
+	d.Elite = stufe
+	d.EliteMods = {}
+	local frei = table.clone(MonsterBauer.EliteNamen)
+	local anzahl = if stufe == 3 then 3 else math.random(1, 2)
+	for _ = 1, anzahl do
+		local name = table.remove(frei, math.random(1, #frei))
+		table.insert(d.EliteMods, name)
+		MonsterBauer.EliteMods[name](d)
+	end
+	local faktor = if stufe == 3 then 2.6 else 1.6
+	d.Leben = math.floor(d.Leben * faktor)
+	d.Gold = math.floor((d.Gold or 1) * faktor * 1.5)
+	d.ErfahrungFaktor = faktor * 1.5
+	d.BeuteChance = if stufe == 3 then 1 else 0.5
+	d.Anzahl = if stufe == 3 then 2 else 1
+	d.MindestSeltenheit = stufe - 1
+	d.Groesse = (d.Groesse or 1) * (if stufe == 3 then 1.25 else 1.1)
+	if stufe == 3 then
+		d.Name = NAME_A[math.random(#NAME_A)] .. NAME_B[math.random(#NAME_B)] .. ", " .. def.Name
+	end
+	return d
+end
+
+-- Nächster lebender Spieler (Wurzel, Spieler, Abstand) innerhalb von maxAbstand
 local function naechsterSpieler(position, maxAbstand)
-	local bester = nil
-	local besterAbstand = maxAbstand
-	for _, player in Players:GetPlayers() do
-		local figur = player.Character
-		local wurzel = figur and figur:FindFirstChild("HumanoidRootPart")
-		local humanoid = figur and figur:FindFirstChildOfClass("Humanoid")
-		if wurzel and humanoid and humanoid.Health > 0 then
-			local abstand = (wurzel.Position - position).Magnitude
-			if abstand < besterAbstand then
-				bester = wurzel
-				besterAbstand = abstand
-			end
+	local bester, besterSpieler, besterAbstand = nil, nil, maxAbstand
+	for _, s in Gefahren.spielerListe() do
+		local abstand = (s.wurzel.Position - position).Magnitude
+		if abstand < besterAbstand then
+			bester, besterSpieler, besterAbstand = s.wurzel, s.player, abstand
 		end
 	end
-	return bester
+	return bester, besterSpieler, besterAbstand
 end
+MonsterBauer.naechsterSpieler = naechsterSpieler
 
--- Gibt dem Spieler mit dieser UserId Gold (falls er noch im Spiel ist)
-local function goldGeben(userId, menge)
-	local player = userId and Players:GetPlayerByUserId(userId)
-	if not player then
-		return
-	end
-	local leaderstats = player:FindFirstChild("leaderstats")
-	local gold = leaderstats and leaderstats:FindFirstChild("Gold")
-	if gold then
-		gold.Value += menge
-	end
-end
-
--- Baut ein Monster und stellt es an die angegebene Position (auf den Boden).
--- position   = Vector3, wo es stehen soll (Höhe = Oberkante des Bodens)
--- levelWerte = ein Eintrag aus Einstellungen.Level (Leben, Schaden, Farbe … des Monsters)
--- ordner     = wo das Monster in der Welt abgelegt wird (z. B. der Ordner eines Laufs)
-function MonsterBauer.erstellen(position, levelWerte, ordner)
-	local leben = levelWerte.MonsterLeben
-	local schaden = levelWerte.MonsterSchaden
-	local goldBelohnung = levelWerte.GoldProMonster
-	local farbe = levelWerte.MonsterFarbe
-	local g = levelWerte.Groesse or 1 -- Größe: 1 = normal, 2 = doppelt so groß (Boss)
-
-	-- Ein "Model" ist eine Gruppe von Teilen, die zusammengehören
+-- KÖRPER BAUEN ------------------------------------------------------
+local function koerperBauen(def)
+	local g = def.Groesse or 1
+	local farbe = def.Farbe or Color3.fromRGB(110, 70, 55)
 	local monster = Instance.new("Model")
 	monster.Name = "Monster"
 
-	-- Körper: ein Block. Er MUSS "HumanoidRootPart" heißen,
-	-- damit Roblox ihn als Mittelpunkt der Figur erkennt.
 	local koerper = Instance.new("Part")
 	koerper.Name = "HumanoidRootPart"
 	koerper.Size = Vector3.new(3, 4, 2) * g
 	koerper.Color = farbe
-	koerper.Material = Enum.Material.Rock -- rau und düster
-	koerper.Position = position + Vector3.new(0, koerper.Size.Y / 2 + 0.1, 0)
+	koerper.Material = Enum.Material.Rock
+	koerper.CollisionGroup = "Monster"
 	koerper.Parent = monster
 
-	-- Baut ein Körperteil, das mit einem "Gelenk" (Motor6D) am Körper hängt.
-	-- Gelenke kann das Spieler-Gerät bewegen: So entstehen die Animationen
-	-- (Arme schwingen, Kopf wackelt), siehe MonsterAnimation.client.luau.
-	-- gelenkPos = wo am Körper das Gelenk sitzt, teilPos = wo am Teil
-	local function koerperteil(name, groesse, gelenkPos, teilPos, teilFarbe)
+	local function koerperteil(name, groesse, gelenkPos, teilPos, teilFarbe, material)
 		local teil = Instance.new("Part")
 		teil.Name = name
-		-- Alles mit der Größe "g" malnehmen, dann passt es auch bei großen Monstern
 		groesse *= g
 		gelenkPos *= g
 		teilPos *= g
 		teil.Size = groesse
 		teil.Color = teilFarbe
-		teil.Material = Enum.Material.Rock
+		teil.Material = material or Enum.Material.Rock
 		teil.CanCollide = false
-		teil.Massless = true -- wiegt nichts, damit das Monster nicht umkippt
+		teil.Massless = true
+		teil.CollisionGroup = "Monster"
 		teil.CFrame = koerper.CFrame * CFrame.new(gelenkPos) * CFrame.new(teilPos):Inverse()
 		teil.Parent = monster
-
 		local gelenk = Instance.new("Motor6D")
 		gelenk.Name = name .. "Gelenk"
 		gelenk.Part0 = koerper
@@ -116,214 +131,400 @@ function MonsterBauer.erstellen(position, levelWerte, ordner)
 		return teil
 	end
 
-	local dunkler = farbe:Lerp(Color3.new(0, 0, 0), 0.35)
-
-	-- Kopf: Er MUSS "Head" heißen, denn darüber zeigt Roblox Namen und Lebensbalken.
-	-- Gelenk oben auf dem Körper, der Kopf sitzt mit seiner Unterseite darauf.
-	local kopf = koerperteil("Head", Vector3.new(2, 2, 2), Vector3.new(0, 2, 0), Vector3.new(0, -1, 0), dunkler)
-
-	-- Zwei Arme: Gelenk an der Schulter (oben seitlich), Arm hängt nach unten
-	koerperteil("ArmL", Vector3.new(1, 3.5, 1), Vector3.new(-2, 1.5, 0), Vector3.new(0, 1.5, 0), dunkler)
-	koerperteil("ArmR", Vector3.new(1, 3.5, 1), Vector3.new(2, 1.5, 0), Vector3.new(0, 1.5, 0), dunkler)
-
-	-- Glühende Augen statt Gesicht
-	for _, x in { -0.45, 0.45 } do
-		local auge = Instance.new("Part")
-		auge.Name = "Auge"
-		auge.Size = Vector3.new(0.45, 0.25, 0.1) * g
-		auge.Color = levelWerte.AugenFarbe or Color3.fromRGB(255, 60, 30)
-		auge.Material = Enum.Material.Neon
-		auge.CanCollide = false
-		auge.Massless = true
-		auge.CFrame = kopf.CFrame * CFrame.new(x * g, 0.2 * g, -1.01 * g)
-		auge.Parent = monster
+	-- Ein Teil fest an ein anderes kleben (für Hörner, Schild, Waffen …)
+	local function ankleben(an, name, groesse, versatz, teilFarbe, material, form)
+		local teil = Instance.new("Part")
+		teil.Name = name
+		teil.Shape = form or Enum.PartType.Block
+		teil.Size = groesse * g
+		teil.Color = teilFarbe
+		teil.Material = material or Enum.Material.Rock
+		teil.CanCollide = false
+		teil.Massless = true
+		teil.CanQuery = true
+		teil.CFrame = an.CFrame * CFrame.new(versatz.Position * g) * versatz.Rotation
+		teil.Parent = monster
 		local kleber = Instance.new("WeldConstraint")
-		kleber.Part0 = kopf
-		kleber.Part1 = auge
-		kleber.Parent = auge
+		kleber.Part0 = an
+		kleber.Part1 = teil
+		kleber.Parent = teil
+		return teil
 	end
 
-	-- Der "Humanoid" macht aus den Blöcken eine Figur mit Lebenspunkten,
-	-- die laufen kann (mit MoveTo)
-	local humanoid = Instance.new("Humanoid")
-	humanoid.RigType = Enum.HumanoidRigType.R15
-	humanoid.HipHeight = 0.1 -- Abstand vom Boden (das Monster hat keine Beine)
-	humanoid.MaxHealth = leben
-	humanoid.Health = leben
-	humanoid.WalkSpeed = levelWerte.MonsterTempo
-	humanoid.DisplayName = levelWerte.MonsterName
-	-- Den normalen Roblox-Namen ausblenden, wir bauen unten ein eigenes, schöneres Schild
-	humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
-	humanoid.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
-	humanoid.BreakJointsOnDeath = false -- beim Sterben nicht zerfallen, sondern sich auflösen (Animation)
-	humanoid.Parent = monster
+	local dunkler = farbe:Lerp(Color3.new(0, 0, 0), 0.35)
+	local kopf = koerperteil("Head", Vector3.new(2, 2, 2), Vector3.new(0, 2, 0), Vector3.new(0, -1, 0), dunkler)
+	local armL = koerperteil("ArmL", Vector3.new(1, 3.5, 1), Vector3.new(-2, 1.5, 0), Vector3.new(0, 1.5, 0), dunkler)
+	local armR = koerperteil("ArmR", Vector3.new(1, 3.5, 1), Vector3.new(2, 1.5, 0), Vector3.new(0, 1.5, 0), dunkler)
 
-	-- Bosse: werden kaum weggeschubst und bekommen einen großen Lebensbalken (Oberflaeche.client.luau)
-	if levelWerte.Boss then
-		monster:SetAttribute("Boss", true)
-		monster:SetAttribute("Schwer", true)
+	-- Glühende Augen
+	for _, x in { -0.45, 0.45 } do
+		ankleben(kopf, "Auge", Vector3.new(0.45, 0.25, 0.1), CFrame.new(x, 0.2, -1.01), def.Augen or Color3.fromRGB(255, 60, 30), Enum.Material.Neon)
 	end
 
-	local elite = levelWerte.Elite -- nil, 2 (magisch) oder 3 (selten)
-	local eliteMods = levelWerte.EliteMods or {}
-	if elite then
-		monster:SetAttribute("Elite", elite) -- das Gerät gibt Elite-Monstern einen farbigen Umriss
+	-- Aussehen je nach Rolle
+	local knochen = Color3.fromRGB(200, 190, 165)
+	if def.Rolle == "Schuetze" then
+		ankleben(armR, "Kugel", Vector3.new(0.9, 0.9, 0.9), CFrame.new(0, -1.9, -0.3), def.Augen or Color3.new(1, 1, 1), Enum.Material.Neon, Enum.PartType.Ball)
+	elseif def.Rolle == "Rufer" then
+		ankleben(kopf, "Kapuze", Vector3.new(2.3, 1.2, 2.3), CFrame.new(0, 0.8, 0.1), dunkler:Lerp(Color3.new(0, 0, 0), 0.4), Enum.Material.Fabric)
+		ankleben(armR, "Stab", Vector3.new(0.3, 6, 0.3), CFrame.new(0, -0.5, -0.4), Color3.fromRGB(60, 45, 35), Enum.Material.Wood)
+		ankleben(armR, "StabKristall", Vector3.new(0.8, 0.8, 0.8), CFrame.new(0, 2.7, -0.4), def.Augen or Color3.new(1, 1, 1), Enum.Material.Neon, Enum.PartType.Ball)
+	elseif def.Rolle == "Schildtraeger" then
+		local schild = ankleben(armL, "Schild", Vector3.new(3.2, 4, 0.5), CFrame.new(0.9, -0.6, -1.0), Color3.fromRGB(70, 60, 55), Enum.Material.CorrodedMetal)
+		ankleben(schild, "Buckel", Vector3.new(0.9, 0.9, 0.4), CFrame.new(0, 0, -0.35), Color3.fromRGB(140, 110, 60), Enum.Material.Metal)
+	else
+		-- Krallen an beiden Armen
+		for _, arm in { armL, armR } do
+			for i = -1, 1 do
+				ankleben(arm, "Kralle", Vector3.new(0.15, 0.8, 0.15), CFrame.new(i * 0.3, -2.0, -0.2) * CFrame.Angles(math.rad(-25), 0, 0), knochen, Enum.Material.Slate)
+			end
+		end
 	end
+	if def.Boss then
+		-- Hörner und eine Krone aus Zacken
+		ankleben(kopf, "HornL", Vector3.new(0.4, 1.8, 0.4), CFrame.new(-0.8, 1.4, 0) * CFrame.Angles(0, 0, math.rad(25)), knochen, Enum.Material.Slate)
+		ankleben(kopf, "HornR", Vector3.new(0.4, 1.8, 0.4), CFrame.new(0.8, 1.4, 0) * CFrame.Angles(0, 0, math.rad(-25)), knochen, Enum.Material.Slate)
+		ankleben(koerper, "Schulterplatte", Vector3.new(4.2, 0.8, 2.4), CFrame.new(0, 1.9, 0), Color3.fromRGB(50, 45, 42), Enum.Material.CorrodedMetal)
+	end
+	return monster, koerper, kopf
+end
 
-	-- NAMENSSCHILD mit Lebensbalken über dem Kopf
+-- NAMENSSCHILD ------------------------------------------------------
+local function namensschildBauen(monster, kopf, def, humanoid)
+	local g = def.Groesse or 1
+	local mods = def.EliteMods or {}
 	local schild = Instance.new("BillboardGui")
 	schild.Name = "Namensschild"
-	schild.Size = UDim2.fromOffset(170, if #eliteMods > 0 then 46 else 30)
+	schild.Size = UDim2.fromOffset(190, if #mods > 0 then 46 else 30)
 	schild.StudsOffset = Vector3.new(0, 2.2 * g, 0)
 	schild.MaxDistance = 70
 	schild.AlwaysOnTop = true
 	schild.Parent = kopf
 
-	local namensFarbe = if levelWerte.Boss then NAMENSFARBE.Boss else (NAMENSFARBE[elite or 1])
 	local nameText = Instance.new("TextLabel")
+	nameText.Name = "NameText"
 	nameText.Size = UDim2.new(1, 0, 0, 18)
 	nameText.BackgroundTransparency = 1
-	nameText.Font = Enum.Font.Fantasy
-	nameText.TextSize = 16
-	nameText.TextColor3 = namensFarbe
+	nameText.Font = Enum.Font.Garamond
+	nameText.TextSize = 18
+	nameText.TextColor3 = if def.Boss then NAMENSFARBE.Boss else NAMENSFARBE[def.Elite or 1]
 	nameText.TextStrokeTransparency = 0.2
-	nameText.Text = levelWerte.MonsterName
+	nameText.Text = def.Name
 	nameText.Parent = schild
 
-	if #eliteMods > 0 then
+	if #mods > 0 then
 		local modText = Instance.new("TextLabel")
 		modText.Size = UDim2.new(1, 0, 0, 14)
 		modText.Position = UDim2.fromOffset(0, 18)
 		modText.BackgroundTransparency = 1
-		modText.Font = Enum.Font.Gotham
-		modText.TextSize = 12
+		modText.Font = Enum.Font.Garamond
+		modText.TextSize = 14
 		modText.TextColor3 = Color3.fromRGB(200, 190, 180)
 		modText.TextStrokeTransparency = 0.3
-		modText.Text = table.concat(eliteMods, " · ")
+		modText.Text = table.concat(mods, " · ")
 		modText.Parent = schild
 	end
 
-	if not levelWerte.Boss then -- Bosse haben den großen Balken oben am Bildschirm
-		local balkenRahmen = Instance.new("Frame")
-		balkenRahmen.AnchorPoint = Vector2.new(0.5, 1)
-		balkenRahmen.Position = UDim2.fromScale(0.5, 1)
-		balkenRahmen.Size = UDim2.new(0.8, 0, 0, 7)
-		balkenRahmen.BackgroundColor3 = Color3.fromRGB(20, 10, 10)
-		balkenRahmen.BorderSizePixel = 0
-		balkenRahmen.Parent = schild
+	if not def.Boss then
+		-- Lebensbalken: erst sichtbar, wenn das Monster verletzt ist
+		local rahmen = Instance.new("Frame")
+		rahmen.Name = "Balken"
+		rahmen.AnchorPoint = Vector2.new(0.5, 1)
+		rahmen.Position = UDim2.fromScale(0.5, 1)
+		rahmen.Size = UDim2.new(0.7, 0, 0, 6)
+		rahmen.BackgroundColor3 = Color3.fromRGB(20, 10, 10)
+		rahmen.BorderSizePixel = 0
+		rahmen.Visible = false
+		rahmen.Parent = schild
 		local balken = Instance.new("Frame")
 		balken.Size = UDim2.fromScale(1, 1)
-		balken.BackgroundColor3 = Color3.fromRGB(190, 30, 30)
+		balken.BackgroundColor3 = Color3.fromRGB(180, 25, 25)
 		balken.BorderSizePixel = 0
-		balken.Parent = balkenRahmen
+		balken.Parent = rahmen
 		humanoid.HealthChanged:Connect(function(jetzt)
+			rahmen.Visible = jetzt < humanoid.MaxHealth
 			balken.Size = UDim2.fromScale(math.clamp(jetzt / humanoid.MaxHealth, 0, 1), 1)
 		end)
 	end
+end
 
+-- MONSTER ERSTELLEN -------------------------------------------------
+function MonsterBauer.erstellen(position, def, ordner)
+	local g = def.Groesse or 1
+	local monster, koerper, kopf = koerperBauen(def)
+	-- Das ganze Model (Körper und alle angehängten Teile) an die Stelle setzen
 	monster.PrimaryPart = koerper
-	-- Etikett "Monster" ankleben: So findet das Schwert alle Monster, egal in welchem Ordner
+	monster:PivotTo(CFrame.new(position + Vector3.new(0, koerper.Size.Y / 2 + 0.1, 0)))
+
+	local humanoid = Instance.new("Humanoid")
+	humanoid.RigType = Enum.HumanoidRigType.R15
+	humanoid.HipHeight = 0.1
+	humanoid.MaxHealth = def.Leben
+	humanoid.Health = def.Leben
+	humanoid.WalkSpeed = def.Tempo
+	humanoid.DisplayName = def.Name
+	humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+	humanoid.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
+	humanoid.BreakJointsOnDeath = false
+	humanoid.Parent = monster
+
+	monster:SetAttribute("Grundtempo", def.Tempo)
+	monster:SetAttribute("Rolle", def.Rolle or "Stuermer")
+	if def.Boss then
+		monster:SetAttribute("Boss", true)
+		monster:SetAttribute("Schwer", true)
+	end
+	if g >= 1.4 then
+		monster:SetAttribute("Schwer", true)
+	end
+	if def.Elite then
+		monster:SetAttribute("Elite", def.Elite)
+	end
+	if def.Rolle == "Schildtraeger" then
+		monster:SetAttribute("Schildtraeger", true)
+	end
+	monster:SetAttribute("Mods", table.concat(def.EliteMods or {}, " · "))
+	for element, wert in def.Res or {} do
+		monster:SetAttribute("Res_" .. element, wert)
+	end
+
+	namensschildBauen(monster, kopf, def, humanoid)
 	CollectionService:AddTag(monster, "Monster")
-	monster.Parent = ordner -- erst jetzt erscheint das Monster in der Welt
+	monster.Parent = ordner
+	koerper:SetNetworkOwner(nil) -- der Server steuert das Monster
 
-	-- Der Server steuert das Monster (nicht ein Spieler-Gerät), das macht die Bewegung ruhiger
-	koerper:SetNetworkOwner(nil)
+	local mods = def.EliteMods or {}
+	local function hatMod(name)
+		return table.find(mods, name) ~= nil
+	end
+	local element = def.Element or "Koerper"
+	local function lebt()
+		return monster.Parent ~= nil and humanoid.Health > 0
+	end
 
-	-- STERBEN: Gold an den Spieler, der zuletzt zugeschlagen hat, dann verschwinden.
-	-- (Das Schwert schreibt die UserId des Angreifers in das Attribut "LetzterAngreifer".)
+	-- Schaden mit Verstärkung durch Rufer ("Gestärkt")
+	local function schaden(faktor)
+		local s = def.Schaden * (faktor or 1)
+		if Zustaende.aktiv(monster, "Gestaerkt") then
+			s *= 1.3
+		end
+		return s
+	end
+
+	-- STERBEN --------------------------------------------------------
 	humanoid.Died:Connect(function()
 		local angreiferId = monster:GetAttribute("LetzterAngreifer")
-		goldGeben(angreiferId, goldBelohnung)
-		-- Mit etwas Glück fällt eine Waffe heraus (Bosse: immer, siehe BeuteChance)
 		local angreifer = angreiferId and Players:GetPlayerByUserId(angreiferId)
+		local boden = koerper.Position - Vector3.new(0, koerper.Size.Y / 2, 0)
 		if angreifer then
-			-- Besiegte Monster zählen (füllt den Heiltrank wieder auf, siehe Faehigkeiten.server.luau)
 			angreifer:SetAttribute("Kills", (angreifer:GetAttribute("Kills") or 0) + 1)
-			-- Erfahrung: stärkere Monster geben mehr
-			local erfahrung = math.ceil(leben / 8) * (levelWerte.ErfahrungFaktor or 1)
+			local erfahrung = math.ceil(def.Leben / 7) * (def.ErfahrungFaktor or 1) * (def.ErfahrungMal or 1)
 			Charakter.erfahrungGeben(angreifer, erfahrung)
+			Beute.monsterBeute(boden, angreifer, {
+				Stufe = def.Stufe or 1,
+				Gold = def.Gold or 0,
+				BeuteChance = def.BeuteChance,
+				MindestSeltenheit = def.MindestSeltenheit,
+				Anzahl = def.Anzahl,
+				Boss = def.Boss,
+			})
 		end
-		local chance = levelWerte.BeuteChance or Einstellungen.BeuteChance
-		if angreifer and math.random() < chance then
-			local boden = koerper.Position - Vector3.new(0, koerper.Size.Y / 2, 0)
-			Beute.fallenLassen(boden, levelWerte.Nummer or 1, angreifer, levelWerte.MindestSeltenheit)
+		-- Berstend: explodiert nach einer kurzen Warnung
+		if hatMod("Berstend") then
+			task.spawn(Gefahren.kreisAngriff, boden, 7, 0.9, def.Schaden * 2, element)
 		end
-		task.wait(1.2) -- Zeit für die Sterbe-Animation auf dem Spieler-Gerät
+		task.wait(1.2)
 		monster:Destroy()
 	end)
 
-	-- BEWEGEN UND ANGREIFEN: Viermal pro Sekunde den nächsten Spieler suchen und hinlaufen.
-	-- Ist er ganz nah (berührt fast den Körper), bekommt er Schaden,
-	-- aber höchstens einmal pro "MonsterAbklingzeit" Sekunden.
+	if def.Boss then
+		-- Bosse steuert Bosse.luau (Phasen, große Angriffe)
+		return monster
+	end
+
+	-- VERHALTEN -----------------------------------------------------
+	local reichweite = 3 + koerper.Size.Z / 2
+	local diener = {}
+
+	-- Ein normaler Nahkampf-Schlag: ausholen, dann treffen, wer noch nah und vorne steht
+	local function schlagen(ziel, player)
+		monster:SetAttribute("Angriff", workspace:GetServerTimeNow()) -- Animation auf dem Gerät
+		monster:SetAttribute("Steht", workspace:GetServerTimeNow() + Einstellungen.MonsterAusholZeit + 0.1)
+		Zustaende.tempoAktualisieren(monster)
+		task.wait(Einstellungen.MonsterAusholZeit)
+		if not lebt() or Zustaende.handlungsunfaehig(monster) or not ziel.Parent then
+			return
+		end
+		local richtung = ziel.Position - koerper.Position
+		local flachR = Vector3.new(richtung.X, 0, richtung.Z)
+		local vorne = flachR.Magnitude < 1 or koerper.CFrame.LookVector:Dot(flachR.Unit) > -0.2
+		if flachR.Magnitude < reichweite + 1.5 and vorne then
+			local echt = Kampf.spielerTreffen(player, schaden(), element, "Angriff")
+			if echt > 0 and hatMod("Vampirisch") then
+				humanoid.Health = math.min(humanoid.MaxHealth, humanoid.Health + echt * 2)
+			end
+		end
+	end
+
+	-- Schwerer Schlag (nur seltene Monster): rote Bodenwarnung um sich herum
+	local function schwererSchlag()
+		monster:SetAttribute("Angriff", workspace:GetServerTimeNow())
+		monster:SetAttribute("Steht", workspace:GetServerTimeNow() + 1.1)
+		Zustaende.tempoAktualisieren(monster)
+		local boden = koerper.Position - Vector3.new(0, koerper.Size.Y / 2 - 0.1, 0)
+		Gefahren.kreisAngriff(boden, 7 * g, 0.9, schaden(1.6), element, lebt)
+	end
+
+	local function schiessen(ziel)
+		monster:SetAttribute("Angriff", workspace:GetServerTimeNow())
+		monster:SetAttribute("Steht", workspace:GetServerTimeNow() + 0.8)
+		Zustaende.tempoAktualisieren(monster)
+		task.wait(0.6)
+		if not lebt() or Zustaende.handlungsunfaehig(monster) or not ziel.Parent then
+			return
+		end
+		local start = koerper.Position + Vector3.new(0, 1.5 * g, 0) + koerper.CFrame.LookVector * 2
+		local richtung = (ziel.Position - start).Unit
+		Gefahren.geschoss(start, richtung, 45, schaden(), element, { ordner })
+	end
+
+	local function rufen()
+		monster:SetAttribute("Angriff", workspace:GetServerTimeNow())
+		if def.Staerkt then
+			-- Stärkt alle Monster in der Nähe für 5 Sekunden
+			for _, anderes in CollectionService:GetTagged("Monster") do
+				local w = anderes:FindFirstChild("HumanoidRootPart")
+				if w and (w.Position - koerper.Position).Magnitude < 22 then
+					anderes:SetAttribute("Gestaerkt", workspace:GetServerTimeNow() + 5)
+				end
+			end
+			Effekte.ring(koerper.Position - Vector3.new(0, koerper.Size.Y / 2 - 0.2, 0), 22, def.Augen or Color3.new(1, 1, 0.5))
+			return
+		end
+		-- Diener herbeirufen (höchstens 4 gleichzeitig)
+		for i = #diener, 1, -1 do
+			if not diener[i].Parent then
+				table.remove(diener, i)
+			end
+		end
+		for _ = 1, math.min(2, 4 - #diener) do
+			local d = {
+				Name = "Diener", Rolle = "Stuermer", Farbe = (def.Farbe or Color3.new(0.4, 0.3, 0.3)):Lerp(Color3.new(0, 0, 0), 0.3),
+				Augen = def.Augen, Leben = math.floor(def.Leben * 0.45), Schaden = def.Schaden * 0.7, Tempo = def.Tempo + 2,
+				Groesse = 0.75, Element = def.Element, Stufe = def.Stufe, Gold = 1, BeuteChance = 0, ErfahrungMal = 0.4,
+			}
+			local versatz = Vector3.new(math.random(-5, 5), 0, math.random(-5, 5))
+			local boden = koerper.Position - Vector3.new(0, koerper.Size.Y / 2, 0) + versatz
+			table.insert(diener, MonsterBauer.erstellen(boden, d, ordner))
+		end
+	end
+
+	-- Hauptschleife des Monsters
 	task.spawn(function()
 		local letzterAngriff = 0
-		local letzterStampf = os.clock()
-		local reichweite = 3 + koerper.Size.Z / 2 -- so nah muss der Spieler sein, damit es trifft
-		while monster.Parent and humanoid.Health > 0 do
-			local ziel = naechsterSpieler(koerper.Position, Einstellungen.MonsterSichtweite)
-			if ziel then
-				humanoid:MoveTo(ziel.Position)
-				local abstand = (ziel.Position - koerper.Position).Magnitude
-				if abstand < reichweite and os.clock() - letzterAngriff >= Einstellungen.MonsterAbklingzeit then
-					letzterAngriff = os.clock()
-					-- AUSHOLEN: Arme hoch (das Spieler-Gerät sieht das Attribut und spielt die Animation),
-					-- stehen bleiben und kurz warten. In dieser Zeit kann der Spieler ausweichen.
-					monster:SetAttribute("Angriff", workspace:GetServerTimeNow())
-					humanoid:MoveTo(koerper.Position)
-					task.wait(Einstellungen.MonsterAusholZeit)
-					-- ZUSCHLAGEN: Trifft nur, wenn der Spieler noch nah UND vor dem Monster ist (Hitbox)
-					local spieler = Players:GetPlayerFromCharacter(ziel.Parent)
-					if spieler and humanoid.Health > 0 and ziel.Parent then
-						local richtung = ziel.Position - koerper.Position
-						local flach = Vector3.new(richtung.X, 0, richtung.Z)
-						local vorne = flach.Magnitude < 1 or koerper.CFrame.LookVector:Dot(flach.Unit) > -0.2
-						if flach.Magnitude < reichweite + 1 and vorne then
-							local echt = Kampf.spielerTreffen(spieler, schaden)
-							-- Vampirisch: heilt sich um den Schaden
-							if echt > 0 and table.find(eliteMods, "Vampirisch") then
-								humanoid.Health = math.min(humanoid.MaxHealth, humanoid.Health + echt)
-							end
+		local angriffe = 0
+		local letzterRuf = os.clock() - 4
+		local letzterSprung = os.clock()
+		local letzteSpur = 0
+		while lebt() do
+			local ziel, player, abstand = naechsterSpieler(koerper.Position, Einstellungen.MonsterSichtweite)
+			if Zustaende.handlungsunfaehig(monster) then
+				humanoid:MoveTo(koerper.Position)
+			elseif ziel and player then
+				local rolle = def.Rolle or "Stuermer"
+				local bereit = os.clock() - letzterAngriff >= Einstellungen.MonsterErholung + 0.6
+
+				-- Schattensprung: taucht hinter dem Spieler auf
+				if hatMod("Schattensprung") and os.clock() - letzterSprung > 7 and abstand < 30 then
+					letzterSprung = os.clock()
+					local hinter = ziel.CFrame * CFrame.new(0, 0, 4)
+					Effekte.funken(koerper.Position, Color3.fromRGB(120, 60, 160), true)
+					monster:PivotTo(CFrame.lookAt(hinter.Position, ziel.Position))
+					Effekte.funken(hinter.Position, Color3.fromRGB(120, 60, 160), true)
+				end
+
+				if rolle == "Schuetze" then
+					-- Abstand halten: zu nah → zurückweichen, zu weit → näher kommen
+					local weg = (koerper.Position - ziel.Position) * Vector3.new(1, 0, 1)
+					if abstand < 12 and weg.Magnitude > 0.1 then
+						humanoid:MoveTo(koerper.Position + weg.Unit * 8)
+					elseif abstand > 30 then
+						humanoid:MoveTo(ziel.Position)
+					else
+						humanoid:MoveTo(koerper.Position)
+						koerper.CFrame = CFrame.lookAt(koerper.Position, Vector3.new(ziel.Position.X, koerper.Position.Y, ziel.Position.Z))
+						if os.clock() - letzterAngriff > 2.2 then
+							letzterAngriff = os.clock()
+							schiessen(ziel)
+						end
+					end
+				elseif rolle == "Rufer" then
+					local weg = (koerper.Position - ziel.Position) * Vector3.new(1, 0, 1)
+					if abstand < 14 and weg.Magnitude > 0.1 then
+						humanoid:MoveTo(koerper.Position + weg.Unit * 8)
+					elseif abstand > 28 then
+						humanoid:MoveTo(ziel.Position)
+					else
+						humanoid:MoveTo(koerper.Position)
+					end
+					if os.clock() - letzterRuf > 8 then
+						letzterRuf = os.clock()
+						rufen()
+					end
+				else
+					-- Stürmer und Schildträger
+					if abstand > reichweite - 0.5 then
+						humanoid:MoveTo(ziel.Position)
+					else
+						humanoid:MoveTo(koerper.Position)
+						koerper.CFrame = CFrame.lookAt(koerper.Position, Vector3.new(ziel.Position.X, koerper.Position.Y, ziel.Position.Z))
+					end
+					if abstand < reichweite + 0.5 and bereit then
+						letzterAngriff = os.clock()
+						angriffe += 1
+						if def.Elite == 3 and angriffe % 3 == 0 then
+							schwererSchlag()
+						else
+							schlagen(ziel, player)
+						end
+						letzterAngriff = os.clock()
+					end
+				end
+
+				-- Verstärkend: stärkt Monster in der Nähe dauernd
+				if hatMod("Verstärkend") then
+					for _, anderes in CollectionService:GetTagged("Monster") do
+						local w = anderes:FindFirstChild("HumanoidRootPart")
+						if w and anderes ~= monster and (w.Position - koerper.Position).Magnitude < 15 then
+							anderes:SetAttribute("Gestaerkt", workspace:GetServerTimeNow() + 1)
 						end
 					end
 				end
-			end
-			-- BOSS-STAMPFER: alle 5 Sekunden, wenn ein Spieler in der Nähe ist,
-			-- holt der Boss aus und schlägt auf den Boden. Wer im Ring steht, bekommt Schaden.
-			if levelWerte.Boss and ziel and os.clock() - letzterStampf > 5
-				and (ziel.Position - koerper.Position).Magnitude < 18 then
-				letzterStampf = os.clock()
-				monster:SetAttribute("Angriff", workspace:GetServerTimeNow()) -- Arme hoch (Animation)
-				task.wait(0.6) -- Zeit zum Ausweichen!
-				if humanoid.Health > 0 then
-					local boden = koerper.Position - Vector3.new(0, koerper.Size.Y / 2 - 0.2, 0)
-					Effekte.ring(boden, 16, Color3.fromRGB(255, 60, 30))
-					for _, player in Players:GetPlayers() do
-						local figur = player.Character
-						local wurzel = figur and figur:FindFirstChild("HumanoidRootPart")
-						local spielerHumanoid = figur and figur:FindFirstChildOfClass("Humanoid")
-						if wurzel and spielerHumanoid and (wurzel.Position - boden).Magnitude < 16 then
-							Kampf.spielerTreffen(player, schaden * 1.5)
-						end
-					end
+				-- Brandspur: hinterlässt brennenden Boden
+				if hatMod("Brandspur") and os.clock() - letzteSpur > 1.5 and koerper.AssemblyLinearVelocity.Magnitude > 3 then
+					letzteSpur = os.clock()
+					local boden = koerper.Position - Vector3.new(0, koerper.Size.Y / 2 - 0.1, 0)
+					Gefahren.flaeche(CFrame.new(boden), Vector3.new(5, 0.3, 5), "Glut", 3, def.Schaden * 0.3)
 				end
+			else
+				humanoid:MoveTo(koerper.Position)
 			end
-			task.wait(0.25)
+			task.wait(0.2)
 		end
 	end)
 
-	-- GLÜHEND: brennt jede Sekunde alle Spieler in der Nähe
-	if table.find(eliteMods, "Glühend") then
+	-- Glühend: brennt jede Sekunde alle Spieler in der Nähe
+	if hatMod("Glühend") then
 		local glut = Instance.new("Fire")
 		glut.Size = 4 * g
 		glut.Color = Color3.fromRGB(255, 100, 20)
 		glut.Parent = koerper
 		task.spawn(function()
-			while monster.Parent and humanoid.Health > 0 do
+			while lebt() do
 				task.wait(1)
-				for _, player in Players:GetPlayers() do
-					local wurzel = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-					if wurzel and (wurzel.Position - koerper.Position).Magnitude < 9 then
-						Kampf.spielerTreffen(player, schaden * 0.25)
+				for _, s in Gefahren.spielerListe() do
+					if (s.wurzel.Position - koerper.Position).Magnitude < 9 then
+						Kampf.spielerTreffen(s.player, def.Schaden * 0.25, "Glut", "Flaeche")
 					end
 				end
 			end
