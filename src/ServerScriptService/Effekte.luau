@@ -61,6 +61,23 @@ function Effekte.explosion(position, radius, farbe, element)
 	Effekte.vfx("Explosion", position, radius, farbe, element or "Glut")
 end
 
+-- Leuchtende Schwertbögen eines Spielers (für die ANDEREN Geräte; das eigene Gerät zeigt sie
+-- schon sofort selbst). Gebaut wird alles in SchwertVfx.luau.
+-- typ = Skill-Typ ("Hieb", "Wirbel", "Stoss", "Sprint"), combo = Schlag-Nummer, w = Skill-Werte
+function Effekte.schwung(player, typ, combo, tempo, w)
+	Effekte.vfx("Schwung", player, typ, combo, tempo, {
+		Aushol = w.Aushol,
+		Strecke = w.Strecke,
+		Elemente = w.Elemente,
+	})
+end
+
+-- BODENBRUCH: Der Boden bricht in X-Form in rote und schwarze Scherben auf
+-- (mit Staub, Glut, Funken, Lichtblitz, Kamerawackeln). richtung = Blickrichtung des Angreifers.
+function Effekte.bodenbruch(position, richtung, groesse, elemente, stark)
+	Effekte.vfx("Bodenbruch", position, richtung, groesse, elemente, stark ~= false)
+end
+
 -- Felsbrocken brechen nacheinander entlang einer Linie aus dem Boden (Boss-Bodenlinie)
 function Effekte.linie(cframe, breite, laenge, element)
 	Effekte.vfx("Linie", cframe, breite, laenge, element or "Koerper")

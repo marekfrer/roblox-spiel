@@ -35,6 +35,7 @@ local TweenService = game:GetService("TweenService")
 local Debris = game:GetService("Debris")
 
 local Spielgefuehl = require(script.Parent:WaitForChild("Spielgefuehl"))
+local SchwertVfx = require(script.Parent:WaitForChild("SchwertVfx")) -- leuchtende Schwertbögen
 
 local Animationen = {}
 
@@ -844,6 +845,13 @@ function Animationen.fuerSkill(w, combo, tempo)
 		Animationen.ruf()
 	else
 		Animationen.zauber(tempo, farbe, typ)
+	end
+	-- Leuchtende Schwertbögen sofort auf diesem Gerät (andere Spieler bekommen sie vom Server)
+	if typ == "Hieb" or typ == "Wirbel" or typ == "Stoss" or typ == "Sprint" then
+		local ok, fehler = pcall(SchwertVfx.schwung, spieler.Character, typ, combo, tempo, if type(w) == "table" then w else nil)
+		if not ok then
+			warn("Schwert-Effekt ging schief: " .. tostring(fehler))
+		end
 	end
 end
 

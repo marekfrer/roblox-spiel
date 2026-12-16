@@ -15,6 +15,10 @@ local Einstellungen = {
 	Schadenszahlen = true, -- true = Schadenszahlen fliegen über getroffenen Monstern hoch (false = aus)
 	Hitstop = true, -- kurzes Anhalten der Animationen bei schweren Treffern
 	Kamerawackeln = 1, -- Stärke des Kamerawackelns (0 = aus, 1 = normal, 1.5 = stark)
+	-- Schwert-Effekte (SchwertVfx.luau): leuchtende Bögen, Bodenbruch, Scherben
+	SchwertVfxFarbe = "Rot", -- "Rot" = immer rot wie im Video, "Element" = Farbe von Glut/Frost/Sturm
+	VfxMenge = 1, -- weniger Scherben und Teilchen bei schwachem Rechner: 0.5
+	Bildblitz = true, -- kurzer heller Blitz und starkes Leuchten bei schweren Treffern
 	Leichen = true, -- besiegte Monster fallen um und bleiben ein paar Sekunden liegen
 	LeichenDauer = 6, -- so viele Sekunden
 
