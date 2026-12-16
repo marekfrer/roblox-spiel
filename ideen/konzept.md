@@ -240,3 +240,8 @@ Nach Mareks Referenzvideo (rote Glühbögen, Bodenbruch in X-Form), komplett sel
 
 ## Ideen-Sammlung
 - 
+
+### Modelle per Asset-ID (16.12.)
+- `ModellListe.luau` nennt für Schütze, Rufer, Schildträger, Boss und 7 Deko-Stücke freie Creator-Store-Modelle.
+- `Modelle.luau` lädt sie per `AssetService:LoadAssetAsync`, `ModellLader.server.luau` lädt beim Start vor.
+- Voraussetzung: Spieleinstellung „Laden von Assets Dritter zulassen“. Ohne sie: Rückfall auf Bausteine.
