@@ -9,6 +9,7 @@ mods = {
  'GebietDeko': 'src/ServerScriptService/GebietDeko.luau',
  'Einstellungen': 'src/ReplicatedStorage/Einstellungen.luau',
  'Items': 'src/ReplicatedStorage/Items.luau',
+ 'Waehrung': 'src/ReplicatedStorage/Waehrung.luau',
  'BossDaten': 'src/ReplicatedStorage/BossDaten.luau',
  'Bosse': 'src/ServerScriptService/Bosse.luau',
  'BossBeute': 'src/ServerScriptService/BossBeute.luau',

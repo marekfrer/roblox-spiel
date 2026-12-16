@@ -44,7 +44,9 @@ function BossBeute.itemBauen(vorlage, stufe)
 			wert = math.floor(wert * stufenFaktor(stufe))
 		end
 		local def = Items.Mods[art]
-		table.insert(mods, { A = art, W = wert, T = 3, P = (def and def.P) or nil })
+		-- Einzigartige Eigenschaften zählen als stärkste Stufe (Anzeige "T1")
+		local stufeMax = if Items.tierAnzahl then Items.tierAnzahl(art) else 3
+		table.insert(mods, { A = art, W = wert, T = stufeMax, P = (def and def.P) or nil })
 	end
 	return {
 		Id = string.sub(HttpService:GenerateGUID(false), 2, 9),
@@ -55,6 +57,7 @@ function BossBeute.itemBauen(vorlage, stufe)
 		Einzigartig = true,
 		Spruch = vorlage.Spruch,
 		Stufe = stufe,
+		IL = if Items.itemLevel then Items.itemLevel(stufe, true) else nil, -- Item-Level (Boss-Beute etwas höher)
 		Qualitaet = 0,
 		Grund = math.max(1, math.floor(grund)),
 		GrundArt = basis[2],
