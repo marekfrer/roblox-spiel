@@ -240,6 +240,7 @@ Remotes:WaitForChild("BossIntro").OnClientEvent:Connect(function(boss)
 		return
 	end
 	introLaeuft = true
+	tippZeigen()
 	local daten = BossDaten.finden(humanoid.DisplayName)
 	local dauer = Einstellungen.BossIntro
 	kinoBalken(true, 0.4)
@@ -302,6 +303,44 @@ local function bossInDerNaehe()
 	return bester
 end
 
+---------------------------------------------------------------------
+-- SIEG: großes Banner, wenn ein Boss stirbt (einmal je Boss)
+---------------------------------------------------------------------
+local gesehen = setmetatable({}, { __mode = "k" }) -- Bosse, deren Tod schon beobachtet wird
+local function bossBeobachten(boss)
+	if gesehen[boss] or not boss:GetAttribute("Boss") then
+		return
+	end
+	local humanoid = boss:FindFirstChildOfClass("Humanoid")
+	if not humanoid then
+		return
+	end
+	gesehen[boss] = true
+	humanoid.Died:Connect(function()
+		local figur = spieler.Character
+		local wurzel = figur and figur:FindFirstChild("HumanoidRootPart")
+		local w = boss:FindFirstChild("HumanoidRootPart")
+		if wurzel and w and (w.Position - wurzel.Position).Magnitude < 200 then
+			task.delay(0.8, bannerZeigen, "BESIEGT", humanoid.DisplayName, Color3.fromRGB(230, 200, 140), 3)
+		end
+	end)
+end
+
+---------------------------------------------------------------------
+-- TIPP beim ersten Bosskampf (einmal pro Spielsitzung)
+---------------------------------------------------------------------
+local tippGezeigt = false
+local function tippZeigen()
+	if tippGezeigt then
+		return
+	end
+	tippGezeigt = true
+	task.delay(Einstellungen.BossIntro + 0.6, function()
+		bannerZeigen("TIPP", "Leertaste: durch rote Flächen rollen = kein Schaden + Konter",
+			F.GoldHell, 4)
+	end)
+end
+
 local aktuellerBoss = nil
 local letztePhase = 1
 local warWut = false
@@ -318,6 +357,7 @@ RunService.RenderStepped:Connect(function()
 	if boss ~= aktuellerBoss then
 		aktuellerBoss = boss
 		if boss then
+			bossBeobachten(boss)
 			letztePhase = boss:GetAttribute("Phase") or 1
 			warWut = boss:GetAttribute("Wut") == true
 			nach.Size = UDim2.fromScale(1, 1)
