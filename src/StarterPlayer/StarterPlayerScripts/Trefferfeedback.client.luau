@@ -24,6 +24,7 @@ local CollectionService = game:GetService("CollectionService")
 local Einstellungen = require(ReplicatedStorage.Einstellungen)
 local Spielgefuehl = require(script.Parent:WaitForChild("Spielgefuehl"))
 local Animationen = require(script.Parent:WaitForChild("Animationen"))
+local SchwertVfx = require(script.Parent:WaitForChild("SchwertVfx"))
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 
 local spieler = Players.LocalPlayer
@@ -110,7 +111,7 @@ Remotes:WaitForChild("Treffer").OnClientEvent:Connect(function(krit, schwer, ste
 	-- Wirbel und Explosionen treffen oft viele Monster im selben Moment.
 	-- Dann nur EINMAL anhalten und EINEN Ton spielen, sonst wird es matschig.
 	if jetzt - letzterStopp > 0.09 then
-		local stopp = if schwer then 0.075 elseif krit then 0.055 elseif toetlich then 0.04 else 0
+		local stopp = if schwer then 0.09 elseif krit then 0.06 elseif toetlich then 0.045 else 0.02
 		if stopp > 0 then
 			Spielgefuehl.hitstop(stopp)
 			letzterStopp = jetzt
@@ -119,6 +120,9 @@ Remotes:WaitForChild("Treffer").OnClientEvent:Connect(function(krit, schwer, ste
 	Spielgefuehl.wackeln(if schwer then 0.32 elseif krit then 0.24 elseif toetlich then 0.16 else 0.09)
 	if schwer then
 		Spielgefuehl.fovStoss(2.2)
+		SchwertVfx.blitz(0.45) -- kurz heller, rötlicher Bildschirm mit starkem Leuchten
+	elseif krit then
+		SchwertVfx.blitz(0.25)
 	end
 
 	if jetzt - letzterTon > 0.05 then

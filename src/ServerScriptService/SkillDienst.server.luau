@@ -161,6 +161,7 @@ function Arten.Hieb(player, w, figur, wurzel, tempo)
 	c.zeit = jetzt()
 	combo[player] = c
 	local finale = c.zahl == 3
+	Effekte.schwung(player, "Hieb", c.zahl, tempo, w) -- Leuchtbögen für die anderen Spieler
 	task.wait(0.12 / tempo) -- bis der Arm unten ist
 	if not lebendeFigur(player) then
 		return
@@ -179,6 +180,7 @@ function Arten.Hieb(player, w, figur, wurzel, tempo)
 end
 
 function Arten.Wirbel(player, w, figur, wurzel)
+	Effekte.schwung(player, "Wirbel", 1, 1, w)
 	task.wait(0.1)
 	mitNachhall(w, function(faktor)
 		local mitte = wurzel.Position
@@ -191,6 +193,7 @@ end
 
 function Arten.Stoss(player, w, figur, wurzel, tempo)
 	local richtung = flach(wurzel.CFrame.LookVector)
+	Effekte.schwung(player, "Stoss", 1, tempo, w)
 	task.wait(w.Aushol / tempo)
 	if not lebendeFigur(player) then
 		return
@@ -200,12 +203,14 @@ function Arten.Stoss(player, w, figur, wurzel, tempo)
 		for _, monster in monsterImUmkreis(punkt + Vector3.new(0, 2, 0), w.Radius) do
 			Kampf.treffen(player, monster, w, { Faktor = faktor, Von = wurzel.Position, Rueckstoss = 30, Schwer = true })
 		end
-		-- Schockwelle, Staub, Steinbrocken und glühende Risse (baut jedes Gerät selbst)
-		Effekte.einschlag(punkt, w.Radius, Color3.fromRGB(255, 140, 60), "Koerper")
+		-- Boden bricht in X-Form auf: Scherben, Staub, Glut, Lichtblitz (baut jedes Gerät selbst).
+		-- Der Nachhall (faktor 0.5) macht eine kleinere Version.
+		Effekte.bodenbruch(punkt, richtung, w.Radius, w.Elemente, faktor >= 1)
 	end)
 end
 
 function Arten.Sprint(player, w, figur, wurzel)
+	Effekte.schwung(player, "Sprint", 1, 1, w)
 	local start = wurzel.Position
 	local richtung = flach(wurzel.CFrame.LookVector)
 	task.wait(0.15)
