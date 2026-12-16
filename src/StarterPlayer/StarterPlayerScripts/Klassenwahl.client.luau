@@ -24,14 +24,15 @@ gui.Parent = spieler:WaitForChild("PlayerGui")
 local schleier = Instance.new("Frame")
 schleier.Size = UDim2.fromScale(1, 1)
 schleier.BackgroundColor3 = Color3.new(0, 0, 0)
-schleier.BackgroundTransparency = 0.35
+schleier.BackgroundTransparency = 0.25
 schleier.Visible = false
 schleier:SetAttribute("Fenster", true) -- Maus frei, solange die Auswahl offen ist
 schleier.Parent = gui
 
 UiStil.text(schleier, {
 	AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0.12, 0), Size = UDim2.fromOffset(700, 50),
-	Font = Enum.Font.Fantasy, TextSize = 42, TextColor3 = F.Titel, Text = "WÄHLE DEINE KLASSE",
+	Font = Enum.Font.Fantasy, TextSize = 40, TextColor3 = F.GoldHell, Text = UiStil.gesperrt("Wähle deine Klasse"),
+	TextStrokeTransparency = 0.5,
 })
 local hinweis = UiStil.text(schleier, {
 	AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0.12, 52), Size = UDim2.fromOffset(700, 24),
@@ -54,8 +55,21 @@ for _, klasse in Einstellungen.Klassen do
 	karte.Size = UDim2.fromOffset(240, 380)
 	karte.BackgroundColor3 = F.Hintergrund
 	karte.Parent = karten
-	UiStil.ecken(karte, 12)
-	UiStil.rahmen(karte, klasse.Farbe, 3)
+	UiStil.ecken(karte, 6)
+	UiStil.verzieren(karte) -- Zierrahmen mit Eckbeschlägen
+	UiStil.rahmen(karte, klasse.Farbe:Lerp(F.Bronze, 0.4), 2) -- Hauptrand in Klassenfarbe
+	-- farbiger Schein von oben in der Klassenfarbe
+	local schein = Instance.new("Frame")
+	schein.Size = UDim2.new(1, 0, 0, 120)
+	schein.BackgroundColor3 = klasse.Farbe
+	schein.BorderSizePixel = 0
+	schein.Parent = karte
+	UiStil.ecken(schein, 6)
+	local scheinVerlauf = Instance.new("UIGradient")
+	scheinVerlauf.Rotation = 90
+	scheinVerlauf.Transparency = NumberSequence.new(0.8, 1)
+	scheinVerlauf.Parent = schein
+	UiStil.trenner(karte, 52, 0.8)
 
 	UiStil.text(karte, {
 		Position = UDim2.fromOffset(10, 12), Size = UDim2.new(1, -20, 0, 36),
@@ -79,7 +93,7 @@ for _, klasse in Einstellungen.Klassen do
 	local start = Skills.Liste[klasse.StartSkill]
 	UiStil.text(karte, {
 		Position = UDim2.fromOffset(14, 290), Size = UDim2.new(1, -28, 0, 30),
-		TextSize = 13, TextColor3 = F.Titel, TextYAlignment = Enum.TextYAlignment.Top,
+		Font = UiStil.Schrift.Schild, TextSize = 15, TextColor3 = F.GoldHell, TextYAlignment = Enum.TextYAlignment.Top,
 		Text = "Start-Skill: " .. (if start then start.Name else "?"),
 	})
 	-- Grundwerte der Klasse auflisten

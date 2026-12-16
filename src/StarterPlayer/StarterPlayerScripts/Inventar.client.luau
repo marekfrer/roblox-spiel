@@ -27,7 +27,7 @@ gui.ResetOnSpawn = false
 gui.DisplayOrder = 2
 gui.Parent = spieler:WaitForChild("PlayerGui")
 
-local fenster, inhalt = UiStil.fenster(gui, "INVENTAR", 960, 600)
+local fenster, inhalt = UiStil.fenster(gui, "INVENTAR", 960, 600, "rechts") -- Panel am rechten Rand
 local info = UiStil.infoKasten(gui)
 
 ---------------------------------------------------------------------
@@ -36,10 +36,8 @@ local info = UiStil.infoKasten(gui)
 ---------------------------------------------------------------------
 local figurRahmen = Instance.new("Frame")
 figurRahmen.Size = UDim2.fromOffset(300, 300)
-figurRahmen.BackgroundColor3 = Color3.fromRGB(14, 11, 10)
 figurRahmen.Parent = inhalt
-UiStil.ecken(figurRahmen, 8)
-UiStil.rahmen(figurRahmen, F.Rahmen, 1)
+UiStil.einsatz(figurRahmen)
 
 -- Umriss einer Figur als Andeutung im Hintergrund
 for _, teil in {
@@ -51,8 +49,8 @@ for _, teil in {
 	local f = Instance.new("Frame")
 	f.Position = UDim2.fromOffset(teil[1], teil[2])
 	f.Size = UDim2.fromOffset(teil[3], teil[4])
-	f.BackgroundColor3 = Color3.fromRGB(40, 32, 26)
-	f.BackgroundTransparency = 0.5
+	f.BackgroundColor3 = Color3.fromRGB(46, 36, 26)
+	f.BackgroundTransparency = 0.6
 	f.BorderSizePixel = 0
 	f.Parent = figurRahmen
 	UiStil.ecken(f, 8)
@@ -77,12 +75,11 @@ local PLATZ_LAGE = {
 local werteRahmen = Instance.new("ScrollingFrame")
 werteRahmen.Position = UDim2.fromOffset(0, 308)
 werteRahmen.Size = UDim2.new(0, 300, 1, -308)
-werteRahmen.BackgroundColor3 = Color3.fromRGB(14, 11, 10)
 werteRahmen.ScrollBarThickness = 4
 werteRahmen.AutomaticCanvasSize = Enum.AutomaticSize.Y
 werteRahmen.CanvasSize = UDim2.new()
 werteRahmen.Parent = inhalt
-UiStil.ecken(werteRahmen, 8)
+UiStil.einsatz(werteRahmen)
 local werteText = UiStil.text(werteRahmen, {
 	Position = UDim2.fromOffset(10, 6), Size = UDim2.new(1, -20, 0, 0),
 	AutomaticSize = Enum.AutomaticSize.Y, RichText = true,
@@ -97,7 +94,7 @@ local rechtsX = 316
 
 local belegtText = UiStil.text(inhalt, {
 	Position = UDim2.fromOffset(rechtsX, 0), Size = UDim2.fromOffset(620, 18),
-	TextSize = 13, TextColor3 = F.TextLeise, TextXAlignment = Enum.TextXAlignment.Left,
+	Font = UiStil.Schrift.Schild, TextSize = 15, TextColor3 = F.Titel, TextXAlignment = Enum.TextXAlignment.Left,
 })
 
 local gitter = Instance.new("Frame")
@@ -122,10 +119,9 @@ for _, name in Items.MaterialReihenfolge do
 	local def = Items.Materialien[name]
 	local feld = Instance.new("Frame")
 	feld.Size = UDim2.fromOffset(146, 40)
-	feld.BackgroundColor3 = Color3.fromRGB(16, 13, 12)
 	feld.Parent = materialZeile
-	UiStil.ecken(feld, 4)
-	UiStil.rahmen(feld, def.Farbe, 1)
+	UiStil.einsatz(feld, 4)
+	UiStil.rahmen(feld, def.Farbe:Lerp(Color3.new(0, 0, 0), 0.3), 1)
 	local text = UiStil.text(feld, {
 		Size = UDim2.new(1, -10, 1, 0), Position = UDim2.fromOffset(6, 0),
 		TextSize = 13, TextColor3 = def.Farbe, TextXAlignment = Enum.TextXAlignment.Left, Font = Enum.Font.Merriweather,
@@ -141,12 +137,11 @@ end
 local aktion = Instance.new("Frame")
 aktion.Position = UDim2.fromOffset(rechtsX, 22 + ZEILEN * (ZELLE + 3) + 58)
 aktion.Size = UDim2.new(1, -rechtsX, 0, 120)
-aktion.BackgroundColor3 = Color3.fromRGB(14, 11, 10)
 aktion.Parent = inhalt
-UiStil.ecken(aktion, 8)
+UiStil.einsatz(aktion)
 local aktionName = UiStil.text(aktion, {
 	Position = UDim2.fromOffset(12, 8), Size = UDim2.new(1, -24, 0, 22),
-	Font = Enum.Font.Garamond, TextSize = 20, TextXAlignment = Enum.TextXAlignment.Left,
+	Font = UiStil.Schrift.Schild, TextSize = 20, TextXAlignment = Enum.TextXAlignment.Left,
 	Text = "Klicke auf ein Item, um es anzulegen oder zu verkaufen.",
 	TextColor3 = F.TextLeise,
 })
@@ -266,7 +261,7 @@ aktualisieren = function()
 	local w = Werte.berechnen(spieler)
 	local klasse = Werte.klasse(spieler:GetAttribute("Klasse"))
 	local function titel(t)
-		return '<font color="#d2aa5a"><b>' .. t .. "</b></font>"
+		return '<font color="#e6c88c"><b>' .. UiStil.gross(t) .. "</b></font>"
 	end
 	local function prozent(x)
 		return math.floor(x * 10 + 0.5) / 10 .. " %"

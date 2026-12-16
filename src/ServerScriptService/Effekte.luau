@@ -276,9 +276,10 @@ function Effekte.hinweis(teil, text, farbe)
 	label.BackgroundTransparency = 1
 	label.Font = Enum.Font.Garamond
 	label.TextScaled = true
-	label.Text = text
+	label.Text = string.upper(text) -- Großbuchstaben wie die Namensschilder
 	label.TextColor3 = farbe or Color3.fromRGB(220, 220, 220)
-	label.TextStrokeTransparency = 0.2
+	label.TextStrokeColor3 = Color3.fromRGB(20, 10, 5)
+	label.TextStrokeTransparency = 0.1
 	label.Parent = gui
 	TweenService:Create(gui, TweenInfo.new(0.7), { StudsOffset = Vector3.new(0, 5, 0) }):Play()
 	TweenService:Create(label, TweenInfo.new(0.7), { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()

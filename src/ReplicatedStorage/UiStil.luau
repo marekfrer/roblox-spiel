@@ -1,31 +1,108 @@
 -- UiStil.luau
--- Gemeinsamer Stil für alle Fenster und Knöpfe: dunkles Eisen und Leder, Bronze-Rahmen mit
--- verzierten Ecken, Serifenschrift. So sieht die ganze Oberfläche einheitlich aus.
--- Fenster gehen mit einer kleinen Animation auf, Knöpfe leuchten unter der Maus auf.
+-- Der gemeinsame Stil für die GANZE Oberfläche: dunkles Eisen, gealterte Bronze, mattes Gold,
+-- Serifenschrift. Jedes Fenster, jeder Knopf und jedes Namensschild kommt von hier, deshalb
+-- sieht alles wie aus einem Guss aus. Willst du den Look ändern, änderst du ihn HIER.
+--
+-- Alles ist aus einfachen Bausteinen gebaut (Frame = Rechteck, UIStroke = Rand,
+-- UIGradient = Farbverlauf). Es braucht keine hochgeladenen Bilder.
+--
+-- Wichtigste Funktionen (Plan siehe ideen/ui-masterprompt.md):
+--   UiStil.fenster(gui, titel, breite, hoehe, seite)  -> großes Fenster ("mitte", "links", "rechts")
+--   UiStil.knopf(eltern, text, beiKlick, eigenschaften) -> Metallknopf
+--   UiStil.text(eltern, eigenschaften)                -> Textfeld
+--   UiStil.zierrahmen(element)                        -> dreifacher Rahmen mit Eckbeschlägen
+--   UiStil.kopfleiste(element, titel)                 -> Titelband oben im Fenster
+--   UiStil.einsatz(element)                           -> vertiefte dunkle Fläche
+--   UiStil.infoKasten(gui)                            -> Infokasten an der Maus
+--   UiStil.namensschild(teil, text, optionen)         -> schwarzes Namensschild in der 3D-Welt
+--   UiStil.hudSkala(element)                          -> verkleinert HUD-Teile auf kleinen Bildschirmen
+--   UiStil.menueKnopf(spieler, text, reihenfolge, beiKlick) -> Knopf in der Menüleiste (Lobby)
+-- Dieses Modul liegt in ReplicatedStorage: Server UND Gerät können es benutzen.
 
+local RunService = game:GetService("RunService")
+local SoundService = game:GetService("SoundService")
 local TweenService = game:GetService("TweenService")
 
 local UiStil = {}
 
--- Schriften: Serifenschrift für Text und Knöpfe (wirkt alt und edel), verschnörkelt für Titel
+---------------------------------------------------------------------
+-- SCHRIFTEN UND FARBEN
+---------------------------------------------------------------------
+
+-- Fantasy = verschnörkelt für große Titel, Garamond = edle Buchschrift für Namen,
+-- Merriweather = gut lesbar für Fließtext und Zahlen
 UiStil.Schrift = {
 	Text = Enum.Font.Merriweather,
 	Fett = Enum.Font.Merriweather,
 	Titel = Enum.Font.Fantasy,
+	Schild = Enum.Font.Garamond,
 }
+
+local EISEN = Color3.fromRGB(20, 18, 16)
+local EISEN_HELL = Color3.fromRGB(38, 34, 31)
+local EISEN_DUNKEL = Color3.fromRGB(8, 7, 7)
+local BRONZE = Color3.fromRGB(140, 104, 58)
+local BRONZE_DUNKEL = Color3.fromRGB(66, 48, 30)
+local GOLD = Color3.fromRGB(184, 151, 90) -- #B8975A, der UI-Akzent aus Mareks Vorlage
+local GOLD_HELL = Color3.fromRGB(230, 200, 140)
+local PERGAMENT = Color3.fromRGB(214, 204, 184)
+local GRAU = Color3.fromRGB(150, 140, 128)
 
 UiStil.Farben = {
-	Hintergrund = Color3.fromRGB(20, 16, 14),
-	Feld = Color3.fromRGB(35, 30, 26),
-	Rahmen = Color3.fromRGB(150, 110, 50),
-	Titel = Color3.fromRGB(210, 170, 90),
-	Text = Color3.fromRGB(225, 210, 185),
-	TextLeise = Color3.fromRGB(160, 150, 140),
-	Knopf = Color3.fromRGB(70, 48, 28),
-	KnopfRot = Color3.fromRGB(110, 40, 30),
-	KnopfGruen = Color3.fromRGB(60, 90, 45),
+	-- neue Namen
+	Eisen = EISEN,
+	EisenHell = EISEN_HELL,
+	EisenDunkel = EISEN_DUNKEL,
+	Bronze = BRONZE,
+	BronzeDunkel = BRONZE_DUNKEL,
+	Gold = GOLD,
+	GoldHell = GOLD_HELL,
+	Pergament = PERGAMENT,
+	Grau = GRAU,
+	Blau = Color3.fromRGB(140, 170, 255),
+	Warnung = Color3.fromRGB(200, 70, 60),
+	-- alte Namen (andere Skripte benutzen sie noch, deshalb bleiben sie)
+	Hintergrund = EISEN,
+	Feld = EISEN_HELL,
+	Rahmen = BRONZE,
+	Titel = GOLD,
+	Text = PERGAMENT,
+	TextLeise = GRAU,
+	Knopf = Color3.fromRGB(64, 47, 30),
+	KnopfRot = Color3.fromRGB(105, 36, 28),
+	KnopfGruen = Color3.fromRGB(52, 80, 40),
 }
+local F = UiStil.Farben
 
+---------------------------------------------------------------------
+-- KLÄNGE (eingebaute Roblox-Töne, ganz leise). false = aus.
+---------------------------------------------------------------------
+UiStil.KlaengeAn = true
+local KLAENGE = {
+	Oeffnen = { "rbxasset://sounds/swoosh.wav", 0.18, 1.35 },
+	Klick = { "rbxasset://sounds/clickfast.wav", 0.35, 1 },
+}
+function UiStil.klang(name)
+	local k = KLAENGE[name]
+	if not k or not UiStil.KlaengeAn or not RunService:IsClient() then
+		return
+	end
+	local ton = Instance.new("Sound")
+	ton.SoundId = k[1]
+	ton.Volume = k[2]
+	ton.PlaybackSpeed = k[3]
+	ton.Parent = SoundService
+	SoundService:PlayLocalSound(ton)
+	task.delay(2, function()
+		ton:Destroy()
+	end)
+end
+
+---------------------------------------------------------------------
+-- KLEINE HELFER
+---------------------------------------------------------------------
+
+-- Runde Ecken
 function UiStil.ecken(element, radius)
 	local ecke = Instance.new("UICorner")
 	ecke.CornerRadius = UDim.new(0, radius or 8)
@@ -33,13 +110,40 @@ function UiStil.ecken(element, radius)
 	return ecke
 end
 
+-- Rand um ein Element. Gibt es schon einen Rand (vom Knopf), wird DER umgefärbt,
+-- statt einen zweiten daneben zu legen. Die Farbe merken wir uns als Attribut,
+-- damit der Knopf nach dem Maus-Leuchten wieder zur richtigen Farbe zurückfindet.
 function UiStil.rahmen(element, farbe, dicke)
-	local strich = Instance.new("UIStroke")
-	strich.Color = farbe or UiStil.Farben.Rahmen
+	local strich = element:FindFirstChild("Rand")
+	if not (strich and strich:IsA("UIStroke")) then
+		strich = Instance.new("UIStroke")
+		strich.Name = "Rand"
+		strich.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+		strich.Parent = element
+	end
+	strich.Color = farbe or F.Rahmen
 	strich.Thickness = dicke or 2
-	strich.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-	strich.Parent = element
+	element:SetAttribute("RandFarbe", strich.Color)
 	return strich
+end
+
+-- Großbuchstaben, auch für Umlaute (string.upper kennt ä, ö, ü nicht)
+function UiStil.gross(text)
+	text = string.upper(text)
+	text = string.gsub(text, "ä", "Ä")
+	text = string.gsub(text, "ö", "Ö")
+	text = string.gsub(text, "ü", "Ü")
+	return text
+end
+
+-- "Gesperrte" Schrift: zwischen jeden Buchstaben ein Leerzeichen ("T I T E L").
+-- Wirkt bei Titeln edel wie auf einer Inschrift.
+function UiStil.gesperrt(text)
+	local teile = {}
+	for _, code in utf8.codes(UiStil.gross(text)) do
+		table.insert(teile, utf8.char(code))
+	end
+	return table.concat(teile, " ")
 end
 
 -- Ein Text-Feld. eigenschaften überschreibt die Standardwerte.
@@ -48,7 +152,7 @@ function UiStil.text(eltern, eigenschaften)
 	label.BackgroundTransparency = 1
 	label.Font = UiStil.Schrift.Text
 	label.TextSize = 15
-	label.TextColor3 = UiStil.Farben.Text
+	label.TextColor3 = F.Text
 	label.TextWrapped = true
 	for name, wert in eigenschaften or {} do
 		label[name] = wert
@@ -57,86 +161,171 @@ function UiStil.text(eltern, eigenschaften)
 	return label
 end
 
--- Ein Knopf mit Text. beiKlick wird beim Klicken aufgerufen.
-function UiStil.knopf(eltern, text, beiKlick, eigenschaften)
-	local k = Instance.new("TextButton")
-	k.BackgroundColor3 = UiStil.Farben.Knopf
-	k.Font = UiStil.Schrift.Fett
-	k.TextSize = 15
-	k.TextColor3 = UiStil.Farben.Text
-	k.Text = text
-	k.AutoButtonColor = true
-	for name, wert in eigenschaften or {} do
-		k[name] = wert
-	end
-	k.Parent = eltern
-	UiStil.ecken(k, 6)
-	-- Leichter Verlauf (oben heller) wie gealtertes Metall, dazu ein dunkler Rand
-	local verlauf = Instance.new("UIGradient")
-	verlauf.Rotation = 90
-	verlauf.Color = ColorSequence.new(Color3.fromRGB(255, 245, 230), Color3.fromRGB(175, 160, 145))
-	verlauf.Parent = k
-	if not k:FindFirstChildOfClass("UIStroke") then
-		local rand = UiStil.rahmen(k, Color3.fromRGB(60, 45, 30), 1)
-		-- Unter der Maus glüht der Rand golden auf
-		k.MouseEnter:Connect(function()
-			TweenService:Create(rand, TweenInfo.new(0.12), { Color = UiStil.Farben.Titel }):Play()
-		end)
-		k.MouseLeave:Connect(function()
-			TweenService:Create(rand, TweenInfo.new(0.2), { Color = Color3.fromRGB(60, 45, 30) }):Play()
-		end)
-	end
-	if beiKlick then
-		k.Activated:Connect(beiKlick)
-	end
-	return k
+-- Eine kleine Raute (um 45° gedrehtes Quadrat), das Grund-Ornament des ganzen Stils
+function UiStil.raute(eltern, groesse, farbe, position)
+	local r = Instance.new("Frame")
+	r.Name = "Raute"
+	r.AnchorPoint = Vector2.new(0.5, 0.5)
+	r.Position = position or UDim2.fromScale(0.5, 0.5)
+	r.Size = UDim2.fromOffset(groesse, groesse)
+	r.Rotation = 45
+	r.BackgroundColor3 = farbe or F.Gold
+	r.BorderSizePixel = 0
+	r.Parent = eltern
+	local rand = Instance.new("UIStroke")
+	rand.Color = EISEN_DUNKEL
+	rand.Thickness = 1
+	rand.Parent = r
+	return r
 end
 
--- Verzierung für einen Rahmen: dunkler Verlauf, innerer feiner Goldrand, Rauten in den Ecken.
-function UiStil.verzieren(element)
+-- Ein schmaler Streifen, der zu einer Seite ausblendet ("links" = links durchsichtig)
+local function auslaufendeLinie(eltern, breite, dicke, farbe, richtung)
+	local linie = Instance.new("Frame")
+	linie.Size = UDim2.fromOffset(breite, dicke)
+	linie.BackgroundColor3 = farbe
+	linie.BorderSizePixel = 0
+	linie.Parent = eltern
 	local verlauf = Instance.new("UIGradient")
-	verlauf.Rotation = 90
-	verlauf.Color = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 245, 230)),
-		ColorSequenceKeypoint.new(0.15, Color3.fromRGB(215, 205, 195)),
-		ColorSequenceKeypoint.new(1, Color3.fromRGB(150, 140, 135)),
-	})
-	verlauf.Parent = element
+	verlauf.Transparency = if richtung == "links"
+		then NumberSequence.new(1, 0)
+		else NumberSequence.new(0, 1)
+	verlauf.Parent = linie
+	return linie
+end
+
+---------------------------------------------------------------------
+-- ZIERRAHMEN: dreifacher Rand und Eckbeschläge
+---------------------------------------------------------------------
+
+-- Ein Eckbeschlag: zwei Goldleisten entlang der Kanten, eine Raute mit Niete in der Ecke.
+-- ecke = Vector2 (0,0) oben links, (1,0) oben rechts, (0,1) unten links, (1,1) unten rechts
+local BESCHLAG = 28
+local function eckbeschlag(element, ecke, groesse)
+	groesse = groesse or BESCHLAG
+	local b = Instance.new("Frame")
+	b.Name = "Eckbeschlag"
+	b.AnchorPoint = ecke
+	b.Position = UDim2.new(ecke.X, if ecke.X == 0 then -4 else 4, ecke.Y, if ecke.Y == 0 then -4 else 4)
+	b.Size = UDim2.fromOffset(groesse, groesse)
+	b.BackgroundTransparency = 1
+	b.ZIndex = 8
+	b.Parent = element
+	-- Rechnet eine Stelle für die Ecke oben links aus und spiegelt sie für die anderen Ecken
+	local function lage(x, y, w, h)
+		local px = if ecke.X == 1 then groesse - x - w else x
+		local py = if ecke.Y == 1 then groesse - y - h else y
+		return UDim2.fromOffset(px, py), UDim2.fromOffset(w, h)
+	end
+	local s = groesse / BESCHLAG
+	for _, leiste in {
+		{ 6, 3, 22, 2, GOLD }, -- waagerecht außen
+		{ 3, 6, 2, 22, GOLD }, -- senkrecht außen
+		{ 9, 7, 12, 1, BRONZE }, -- waagerecht innen (dünner)
+		{ 7, 9, 1, 12, BRONZE }, -- senkrecht innen
+	} do
+		local senkrecht = leiste[4] > leiste[3]
+		local w = math.max(1, math.floor(leiste[3] * s))
+		local h = math.max(1, math.floor(leiste[4] * s))
+		local f = Instance.new("Frame")
+		f.Position, f.Size = lage(math.floor(leiste[1] * s), math.floor(leiste[2] * s), w, h)
+		f.BackgroundColor3 = leiste[5]
+		f.BorderSizePixel = 0
+		f.ZIndex = 8
+		f.Parent = b
+		-- Leisten laufen zur Fenstermitte hin aus
+		local verlauf = Instance.new("UIGradient")
+		verlauf.Rotation = if senkrecht then 90 else 0
+		local gespiegelt = if senkrecht then ecke.Y == 1 else ecke.X == 1
+		verlauf.Transparency = if gespiegelt then NumberSequence.new(1, 0) else NumberSequence.new(0, 1)
+		verlauf.Parent = f
+	end
+	local d = math.floor(10 * s)
+	local raute = UiStil.raute(b, d, GOLD)
+	raute.AnchorPoint = Vector2.new(0, 0)
+	raute.Position = lage(0, 0, d, d)
+	raute.ZIndex = 9
+	local niete = Instance.new("Frame")
+	niete.AnchorPoint = Vector2.new(0.5, 0.5)
+	niete.Position = UDim2.fromScale(0.5, 0.5)
+	niete.Size = UDim2.fromOffset(3, 3)
+	niete.Rotation = -45
+	niete.BackgroundColor3 = Color3.fromRGB(255, 240, 200)
+	niete.BorderSizePixel = 0
+	niete.ZIndex = 10
+	niete.Parent = raute
+	UiStil.ecken(niete, 2)
+	return b
+end
+
+-- Legt um ein Element (Fenster, Tafel, Karte) den verzierten Rahmen:
+--   außen eine dunkle Eisenkante, dann der Bronzerand, innen eine feine Goldlinie,
+--   in den Ecken Beschläge. optionen.ecken = false lässt die Beschläge weg,
+--   optionen.beschlag = Größe der Beschläge (Standard 28), optionen.farbe = Farbe des Hauptrands.
+function UiStil.zierrahmen(element, optionen)
+	optionen = optionen or {}
+	local radius = optionen.radius or 6
+	UiStil.rahmen(element, optionen.farbe or BRONZE, optionen.dicke or 2)
+
+	local aussen = Instance.new("Frame")
+	aussen.Name = "Aussenkante"
+	aussen.AnchorPoint = Vector2.new(0.5, 0.5)
+	aussen.Position = UDim2.fromScale(0.5, 0.5)
+	aussen.Size = UDim2.new(1, 6, 1, 6)
+	aussen.BackgroundTransparency = 1
+	aussen.Active = false
+	aussen.Parent = element
+	UiStil.ecken(aussen, radius + 3)
+	local aussenStrich = Instance.new("UIStroke")
+	aussenStrich.Color = EISEN_DUNKEL
+	aussenStrich.Thickness = 2
+	aussenStrich.Parent = aussen
+
 	local innen = Instance.new("Frame")
-	innen.Name = "Innenrahmen"
+	innen.Name = "Innenlinie"
 	innen.AnchorPoint = Vector2.new(0.5, 0.5)
 	innen.Position = UDim2.fromScale(0.5, 0.5)
-	innen.Size = UDim2.new(1, -10, 1, -10)
+	innen.Size = UDim2.new(1, -8, 1, -8)
 	innen.BackgroundTransparency = 1
 	innen.Active = false
-	innen.ZIndex = 0
 	innen.Parent = element
-	UiStil.ecken(innen, 9)
-	local strich = UiStil.rahmen(innen, UiStil.Farben.Rahmen, 1)
-	strich.Transparency = 0.6
-	for _, ecke in { Vector2.new(0, 0), Vector2.new(1, 0), Vector2.new(0, 1), Vector2.new(1, 1) } do
-		local raute = Instance.new("Frame")
-		raute.Name = "Eckraute"
-		raute.AnchorPoint = Vector2.new(0.5, 0.5)
-		raute.Position = UDim2.new(ecke.X, if ecke.X == 0 then 4 else -4, ecke.Y, if ecke.Y == 0 then 4 else -4)
-		raute.Size = UDim2.fromOffset(10, 10)
-		raute.Rotation = 45
-		raute.BackgroundColor3 = UiStil.Farben.Titel
-		raute.BorderSizePixel = 0
-		raute.ZIndex = 5
-		raute.Parent = element
-		UiStil.rahmen(raute, Color3.fromRGB(40, 28, 16), 1)
+	UiStil.ecken(innen, math.max(0, radius - 3))
+	local innenStrich = Instance.new("UIStroke")
+	innenStrich.Color = GOLD
+	innenStrich.Thickness = 1
+	innenStrich.Transparency = 0.6
+	innenStrich.Parent = innen
+
+	if optionen.ecken ~= false then
+		for _, ecke in { Vector2.new(0, 0), Vector2.new(1, 0), Vector2.new(0, 1), Vector2.new(1, 1) } do
+			eckbeschlag(element, ecke, optionen.beschlag)
+		end
 	end
+	return element
 end
 
--- Waagerechte Trennlinie mit einer kleinen Raute in der Mitte (unter Überschriften)
-function UiStil.trenner(eltern, y)
+-- Älterer Name: macht dasselbe und legt zusätzlich einen Metall-Verlauf auf den Hintergrund
+function UiStil.verzieren(element)
+	local verlauf = Instance.new("UIGradient")
+	verlauf.Name = "Metall"
+	verlauf.Rotation = 90
+	verlauf.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 240, 220)),
+		ColorSequenceKeypoint.new(0.12, Color3.fromRGB(215, 205, 195)),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(140, 132, 126)),
+	})
+	verlauf.Parent = element
+	return UiStil.zierrahmen(element)
+end
+
+-- Waagerechte Trennlinie mit einer Raute in der Mitte (und kleinen Punkten daneben)
+function UiStil.trenner(eltern, y, breite)
 	local linie = Instance.new("Frame")
 	linie.Name = "Trenner"
 	linie.AnchorPoint = Vector2.new(0.5, 0.5)
 	linie.Position = UDim2.new(0.5, 0, 0, y)
-	linie.Size = UDim2.new(0.6, 0, 0, 1)
-	linie.BackgroundColor3 = UiStil.Farben.Rahmen
+	linie.Size = UDim2.new(breite or 0.7, 0, 0, 1)
+	linie.BackgroundColor3 = GOLD
 	linie.BorderSizePixel = 0
 	linie.Parent = eltern
 	local ausblenden = Instance.new("UIGradient")
@@ -146,64 +335,297 @@ function UiStil.trenner(eltern, y)
 		NumberSequenceKeypoint.new(1, 1),
 	})
 	ausblenden.Parent = linie
-	local raute = Instance.new("Frame")
-	raute.AnchorPoint = Vector2.new(0.5, 0.5)
-	raute.Position = UDim2.fromScale(0.5, 0.5)
-	raute.Size = UDim2.fromOffset(7, 7)
-	raute.Rotation = 45
-	raute.BackgroundColor3 = UiStil.Farben.Titel
-	raute.BorderSizePixel = 0
-	raute.Parent = linie
+	UiStil.raute(linie, 7, GOLD)
+	for _, x in { -14, 14 } do
+		local punkt = UiStil.raute(linie, 3, GOLD_HELL, UDim2.new(0.5, x, 0.5, 0))
+		punkt:FindFirstChildOfClass("UIStroke"):Destroy()
+	end
 	return linie
 end
 
--- Ein großes Fenster in der Bildschirmmitte mit Titel und X-Knopf.
--- Gibt (fenster, inhalt) zurück: In "inhalt" kommt alles hinein.
-function UiStil.fenster(gui, titel, breite, hoehe)
-	local fenster = Instance.new("Frame")
-	fenster.Name = titel
-	fenster.AnchorPoint = Vector2.new(0.5, 0.5)
-	fenster.Position = UDim2.fromScale(0.5, 0.5)
-	fenster.Size = UDim2.fromOffset(breite, hoehe)
-	fenster.BackgroundColor3 = UiStil.Farben.Hintergrund
-	fenster.BackgroundTransparency = 0.03
-	fenster.Visible = false
-	fenster:SetAttribute("Fenster", true) -- so erkennt die Kamera: Maus freigeben, solange es offen ist
-	fenster.Parent = gui
-	UiStil.ecken(fenster, 12)
-	UiStil.rahmen(fenster)
-	UiStil.verzieren(fenster)
+-- Titelband oben in einem Fenster: dunkles Band, Titel in gesperrten Großbuchstaben,
+-- links und rechts auslaufende Goldlinien mit Rauten. Gibt (band, titelText) zurück.
+function UiStil.kopfleiste(element, titel, hoehe)
+	hoehe = hoehe or 46
+	local band = Instance.new("Frame")
+	band.Name = "Kopfleiste"
+	band.Position = UDim2.fromOffset(5, 5)
+	band.Size = UDim2.new(1, -10, 0, hoehe)
+	band.BackgroundColor3 = Color3.fromRGB(36, 27, 18)
+	band.BorderSizePixel = 0
+	band.Parent = element
+	UiStil.ecken(band, 5)
+	local verlauf = Instance.new("UIGradient")
+	verlauf.Rotation = 90
+	verlauf.Color = ColorSequence.new(Color3.fromRGB(255, 235, 200), Color3.fromRGB(70, 60, 50))
+	verlauf.Parent = band
+	UiStil.trenner(band, hoehe, 0.96)
 
-	UiStil.text(fenster, {
-		Size = UDim2.new(1, 0, 0, 44),
+	local reihe = Instance.new("Frame")
+	reihe.Name = "Titelreihe"
+	reihe.Size = UDim2.fromScale(1, 1)
+	reihe.BackgroundTransparency = 1
+	reihe.Parent = band
+	local liste = Instance.new("UIListLayout")
+	liste.FillDirection = Enum.FillDirection.Horizontal
+	liste.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	liste.VerticalAlignment = Enum.VerticalAlignment.Center
+	liste.Padding = UDim.new(0, 10)
+	liste.SortOrder = Enum.SortOrder.LayoutOrder
+	liste.Parent = reihe
+
+	local linieL = auslaufendeLinie(reihe, 90, 2, GOLD, "links")
+	linieL.LayoutOrder = 1
+	local rauteL = UiStil.raute(reihe, 8, GOLD)
+	rauteL.LayoutOrder = 2
+	local text = UiStil.text(reihe, {
+		Name = "Titel",
+		Size = UDim2.new(0, 0, 1, 0),
+		AutomaticSize = Enum.AutomaticSize.X,
 		Font = UiStil.Schrift.Titel,
-		TextSize = 30,
-		TextColor3 = UiStil.Farben.Titel,
-		Text = titel,
+		TextSize = math.floor(hoehe * 0.58),
+		TextColor3 = GOLD_HELL,
+		TextWrapped = false,
+		TextStrokeTransparency = 0.5,
+		TextStrokeColor3 = Color3.fromRGB(20, 10, 0),
+		Text = UiStil.gesperrt(titel),
+		LayoutOrder = 3,
 	})
-	UiStil.trenner(fenster, 44)
+	local rauteR = UiStil.raute(reihe, 8, GOLD)
+	rauteR.LayoutOrder = 4
+	local linieR = auslaufendeLinie(reihe, 90, 2, GOLD, "rechts")
+	linieR.LayoutOrder = 5
+	return band, text
+end
 
-	-- Aufgeh-Animation: Das Fenster "ploppt" sanft von 94 % auf volle Größe
-	local skala = Instance.new("UIScale")
-	skala.Parent = fenster
-	fenster:GetPropertyChangedSignal("Visible"):Connect(function()
-		if fenster.Visible then
-			skala.Scale = 0.94
-			TweenService:Create(skala, TweenInfo.new(0.18, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+-- Eine vertiefte, dunkle Fläche (für Listen, Raster, Wertetabellen).
+-- Oben liegt ein kleiner Schatten, als wäre die Fläche ins Metall eingelassen.
+function UiStil.einsatz(element, radius)
+	element.BackgroundColor3 = Color3.fromRGB(11, 10, 9)
+	element.BackgroundTransparency = 0.05
+	element.BorderSizePixel = 0
+	UiStil.ecken(element, radius or 5)
+	local rand = UiStil.rahmen(element, BRONZE_DUNKEL, 1)
+	if element:IsA("ScrollingFrame") then
+		-- In Listen würde der Schatten wie ein Eintrag einsortiert, deshalb dort ohne
+		element.ScrollBarImageColor3 = BRONZE
+		return element, rand
+	end
+	local schatten = Instance.new("Frame")
+	schatten.Name = "Schatten"
+	schatten.Size = UDim2.new(1, 0, 0, 14)
+	schatten.BackgroundColor3 = Color3.new(0, 0, 0)
+	schatten.BorderSizePixel = 0
+	schatten.Active = false
+	schatten.ZIndex = 0
+	schatten.Parent = element
+	local verlauf = Instance.new("UIGradient")
+	verlauf.Rotation = 90
+	verlauf.Transparency = NumberSequence.new(0.45, 1)
+	verlauf.Parent = schatten
+	return element, rand
+end
+
+---------------------------------------------------------------------
+-- KNÖPFE
+---------------------------------------------------------------------
+
+-- Ein Knopf wie eine Metallplatte: oben heller, unten dunkler, mit einer hellen Oberkante.
+-- Maus drüber = Rand glüht golden. Klicken = Knopf drückt sich kurz ein (und klickt leise).
+-- beiKlick wird beim Klicken aufgerufen. eigenschaften überschreibt Standardwerte.
+function UiStil.knopf(eltern, text, beiKlick, eigenschaften)
+	local k = Instance.new("TextButton")
+	k.BackgroundColor3 = F.Knopf
+	k.Font = UiStil.Schrift.Fett
+	k.TextSize = 15
+	k.TextColor3 = F.Text
+	k.TextStrokeColor3 = Color3.new(0, 0, 0)
+	k.TextStrokeTransparency = 0.6
+	k.Text = text
+	k.AutoButtonColor = true
+	for name, wert in eigenschaften or {} do
+		k[name] = wert
+	end
+	k.Parent = eltern
+	UiStil.ecken(k, 4)
+
+	local verlauf = Instance.new("UIGradient")
+	verlauf.Name = "Metall"
+	verlauf.Rotation = 90
+	verlauf.Color = ColorSequence.new(Color3.fromRGB(255, 240, 220), Color3.fromRGB(150, 136, 122))
+	verlauf.Parent = k
+
+	-- feine helle Oberkante: Licht fällt von oben auf das Metall
+	local kante = Instance.new("Frame")
+	kante.Name = "Oberkante"
+	kante.Position = UDim2.fromOffset(4, 1)
+	kante.Size = UDim2.new(1, -8, 0, 1)
+	kante.BackgroundColor3 = GOLD_HELL
+	kante.BackgroundTransparency = 0.7
+	kante.BorderSizePixel = 0
+	kante.Active = false
+	kante.Parent = k
+
+	local rand = UiStil.rahmen(k, Color3.fromRGB(78, 58, 36), 1)
+	local druck = Instance.new("UIScale")
+	druck.Name = "Druck"
+	druck.Parent = k
+
+	k.MouseEnter:Connect(function()
+		TweenService:Create(rand, TweenInfo.new(0.12), { Color = GOLD_HELL }):Play()
+		TweenService:Create(kante, TweenInfo.new(0.12), { BackgroundTransparency = 0.35 }):Play()
+	end)
+	k.MouseLeave:Connect(function()
+		TweenService:Create(rand, TweenInfo.new(0.2), { Color = k:GetAttribute("RandFarbe") or BRONZE_DUNKEL }):Play()
+		TweenService:Create(kante, TweenInfo.new(0.2), { BackgroundTransparency = 0.7 }):Play()
+		druck.Scale = 1
+	end)
+	k.MouseButton1Down:Connect(function()
+		druck.Scale = 0.95
+	end)
+	k.MouseButton1Up:Connect(function()
+		TweenService:Create(druck, TweenInfo.new(0.12, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+	end)
+	k.Activated:Connect(function()
+		UiStil.klang("Klick")
+		if beiKlick then
+			beiKlick()
 		end
 	end)
-	UiStil.knopf(fenster, "X", function()
-		fenster.Visible = false
-	end, {
-		Size = UDim2.fromOffset(34, 34),
-		Position = UDim2.new(1, -42, 0, 6),
-		BackgroundColor3 = UiStil.Farben.KnopfRot,
+	return k
+end
+
+---------------------------------------------------------------------
+-- FENSTER
+---------------------------------------------------------------------
+
+-- Ein großes Fenster mit Kopfleiste, Zierrahmen und Schließen-Raute.
+-- seite: "mitte" (Standard), "links" oder "rechts" (Panel am Bildschirmrand, wie in Action-RPGs).
+-- Gibt (fenster, inhalt) zurück: In "inhalt" kommt alles hinein.
+-- Das Fenster verkleinert sich selbst, wenn der Bildschirm zu klein ist (UIScale "Skala").
+local KOPF = 46
+function UiStil.fenster(gui, titel, breite, hoehe, seite)
+	seite = seite or "mitte"
+	local gesamtHoehe = hoehe + 12 -- Platz für die höhere Kopfleiste, der Inhalt bleibt gleich groß
+
+	local fenster = Instance.new("Frame")
+	fenster.Name = titel
+	if seite == "links" then
+		fenster.AnchorPoint = Vector2.new(0, 0.5)
+		fenster.Position = UDim2.new(0, 24, 0.46, 0)
+	elseif seite == "rechts" then
+		fenster.AnchorPoint = Vector2.new(1, 0.5)
+		fenster.Position = UDim2.new(1, -24, 0.46, 0)
+	else
+		fenster.AnchorPoint = Vector2.new(0.5, 0.5)
+		fenster.Position = UDim2.fromScale(0.5, 0.5)
+	end
+	local grundPosition = fenster.Position
+	fenster.Size = UDim2.fromOffset(breite, gesamtHoehe)
+	fenster.BackgroundColor3 = F.Hintergrund
+	fenster.BackgroundTransparency = 0.02
+	fenster.Visible = false
+	fenster:SetAttribute("Fenster", true) -- so erkennt die Kamera: Maus freigeben, solange es offen ist
+	fenster:SetAttribute("Seite", seite)
+	fenster.Parent = gui
+	UiStil.ecken(fenster, 6)
+	UiStil.verzieren(fenster)
+
+	-- Warmer Schein von oben, als hinge eine Laterne über dem Fenster
+	local schein = Instance.new("Frame")
+	schein.Name = "Schein"
+	schein.Size = UDim2.new(1, 0, 0, 160)
+	schein.BackgroundColor3 = Color3.fromRGB(120, 70, 30)
+	schein.BorderSizePixel = 0
+	schein.Active = false
+	schein.Parent = fenster
+	UiStil.ecken(schein, 6)
+	local scheinVerlauf = Instance.new("UIGradient")
+	scheinVerlauf.Rotation = 90
+	scheinVerlauf.Transparency = NumberSequence.new(0.82, 1)
+	scheinVerlauf.Parent = schein
+
+	UiStil.kopfleiste(fenster, titel, KOPF)
+
+	-- Schließen-Knopf: eine Raute mit X, rechts in der Kopfleiste
+	local zu = Instance.new("TextButton")
+	zu.Name = "Schliessen"
+	zu.AnchorPoint = Vector2.new(0.5, 0.5)
+	zu.Position = UDim2.new(1, -30, 0, 5 + KOPF / 2)
+	zu.Size = UDim2.fromOffset(24, 24)
+	zu.Rotation = 45
+	zu.Text = ""
+	zu.AutoButtonColor = false
+	zu.BackgroundColor3 = Color3.fromRGB(70, 22, 18)
+	zu.ZIndex = 12
+	zu.Parent = fenster
+	local zuRand = Instance.new("UIStroke")
+	zuRand.Color = GOLD
+	zuRand.Thickness = 1.5
+	zuRand.Parent = zu
+	UiStil.text(zu, {
+		Size = UDim2.fromScale(1, 1),
+		Rotation = -45,
+		Font = UiStil.Schrift.Fett,
+		TextSize = 14,
+		TextColor3 = GOLD_HELL,
+		Text = "X",
+		ZIndex = 13,
 	})
+	zu.MouseEnter:Connect(function()
+		zu.BackgroundColor3 = Color3.fromRGB(130, 40, 30)
+		zuRand.Color = GOLD_HELL
+	end)
+	zu.MouseLeave:Connect(function()
+		zu.BackgroundColor3 = Color3.fromRGB(70, 22, 18)
+		zuRand.Color = GOLD
+	end)
+	zu.Activated:Connect(function()
+		UiStil.klang("Klick")
+		fenster.Visible = false
+	end)
+
+	-- Passende Größe für den Bildschirm. Seitenfenster lassen unten Platz für die Kugeln.
+	local skala = Instance.new("UIScale")
+	skala.Name = "Skala"
+	skala.Parent = fenster
+	local passend = 1
+	local function anpassen()
+		local kamera = workspace.CurrentCamera
+		if not kamera then
+			return
+		end
+		local bild = kamera.ViewportSize
+		local randUnten = if seite == "mitte" then 60 else 230
+		passend = math.clamp(math.min((bild.X - 48) / breite, (bild.Y - randUnten) / gesamtHoehe), 0.5, 1)
+		if fenster.Visible then
+			skala.Scale = passend
+		end
+	end
+	if RunService:IsClient() and workspace.CurrentCamera then
+		workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(anpassen)
+	end
+	anpassen()
+
+	-- Aufgeh-Animation: Mitte "ploppt" leicht auf, Seitenfenster gleiten vom Rand herein
+	fenster:GetPropertyChangedSignal("Visible"):Connect(function()
+		if fenster.Visible then
+			anpassen()
+			skala.Scale = passend * 0.96
+			TweenService:Create(skala, TweenInfo.new(0.2, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = passend }):Play()
+			if seite ~= "mitte" then
+				local weg = if seite == "links" then -40 else 40
+				fenster.Position = grundPosition + UDim2.fromOffset(weg, 0)
+				TweenService:Create(fenster, TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Position = grundPosition }):Play()
+			end
+			UiStil.klang("Oeffnen")
+		end
+	end)
 
 	local inhalt = Instance.new("Frame")
 	inhalt.Name = "Inhalt"
-	inhalt.Position = UDim2.fromOffset(12, 48)
-	inhalt.Size = UDim2.new(1, -24, 1, -60)
+	inhalt.Position = UDim2.fromOffset(12, 60)
+	inhalt.Size = UDim2.new(1, -24, 1, -72)
 	inhalt.BackgroundTransparency = 1
 	inhalt.Parent = fenster
 	return fenster, inhalt
@@ -248,41 +670,111 @@ function UiStil.alleSchliessen(spieler)
 	return etwas
 end
 
--- Kleiner Infokasten (Tooltip), der an der Maus hängt. Einmal pro Gui bauen,
--- dann mit zeigen(text, farbe) / verstecken() benutzen.
+---------------------------------------------------------------------
+-- INFOKASTEN (Tooltip)
+---------------------------------------------------------------------
+
+-- Kleiner Infokasten, der an der Maus hängt. Einmal pro Gui bauen, dann benutzen:
+--   info.zeigen(text, farbe)        -> nur Text, Rand in "farbe"
+--   info.zeigen(text, farbe, kopf)  -> mit Kopfband: "kopf" steht groß in "farbe" oben (z. B. Item-Name)
+--   info.verstecken()
 function UiStil.infoKasten(gui)
 	local kasten = Instance.new("Frame")
 	kasten.Name = "InfoKasten"
 	kasten.AutomaticSize = Enum.AutomaticSize.Y
-	kasten.Size = UDim2.fromOffset(280, 0)
-	kasten.BackgroundColor3 = Color3.fromRGB(12, 10, 9)
-	kasten.BackgroundTransparency = 0.04
+	kasten.Size = UDim2.fromOffset(300, 0)
+	kasten.BackgroundColor3 = Color3.fromRGB(10, 9, 8)
+	kasten.BackgroundTransparency = 0.03
 	kasten.Visible = false
 	kasten.ZIndex = 50
 	kasten.Parent = gui
-	UiStil.ecken(kasten, 6)
-	local strich = UiStil.rahmen(kasten, UiStil.Farben.Rahmen, 1)
+	UiStil.ecken(kasten, 4)
+	local strich = UiStil.rahmen(kasten, F.Rahmen, 1)
+	local liste = Instance.new("UIListLayout")
+	liste.SortOrder = Enum.SortOrder.LayoutOrder
+	liste.Padding = UDim.new(0, 6)
+	liste.Parent = kasten
 	local polster = Instance.new("UIPadding")
-	polster.PaddingTop = UDim.new(0, 8)
-	polster.PaddingBottom = UDim.new(0, 8)
-	polster.PaddingLeft = UDim.new(0, 10)
-	polster.PaddingRight = UDim.new(0, 10)
+	polster.PaddingBottom = UDim.new(0, 10)
 	polster.Parent = kasten
-	local text = UiStil.text(kasten, {
+
+	-- Kopfband (nur sichtbar, wenn ein Kopf mitgegeben wird)
+	local kopfBand = Instance.new("Frame")
+	kopfBand.Name = "Kopf"
+	kopfBand.Size = UDim2.new(1, 0, 0, 0)
+	kopfBand.AutomaticSize = Enum.AutomaticSize.Y
+	kopfBand.BorderSizePixel = 0
+	kopfBand.LayoutOrder = 1
+	kopfBand.ZIndex = 51
+	kopfBand.Parent = kasten
+	UiStil.ecken(kopfBand, 4)
+	local kopfVerlauf = Instance.new("UIGradient")
+	kopfVerlauf.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.6),
+		NumberSequenceKeypoint.new(0.5, 0.15),
+		NumberSequenceKeypoint.new(1, 0.6),
+	})
+	kopfVerlauf.Parent = kopfBand
+	local kopfPolster = Instance.new("UIPadding")
+	kopfPolster.PaddingTop = UDim.new(0, 7)
+	kopfPolster.PaddingBottom = UDim.new(0, 7)
+	kopfPolster.PaddingLeft = UDim.new(0, 10)
+	kopfPolster.PaddingRight = UDim.new(0, 10)
+	kopfPolster.Parent = kopfBand
+	local kopfText = UiStil.text(kopfBand, {
 		Size = UDim2.fromScale(1, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		Font = UiStil.Schrift.Schild,
+		TextSize = 19,
+		RichText = true,
+		ZIndex = 52,
+	})
+	local kopfLinie = Instance.new("Frame")
+	kopfLinie.AnchorPoint = Vector2.new(0.5, 1)
+	kopfLinie.Position = UDim2.new(0.5, 0, 1, 7)
+	kopfLinie.Size = UDim2.new(1, 20, 0, 1)
+	kopfLinie.BorderSizePixel = 0
+	kopfLinie.ZIndex = 52
+	kopfLinie.Parent = kopfText
+
+	local text = UiStil.text(kasten, {
+		Size = UDim2.new(1, -20, 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		RichText = true,
 		TextSize = 14,
 		TextXAlignment = Enum.TextXAlignment.Left,
+		LayoutOrder = 2,
 		ZIndex = 51,
 	})
+	liste.HorizontalAlignment = Enum.HorizontalAlignment.Center
+
+	-- Vier kleine Eckrauten. Sie liegen in einem eigenen Gerüst NEBEN dem Kasten
+	-- (sonst würde das UIListLayout sie wie Zeilen untereinander sortieren).
+	local gerust = Instance.new("Frame")
+	gerust.Name = "InfoKastenEcken"
+	gerust.BackgroundTransparency = 1
+	gerust.Visible = false
+	gerust.ZIndex = 53
+	gerust.Parent = gui
+	for _, ecke in { Vector2.new(0, 0), Vector2.new(1, 0), Vector2.new(0, 1), Vector2.new(1, 1) } do
+		local r = Instance.new("Frame")
+		r.AnchorPoint = Vector2.new(0.5, 0.5)
+		r.Position = UDim2.fromScale(ecke.X, ecke.Y)
+		r.Size = UDim2.fromOffset(7, 7)
+		r.Rotation = 45
+		r.BackgroundColor3 = GOLD
+		r.BorderSizePixel = 0
+		r.ZIndex = 53
+		r.Parent = gerust
+	end
+
 	local UserInputService = game:GetService("UserInputService")
-	local RunService = game:GetService("RunService")
+	local GuiService = game:GetService("GuiService")
 	RunService.RenderStepped:Connect(function()
 		if kasten.Visible then
 			local maus = UserInputService:GetMouseLocation()
 			if not gui.IgnoreGuiInset then
-				maus -= game:GetService("GuiService"):GetGuiInset() -- obere Roblox-Leiste abziehen
+				maus -= GuiService:GetGuiInset() -- obere Roblox-Leiste abziehen
 			end
 			local groesse = gui.AbsoluteSize
 			local x = maus.X + 18
@@ -294,37 +786,207 @@ function UiStil.infoKasten(gui)
 				y = groesse.Y - kasten.AbsoluteSize.Y - 4
 			end
 			kasten.Position = UDim2.fromOffset(x, y)
+			gerust.Position = kasten.Position
+			gerust.Size = UDim2.fromOffset(kasten.AbsoluteSize.X, kasten.AbsoluteSize.Y)
 		end
 	end)
 	return {
-		zeigen = function(inhalt, farbe)
+		zeigen = function(inhalt, farbe, kopf)
+			farbe = farbe or F.Rahmen
+			-- Beginnt der Text mit einer fetten ersten Zeile ("<b>Name</b>\n…"), wird sie
+			-- automatisch zum Kopfband. So sehen alle Infokästen gleich aus.
+			if not kopf then
+				local erste, rest = string.match(inhalt, "^<b>(.-)</b>\n(.*)$")
+				if erste then
+					kopf, inhalt = "<b>" .. erste .. "</b>", rest
+				end
+			end
+			strich.Color = farbe
+			if kopf then
+				kopfBand.Visible = true
+				kopfBand.BackgroundColor3 = farbe:Lerp(Color3.new(0, 0, 0), 0.72)
+				kopfText.Text = kopf
+				kopfText.TextColor3 = farbe:Lerp(Color3.new(1, 1, 1), 0.15)
+				kopfLinie.BackgroundColor3 = farbe
+				polster.PaddingTop = UDim.new(0, 0)
+			else
+				kopfBand.Visible = false
+				polster.PaddingTop = UDim.new(0, 10)
+			end
 			text.Text = inhalt
-			strich.Color = farbe or UiStil.Farben.Rahmen
+			text.Visible = inhalt ~= ""
+			for _, r in gerust:GetChildren() do
+				r.BackgroundColor3 = if farbe == F.Rahmen then GOLD else farbe
+			end
 			kasten.Visible = true
+			gerust.Visible = true
 		end,
 		verstecken = function()
 			kasten.Visible = false
+			gerust.Visible = false
 		end,
 	}
 end
 
 -- Wandelt eine Color3 in "#rrggbb" für RichText um
 function UiStil.hex(farbe)
-	return string.format("#%02x%02x%02x", math.floor(farbe.R * 255), math.floor(farbe.G * 255), math.floor(farbe.B * 255))
+	return string.format("#%02x%02x%02x", math.floor(farbe.R * 255 + 0.5), math.floor(farbe.G * 255 + 0.5), math.floor(farbe.B * 255 + 0.5))
 end
 
--- Legt einen Knopf ins Lobby-Menü (unter dem Shop, gebaut von Oberflaeche.client.luau)
+---------------------------------------------------------------------
+-- NAMENSSCHILD IN DER 3D-WELT
+---------------------------------------------------------------------
+
+-- Ein kleines, fast schwarzes Schild mit dünnem hellem Rand und heller Schrift, das über
+-- einem Teil schwebt (Händler, Truhe, Portale, Beute …). Es bleibt auf dem Bildschirm immer
+-- gleich groß, egal wie weit man weg ist, und wächst mit der Länge des Textes mit.
+-- optionen (alle freiwillig):
+--   hoehe = wie viele Studs über dem Teil (Standard 3)
+--   farbe = Textfarbe, randFarbe = Randfarbe, groesse = Schriftgröße (Standard 16)
+--   gross = true/false: in GROSSBUCHSTABEN (Standard true)
+--   name = Name des BillboardGui (Standard "Schild"), maxDistanz (Standard 110)
+--   immerVorne = auch durch Wände sichtbar (Standard false)
+-- Gibt (billboardGui, textLabel) zurück. Das TextLabel heißt immer "Text".
+function UiStil.namensschild(teil, text, optionen)
+	optionen = optionen or {}
+	local gui = Instance.new("BillboardGui")
+	gui.Name = optionen.name or "Schild"
+	gui.Size = UDim2.fromOffset(440, 48)
+	gui.StudsOffset = Vector3.new(0, optionen.hoehe or 3, 0)
+	gui.MaxDistance = optionen.maxDistanz or 110
+	gui.AlwaysOnTop = optionen.immerVorne == true
+	gui.LightInfluence = 0
+
+	local platte = Instance.new("Frame")
+	platte.Name = "Platte"
+	platte.AnchorPoint = Vector2.new(0.5, 0.5)
+	platte.Position = UDim2.fromScale(0.5, 0.5)
+	platte.Size = UDim2.fromOffset(0, 0)
+	platte.AutomaticSize = Enum.AutomaticSize.XY
+	platte.BackgroundColor3 = Color3.fromRGB(8, 7, 7)
+	platte.BackgroundTransparency = 0.15
+	platte.BorderSizePixel = 0
+	platte.Parent = gui
+	local rand = Instance.new("UIStroke")
+	rand.Name = "Rand"
+	rand.Color = optionen.randFarbe or Color3.fromRGB(120, 110, 95)
+	rand.Thickness = 1
+	rand.Transparency = 0.1
+	rand.Parent = platte
+	-- ganz leichter Verlauf: oben eine Spur heller
+	local verlauf = Instance.new("UIGradient")
+	verlauf.Rotation = 90
+	verlauf.Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(150, 150, 150))
+	verlauf.Parent = platte
+	local polster = Instance.new("UIPadding")
+	polster.PaddingLeft = UDim.new(0, 9)
+	polster.PaddingRight = UDim.new(0, 9)
+	polster.PaddingTop = UDim.new(0, 3)
+	polster.PaddingBottom = UDim.new(0, 3)
+	polster.Parent = platte
+
+	local label = Instance.new("TextLabel")
+	label.Name = "Text"
+	label.Size = UDim2.fromOffset(0, 0)
+	label.AutomaticSize = Enum.AutomaticSize.XY
+	label.BackgroundTransparency = 1
+	label.Font = UiStil.Schrift.Schild
+	label.TextSize = optionen.groesse or 16
+	label.TextColor3 = optionen.farbe or Color3.fromRGB(228, 220, 205)
+	label.TextStrokeColor3 = Color3.new(0, 0, 0)
+	label.TextStrokeTransparency = 0.6
+	label.Text = if optionen.gross == false then text else UiStil.gross(text)
+	label.Parent = platte
+
+	gui.Parent = teil
+	return gui, label
+end
+
+---------------------------------------------------------------------
+-- HUD-GRÖSSE
+---------------------------------------------------------------------
+
+-- Verkleinert ein HUD-Element auf kleinen Bildschirmen (gemessen an 1600 × 900).
+-- Das Element schrumpft um seinen AnchorPoint, Ecken-Elemente bleiben also in der Ecke.
+function UiStil.hudSkala(element)
+	local skala = Instance.new("UIScale")
+	skala.Name = "HudSkala"
+	skala.Parent = element
+	local function anpassen()
+		local kamera = workspace.CurrentCamera
+		if kamera then
+			local bild = kamera.ViewportSize
+			skala.Scale = math.clamp(math.min(bild.X / 1600, bild.Y / 900), 0.62, 1)
+		end
+	end
+	if workspace.CurrentCamera then
+		workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(anpassen)
+	end
+	anpassen()
+	return skala
+end
+
+---------------------------------------------------------------------
+-- MENÜLEISTE (Lobby, unten in der Mitte; gebaut von Oberflaeche.client.luau)
+---------------------------------------------------------------------
+
+-- Legt einen Knopf in die Menüleiste. Steht im Text eine Taste in Klammern,
+-- z. B. "Inventar (I)", erscheint sie als kleine Plakette oben rechts am Knopf.
 function UiStil.menueKnopf(spieler, text, reihenfolge, beiKlick)
 	local gui = spieler:WaitForChild("PlayerGui"):WaitForChild("Oberflaeche")
-	local menue = gui:WaitForChild("Menue")
-	local k = UiStil.knopf(menue, text, beiKlick, {
-		Size = UDim2.new(1, 0, 0, 38),
+	-- "Menue" liegt in der "MenueLeiste" (siehe Oberflaeche.client.luau). Warten, bis es da ist.
+	local menue = gui:FindFirstChild("Menue", true)
+	while not menue do
+		task.wait(0.1)
+		menue = gui:FindFirstChild("Menue", true)
+	end
+	local name, taste = string.match(text, "^(.-)%s*%((%w)%)$")
+	name = name or text
+
+	local k = UiStil.knopf(menue, "", beiKlick, {
+		Name = name,
+		Size = UDim2.fromOffset(math.max(96, utf8.len(name) * 10 + 28), 48),
 		LayoutOrder = reihenfolge,
-		Font = Enum.Font.Fantasy,
-		TextSize = 20,
-		BackgroundColor3 = UiStil.Farben.Hintergrund,
+		BackgroundColor3 = Color3.fromRGB(34, 27, 21),
 	})
-	UiStil.rahmen(k, nil, 1)
+	UiStil.rahmen(k, BRONZE, 1)
+	UiStil.text(k, {
+		Name = "Beschriftung",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(0.5, 0, 0.5, 2),
+		Size = UDim2.new(1, -8, 0, 22),
+		Font = UiStil.Schrift.Schild,
+		TextSize = 16,
+		TextColor3 = GOLD_HELL,
+		TextStrokeTransparency = 0.5,
+		Text = UiStil.gross(name),
+	})
+	-- kleine Raute oben in der Mitte als Zierde
+	local zier = UiStil.raute(k, 6, GOLD, UDim2.new(0.5, 0, 0, 0))
+	zier.ZIndex = 3
+	if taste then
+		local plakette = Instance.new("Frame")
+		plakette.Name = "Taste"
+		plakette.AnchorPoint = Vector2.new(1, 0)
+		plakette.Position = UDim2.new(1, 2, 0, -6)
+		plakette.Size = UDim2.fromOffset(18, 18)
+		plakette.BackgroundColor3 = EISEN_DUNKEL
+		plakette.ZIndex = 4
+		plakette.Parent = k
+		UiStil.ecken(plakette, 3)
+		local r = Instance.new("UIStroke")
+		r.Color = GOLD
+		r.Thickness = 1
+		r.Parent = plakette
+		UiStil.text(plakette, {
+			Size = UDim2.fromScale(1, 1),
+			TextSize = 11,
+			Font = UiStil.Schrift.Fett,
+			TextColor3 = GOLD_HELL,
+			Text = taste,
+			ZIndex = 5,
+		})
+	end
 	return k
 end
 

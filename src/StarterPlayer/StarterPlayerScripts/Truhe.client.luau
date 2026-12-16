@@ -30,7 +30,7 @@ local info = UiStil.infoKasten(gui)
 local function seite(x, titelText)
 	local titel = UiStil.text(inhalt, {
 		Position = UDim2.fromOffset(x, 0), Size = UDim2.fromOffset(breite, 20),
-		Font = Enum.Font.Fantasy, TextSize = 18, TextColor3 = F.Titel, Text = titelText,
+		Font = UiStil.Schrift.Schild, TextSize = 17, TextColor3 = F.GoldHell, Text = titelText,
 	})
 	local raster = Instance.new("Frame")
 	raster.Position = UDim2.fromOffset(x, 24)
@@ -43,7 +43,7 @@ local links, linksTitel = seite(0, "Inventar")
 local rechts, rechtsTitel = seite(breite + 46, "Truhe")
 UiStil.text(inhalt, {
 	Position = UDim2.fromOffset(breite + 4, 24 + ZEILEN * (ZELLE + 3) / 2 - 20), Size = UDim2.fromOffset(38, 40),
-	Font = Enum.Font.Merriweather, TextSize = 22, TextColor3 = F.Rahmen, Text = "⇄",
+	Font = UiStil.Schrift.Fett, TextSize = 22, TextColor3 = F.Gold, Text = "⇄",
 })
 UiStil.text(inhalt, {
 	AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 0, 1, 0), Size = UDim2.new(1, 0, 0, 20),
@@ -57,8 +57,8 @@ local function aktualisieren()
 	end
 	local inventar = ItemAnzeige.sortieren(Inventar.lesen(spieler))
 	local truhe = ItemAnzeige.sortieren(Inventar.truheLesen(spieler))
-	linksTitel.Text = "Inventar  (" .. #inventar .. " / " .. Einstellungen.InventarPlaetze .. ")"
-	rechtsTitel.Text = "Truhe  (" .. #truhe .. " / " .. Einstellungen.TruhePlaetze .. ")"
+	linksTitel.Text = "INVENTAR  (" .. #inventar .. " / " .. Einstellungen.InventarPlaetze .. ")"
+	rechtsTitel.Text = "TRUHE  (" .. #truhe .. " / " .. Einstellungen.TruhePlaetze .. ")"
 	ItemAnzeige.raster(links, inventar, SPALTEN * ZEILEN, ZELLE, function(item)
 		info.verstecken()
 		Remotes.Truhe:FireServer("einlagern", item.Id)

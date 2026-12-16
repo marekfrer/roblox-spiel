@@ -15,6 +15,7 @@ local Einstellungen = require(ReplicatedStorage.Einstellungen)
 local Inventar = require(ReplicatedStorage.Inventar)
 local Items = require(ReplicatedStorage.Items)
 local Skills = require(ReplicatedStorage.Skills)
+local UiStil = require(ReplicatedStorage.UiStil)
 local ItemWuerfel = require(script.Parent.ItemWuerfel)
 local Charakter = require(script.Parent.Charakter)
 local nachricht = ReplicatedStorage.Remotes.Nachricht
@@ -104,35 +105,24 @@ local function dropBauen(position, art, name, farbe, wichtig, form)
 		saeule.Parent = modell
 	end
 
-	-- Namensschild in der passenden Farbe
-	local gui = Instance.new("BillboardGui")
-	gui.Name = "Namensschild"
-	gui.Size = UDim2.fromOffset(240, 26)
-	gui.StudsOffset = Vector3.new(0, 1.6, 0)
-	gui.AlwaysOnTop = true
-	gui.MaxDistance = 90
-	gui.Parent = zone
-	local hintergrund = Instance.new("Frame")
-	hintergrund.AnchorPoint = Vector2.new(0.5, 0.5)
-	hintergrund.Position = UDim2.fromScale(0.5, 0.5)
-	hintergrund.Size = UDim2.fromScale(1, 1)
-	hintergrund.AutomaticSize = Enum.AutomaticSize.X
-	hintergrund.BackgroundColor3 = Color3.fromRGB(10, 8, 8)
-	hintergrund.BackgroundTransparency = 0.25
-	hintergrund.BorderSizePixel = 0
-	hintergrund.Parent = gui
-	local rahmen = Instance.new("UIStroke")
-	rahmen.Color = farbe
-	rahmen.Thickness = 1
-	rahmen.Parent = hintergrund
-	local text = Instance.new("TextLabel")
-	text.Size = UDim2.fromScale(1, 1)
-	text.BackgroundTransparency = 1
-	text.Text = name
-	text.Font = Enum.Font.Garamond
-	text.TextSize = 18
-	text.TextColor3 = farbe
-	text.Parent = hintergrund
+	-- Namensschild in der passenden Farbe (Aussehen aus UiStil.namensschild):
+	-- schwarzes Schild, Schrift und Rand in Seltenheitsfarbe. Sehr wertvolle Beute bekommt
+	-- einen dickeren Rand und einen Hauch Farbe im Hintergrund, damit sie sofort auffällt.
+	local gui = UiStil.namensschild(zone, name, {
+		name = "Namensschild",
+		hoehe = 1.6,
+		farbe = farbe:Lerp(Color3.new(1, 1, 1), 0.15),
+		randFarbe = farbe,
+		groesse = if wichtig == "sehr" then 18 else 16,
+		gross = false,
+		immerVorne = true,
+		maxDistanz = 90,
+	})
+	if wichtig == "sehr" then
+		local platte = gui:FindFirstChild("Platte")
+		platte.BackgroundColor3 = farbe:Lerp(Color3.new(0, 0, 0), 0.82)
+		platte.Rand.Thickness = 2
+	end
 	aussehen:AddTag("Beute") -- für die Schwebe-Animation auf dem Gerät
 
 	modell.Parent = ordner

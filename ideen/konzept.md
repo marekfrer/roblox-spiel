@@ -77,6 +77,10 @@ Wo was steckt:
 | `.../Fertigkeiten.client.luau`, `Passivbaum.client.luau`, `Klassenwahl.client.luau` | Skills und Verstärkungen verwalten (G), Passivbaum mit Zoom (P), Klassenwahl. |
 | `.../Kamera.client.luau`, `Stimmung.client.luau` | Schulterkamera mit Treffer-Wackeln, Licht je Gebiet und Laterne an der Figur. |
 | `.../MonsterAnimation.client.luau`, `Lobby.client.luau`, `Beute.client.luau`, `Oberflaeche.client.luau` | Monster-Animationen und Zustände, Portale, schwebende Beute (Alt = alle Namen), Nachrichten und Menü. |
+| `.../Aktionshinweise.client.luau`, `Namensschilder.client.luau` | Eigene „[F] Handeln“-Plaketten statt der Roblox-Anzeige, umgestaltete Monster-Namensschilder. |
+
+> **UI-Überarbeitung „Eisen & Bronze“** (PR nach #11): Plan und Stilregeln stehen in
+> [`ideen/ui-masterprompt.md`](ui-masterprompt.md). Aller Stil kommt aus `UiStil.luau`.
 
 ### Steuerung (ab dem dritten Ausbau)
 

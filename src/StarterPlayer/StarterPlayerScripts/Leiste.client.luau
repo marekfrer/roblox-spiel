@@ -1,5 +1,6 @@
 -- Leiste.client.luau
--- Die Skill-Leiste unten rechts (links neben der Manakugel) und alle Kampf-Tasten.
+-- Die Skill-Leiste unten rechts (links neben der Manakugel, auf einem verzierten Brett)
+-- und alle Kampf-Tasten.
 -- Nur in den Gebieten aktiv, in der Lobby wird nicht gekämpft.
 --
 --   Linke Maustaste  = Skill auf Platz 1 (gedrückt halten = immer wieder)
@@ -38,16 +39,35 @@ gui.Parent = spieler:WaitForChild("PlayerGui")
 
 ---------------------------------------------------------------------
 -- AUSSEHEN DER LEISTE
+-- Die Plätze liegen in der Gruppe "Rechts" der Kugel-Anzeige (Kugeln.client.luau),
+-- direkt links neben der Manakugel. So schrumpfen sie auf kleinen Bildschirmen mit.
+-- Jeder Platz ist eine vertiefte Fassung mit Bronzerand; die Taste steht auf einer
+-- kleinen Plakette unten, die Manakosten oben rechts.
 ---------------------------------------------------------------------
-local FELD = 58
-local ABSTAND = 6
+local F = UiStil.Farben
+local FELD = 56
+local ABSTAND = 8
+local rechteGruppe = spieler.PlayerGui:WaitForChild("Kugeln"):WaitForChild("Rechts")
+
+-- Ein dunkles Metallbrett hinter allen Plätzen
+local brett = Instance.new("Frame")
+brett.Name = "Skillbrett"
+brett.AnchorPoint = Vector2.new(1, 1)
+brett.Position = UDim2.new(1, -(22 + 148 + 22), 1, -34)
+brett.Size = UDim2.fromOffset(Skills.PlaetzeLeiste * FELD + (Skills.PlaetzeLeiste - 1) * ABSTAND + 24, FELD + 26)
+brett.BackgroundColor3 = F.Eisen
+brett.BackgroundTransparency = 0.08
+brett.Parent = rechteGruppe
+UiStil.ecken(brett, 5)
+UiStil.zierrahmen(brett, { beschlag = 20 })
+
 local leiste = Instance.new("Frame")
 leiste.Name = "Skills"
-leiste.AnchorPoint = Vector2.new(1, 1)
-leiste.Position = UDim2.new(1, -164, 1, -24) -- links neben der Manakugel
+leiste.AnchorPoint = Vector2.new(0.5, 0)
+leiste.Position = UDim2.new(0.5, 0, 0, 8)
 leiste.Size = UDim2.fromOffset(Skills.PlaetzeLeiste * FELD + (Skills.PlaetzeLeiste - 1) * ABSTAND, FELD)
 leiste.BackgroundTransparency = 1
-leiste.Parent = gui
+leiste.Parent = brett
 local anordnung = Instance.new("UIListLayout")
 anordnung.FillDirection = Enum.FillDirection.Horizontal
 anordnung.Padding = UDim.new(0, ABSTAND)
@@ -69,84 +89,108 @@ local function kurzName(name)
 	return name
 end
 
+local LEER = Color3.fromRGB(12, 10, 9)
 local felder = {}
 for platz = 1, Skills.PlaetzeLeiste do
 	local feld = Instance.new("Frame")
 	feld.Size = UDim2.fromOffset(FELD, FELD)
-	feld.BackgroundColor3 = Color3.fromRGB(18, 15, 13)
+	feld.BackgroundColor3 = LEER
 	feld.LayoutOrder = platz
 	feld.Parent = leiste
 	UiStil.ecken(feld, 4)
-	local rahmen = UiStil.rahmen(feld, UiStil.Farben.Rahmen, 2)
+	local rahmen = UiStil.rahmen(feld, F.Bronze, 2)
 
-	-- Farbiger Edelstein-Schimmer innen (Farbe des Elements)
+	-- Farbiger Edelstein-Schimmer innen (Farbe des Elements), wie ein geschliffener Stein
 	local schimmer = Instance.new("Frame")
 	schimmer.AnchorPoint = Vector2.new(0.5, 0.5)
 	schimmer.Position = UDim2.fromScale(0.5, 0.5)
 	schimmer.Size = UDim2.new(1, -8, 1, -8)
-	schimmer.BackgroundTransparency = 0.75
+	schimmer.BackgroundTransparency = 0.65
 	schimmer.BorderSizePixel = 0
 	schimmer.Parent = feld
 	UiStil.ecken(schimmer, 3)
 	local verlauf = Instance.new("UIGradient")
 	verlauf.Rotation = 90
-	verlauf.Transparency = NumberSequence.new(0.2, 0.9)
+	verlauf.Transparency = NumberSequence.new(0.1, 0.95)
 	verlauf.Parent = schimmer
+	-- Kleine Raute oben in der Mitte (wie eine Fassung für den Runenstein)
+	local zier = UiStil.raute(feld, 6, F.Gold, UDim2.new(0.5, 0, 0, 0))
+	zier.ZIndex = 3
 
 	local name = UiStil.text(feld, {
 		Size = UDim2.new(1, -4, 0.6, 0),
-		Position = UDim2.new(0, 2, 0.22, 0),
-		Font = Enum.Font.Garamond,
+		Position = UDim2.new(0, 2, 0.16, 0),
+		Font = UiStil.Schrift.Schild,
 		TextSize = 13,
 		TextStrokeTransparency = 0.4,
 		Text = "",
 	})
-	UiStil.text(feld, {
-		Size = UDim2.fromOffset(40, 14),
-		Position = UDim2.fromOffset(3, 1),
-		Font = Enum.Font.Merriweather,
-		TextSize = 11,
-		TextXAlignment = Enum.TextXAlignment.Left,
-		TextColor3 = UiStil.Farben.Titel,
-		TextStrokeTransparency = 0.3,
+	-- Taste als Plakette unten in der Mitte
+	local taste = Instance.new("Frame")
+	taste.AnchorPoint = Vector2.new(0.5, 0.5)
+	taste.Position = UDim2.new(0.5, 0, 1, 1)
+	taste.Size = UDim2.fromOffset(if #Skills.Tasten[platz] > 1 then 34 else 18, 15)
+	taste.BackgroundColor3 = Color3.fromRGB(8, 7, 7)
+	taste.ZIndex = 5
+	taste.Parent = feld
+	UiStil.ecken(taste, 3)
+	local tastenRand = Instance.new("UIStroke")
+	tastenRand.Color = F.Gold
+	tastenRand.Thickness = 1
+	tastenRand.Parent = taste
+	UiStil.text(taste, {
+		Size = UDim2.fromScale(1, 1),
+		Font = UiStil.Schrift.Fett,
+		TextSize = 10,
+		TextColor3 = F.GoldHell,
 		Text = Skills.Tasten[platz],
+		ZIndex = 6,
 	})
 	local manaText = UiStil.text(feld, {
-		AnchorPoint = Vector2.new(1, 1),
+		AnchorPoint = Vector2.new(1, 0),
 		Size = UDim2.fromOffset(30, 14),
-		Position = UDim2.new(1, -3, 1, -1),
-		Font = Enum.Font.Merriweather,
+		Position = UDim2.new(1, -3, 0, 2),
+		Font = UiStil.Schrift.Fett,
 		TextSize = 11,
 		TextXAlignment = Enum.TextXAlignment.Right,
-		TextColor3 = Color3.fromRGB(120, 160, 255),
+		TextColor3 = Color3.fromRGB(130, 165, 255),
 		TextStrokeTransparency = 0.3,
 		Text = "",
 	})
 
-	-- Dunkler Schleier von unten: so hoch, wie noch Abklingzeit übrig ist
+	-- Dunkler Schleier von unten: so hoch, wie noch Abklingzeit übrig ist.
+	-- Oben am Schleier eine goldene Kante, die nach unten wandert.
 	local schleier = Instance.new("Frame")
 	schleier.AnchorPoint = Vector2.new(0, 1)
 	schleier.Position = UDim2.fromScale(0, 1)
 	schleier.Size = UDim2.fromScale(1, 0)
 	schleier.BackgroundColor3 = Color3.new(0, 0, 0)
-	schleier.BackgroundTransparency = 0.35
+	schleier.BackgroundTransparency = 0.3
 	schleier.BorderSizePixel = 0
 	schleier.ZIndex = 3
 	schleier.Parent = feld
+	local schleierKante = Instance.new("Frame")
+	schleierKante.Size = UDim2.new(1, 0, 0, 2)
+	schleierKante.BackgroundColor3 = F.GoldHell
+	schleierKante.BackgroundTransparency = 0.3
+	schleierKante.BorderSizePixel = 0
+	schleierKante.ZIndex = 4
+	schleierKante.Parent = schleier
 	local restText = UiStil.text(feld, {
 		Size = UDim2.fromScale(1, 1),
-		Font = Enum.Font.Merriweather,
+		Font = UiStil.Schrift.Fett,
 		TextSize = 18,
+		TextColor3 = F.GoldHell,
 		TextStrokeTransparency = 0.2,
 		ZIndex = 4,
 		Text = "",
 	})
 
-	-- Maus drüber: Infokasten mit allen Werten des Skills
+	-- Maus drüber: Infokasten mit allen Werten des Skills (Kopfband in der Element-Farbe)
 	feld.MouseEnter:Connect(function()
 		local f = felder[platz]
 		if f.werte then
-			info.zeigen("<b>" .. f.werte.Name .. "</b>  (Stufe " .. f.werte.Stufe .. ")\n" .. Skills.werteText(f.werte), rahmen.Color)
+			info.zeigen(Skills.werteText(f.werte), f.schimmer.BackgroundColor3, f.werte.Name .. "  ·  Stufe " .. f.werte.Stufe)
 		end
 	end)
 	feld.MouseLeave:Connect(info.verstecken)
@@ -410,9 +454,9 @@ end)
 -- Wird die Leiste (oder das Gebiet) gewechselt, nichts mehr "festhalten"
 spieler:GetAttributeChangedSignal("ImLevel"):Connect(function()
 	table.clear(gehalten)
-	leiste.Visible = spieler:GetAttribute("ImLevel") == true
+	brett.Visible = spieler:GetAttribute("ImLevel") == true
 end)
-leiste.Visible = spieler:GetAttribute("ImLevel") == true
+brett.Visible = spieler:GetAttribute("ImLevel") == true
 
 ---------------------------------------------------------------------
 -- JEDES BILD: gehaltene Tasten wiederholen, Schleier und Mana-Färbung
@@ -437,10 +481,10 @@ RunService.RenderStepped:Connect(function()
 		f.schleier.Size = UDim2.fromScale(1, if f.werte then math.clamp(rest / dauer, 0, 1) else 0)
 		f.restText.Text = if rest > 0.05 then string.format(if rest < 1 then "%.1f" else "%d", rest) else ""
 		local zuWenig = f.werte and f.werte.Mana > 0 and not blutpreis and mana < f.werte.Mana
-		local ziel = if zuWenig then Color3.fromRGB(55, 14, 14) else Color3.fromRGB(18, 15, 13)
+		local ziel = if zuWenig then Color3.fromRGB(55, 14, 14) else LEER
 		f.feld.BackgroundColor3 = f.feld.BackgroundColor3:Lerp(ziel, 0.25)
 		-- Gedrückte Taste: Rahmen leuchtet heller
 		local gedrueckt = gehalten[f.feld.LayoutOrder]
-		f.rahmen.Color = if gedrueckt then UiStil.Farben.Titel else UiStil.Farben.Rahmen
+		f.rahmen.Color = if gedrueckt then F.GoldHell else F.Bronze
 	end
 end)

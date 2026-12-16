@@ -33,15 +33,9 @@ local BREITE, HOEHE = 1040, 720
 local fenster, inhalt = UiStil.fenster(gui, "PASSIVBAUM", BREITE, HOEHE)
 local info = UiStil.infoKasten(gui)
 
--- Das Fenster passend zur Bildschirmgröße verkleinern
-local skala = Instance.new("UIScale")
-skala.Parent = fenster
-local function skalaAnpassen()
-	local bildschirm = workspace.CurrentCamera.ViewportSize
-	skala.Scale = math.min(1, (bildschirm.Y - 40) / HOEHE, (bildschirm.X - 40) / BREITE)
-end
-workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(skalaAnpassen)
-skalaAnpassen()
+-- Das Fenster verkleinert sich selbst passend zum Bildschirm (UIScale "Skala" aus UiStil.fenster).
+-- Beim Verschieben mit der Maus rechnen wir diese Verkleinerung wieder heraus.
+local skala = fenster:WaitForChild("Skala")
 
 -- Kopfzeile
 local kopf = UiStil.text(inhalt, {
@@ -63,7 +57,7 @@ sicht.ClipsDescendants = true
 sicht.Active = true
 sicht.Parent = inhalt
 UiStil.ecken(sicht, 8)
-UiStil.rahmen(sicht, Color3.fromRGB(60, 45, 25), 1)
+UiStil.rahmen(sicht, UiStil.Farben.BronzeDunkel, 2)
 
 UiStil.text(inhalt, {
 	AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 0, 1, 0), Size = UDim2.new(1, 0, 0, 20),

@@ -19,25 +19,12 @@ function Bauhelfer.block(eigenschaften, eltern)
 	return teil
 end
 
--- Hängt ein Schild mit Text über ein Teil (dreht sich immer zur Kamera)
+-- Hängt ein Namensschild über ein Teil: kleines schwarzes Schild mit heller Schrift
+-- in Großbuchstaben (Aussehen kommt aus UiStil.namensschild, damit alle Schilder gleich sind).
+-- Das Schild heißt "Schild", der Text darin "Text".
 function Bauhelfer.schild(teil, text, hoehe, farbe)
-	local gui = Instance.new("BillboardGui")
-	gui.Name = "Schild"
-	gui.Size = UDim2.fromOffset(260, 60)
-	gui.StudsOffset = Vector3.new(0, hoehe, 0)
-	gui.MaxDistance = 120
-	gui.Parent = teil
-
-	local label = Instance.new("TextLabel")
-	label.Name = "Text"
-	label.Size = UDim2.fromScale(1, 1)
-	label.BackgroundTransparency = 1
-	label.Text = text
-	label.TextScaled = true
-	label.Font = Enum.Font.Fantasy -- verschnörkelte Schrift passend zum düsteren Stil
-	label.TextColor3 = farbe or Color3.fromRGB(230, 210, 170)
-	label.TextStrokeTransparency = 0
-	label.Parent = gui
+	local UiStil = require(game:GetService("ReplicatedStorage"):WaitForChild("UiStil"))
+	local gui = UiStil.namensschild(teil, text, { hoehe = hoehe, farbe = farbe, groesse = 17 })
 	return gui
 end
 

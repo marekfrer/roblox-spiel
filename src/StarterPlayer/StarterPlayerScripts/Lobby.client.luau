@@ -7,6 +7,8 @@
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UiStil = require(ReplicatedStorage:WaitForChild("UiStil"))
 
 local spieler = Players.LocalPlayer
 local portale = workspace:WaitForChild("Lobby"):WaitForChild("Portale")
@@ -44,10 +46,12 @@ local function portaleAktualisieren()
 			end
 		end
 		local sturz = portal:FindFirstChild("Sturz")
-		local label = sturz and sturz:FindFirstChild("Schild") and sturz.Schild:FindFirstChild("Text")
+		-- Das Namensschild über dem Portal (Text liegt in einer Platte, deshalb "true" = tief suchen)
+		local label = sturz and sturz:FindFirstChild("Schild") and sturz.Schild:FindFirstChild("Text", true)
 		if label then
-			local titel = portal:GetAttribute("Titel") or ""
+			local titel = UiStil.gross(portal:GetAttribute("Titel") or "")
 			label.Text = if offen then titel else "🔒 " .. titel
+			label.TextColor3 = if offen then Color3.fromRGB(228, 220, 205) else Color3.fromRGB(140, 132, 120)
 		end
 	end
 end
