@@ -26,6 +26,7 @@ local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local Spielgefuehl = require(script.Parent:WaitForChild("Spielgefuehl"))
+local SchwertVfx = require(script.Parent:WaitForChild("SchwertVfx")) -- Schwertbögen, Bodenbruch, Schnitt
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 
 local spieler = Players.LocalPlayer
@@ -368,6 +369,11 @@ function Arten.Treffer(position, farbe, krit, element, von, toetlich)
 	local cf = if weg.Magnitude > 0 then CFrame.lookAt(position, position + weg + Vector3.new(0, 0.35, 0)) else CFrame.new(position)
 	local a = anker(cf, 2)
 	local nah = abstandZuMir(position) < 80
+
+	-- 0) Nahkampf-Treffer (Angreifer steht nah dran): leuchtender Sichel-Schnitt am Monster
+	if typeof(von) == "Vector3" and (position - von).Magnitude < 14 then
+		SchwertVfx.schnitt(position, von, krit or toetlich, SchwertVfx.palette({ [element or "Koerper"] = 1 }))
+	end
 
 	-- 1) Funkenstreifen (helles Aufblitzen am Trefferpunkt)
 	ausbruch(a, if krit then 26 else 12, {
@@ -735,7 +741,7 @@ end
 -- Nachrichten vom Server annehmen
 ---------------------------------------------------------------------
 Remotes:WaitForChild("Vfx").OnClientEvent:Connect(function(name, ...)
-	local art = Arten[name]
+	local art = Arten[name] or SchwertVfx.Arten[name]
 	if art then
 		-- Ein fehlerhafter Effekt soll niemals das ganze Skript anhalten
 		local ok, fehler = pcall(art, ...)

@@ -206,6 +206,21 @@ Monster, Schwert und Deko können jetzt echte 3D-Modelle (Meshes) bekommen. Die 
 skaliert und klebt sie an. Fehlt ein Modell, bleibt alles aus Bausteinen. Anleitung und Namensliste:
 `ideen/3d-modelle-anleitung.md`.
 
+### Schwert-Effekte mit Leuchtbögen (16.12.)
+
+Nach Mareks Referenzvideo (rote Glühbögen, Bodenbruch in X-Form), komplett selbst gebaut in
+`src/StarterPlayer/StarterPlayerScripts/SchwertVfx.luau`:
+
+- **Hiebe:** glühende Sichel-Bögen (weißer Kern, roter Schein, dünne Enden) in Schlagrichtung, mit Funken.
+  Finale: drei Bögen (Mitte, links, rechts) und ein kleiner Bodenbruch nach vorne.
+- **Wirbelklinge:** kompletter Leuchtkreis plus schwächerer Außenring. **Klingensprint:** langer gerader
+  Schnitt mit Speed-Linien und Querhieb am Ende. **Erdstoß:** senkrechter Bogen in den Boden, dann
+  **Bodenbruch**: Boden bricht in X-Form auf, rote/schwarze/glühende Scherben stecken schräg im Boden
+  oder fliegen hoch, prallen auf und versinken; Staub, Glut, Splitter, Lichtblitz, Kamerawackeln.
+- **Treffer:** kleiner Sichel-Schnitt am Monster, Hitstop etwas länger, Bildblitz mit Bloom bei schweren Treffern.
+- Leistung: Pooling (Beams, Punkte, Scherben), höchstens 280 Scherben, eigene Mini-Physik, BulkMoveTo.
+- Schalter in `Einstellungen.luau`: `SchwertVfxFarbe` ("Rot" oder "Element"), `VfxMenge`, `Bildblitz`.
+
 ## Später-Liste (bewusst noch nicht)
 
 - Mehr Level (Wüste, Eis …) mit eigenem Aussehen
