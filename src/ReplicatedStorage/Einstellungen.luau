@@ -13,6 +13,51 @@ local Einstellungen = {
 	StartLeben = 100, -- Lebenspunkte ohne Upgrades
 	StartGold = 0, -- Gold, mit dem ein neuer Spieler startet
 
+	-- CHARAKTERWERTE (Grundwerte ohne Ausrüstung und Passivbaum)
+	StartMana = 50, -- Mana für Fähigkeiten
+	ManaProSekunde = 4, -- so schnell lädt sich Mana wieder auf
+	LebenProCharakterStufe = 6, -- jede Charakterstufe gibt etwas Leben ...
+	ManaProCharakterStufe = 3, -- ... und Mana
+	GrundKrit = 5, -- 5 % Chance auf einen kritischen Treffer
+	KritFaktor = 1.5, -- kritische Treffer machen 1,5-mal so viel Schaden
+	RuestungsKonstante = 120, -- Rüstung R verringert Schaden um R / (R + 120), höchstens 75 %
+	LaufTempo = 16, -- normale Laufgeschwindigkeit in Roblox
+
+	-- KLASSEN: Jede Klasse hat eigene Grundwerte, eine Stärke bei den Fähigkeiten
+	-- und einen eigenen Startpunkt im Passivbaum.
+	Klassen = {
+		{
+			Id = "Klingentaenzer",
+			Name = "Klingentänzer",
+			Beschreibung = "Schnell und tödlich. Schlägt schneller zu, trifft öfter kritisch, rollt öfter.",
+			Farbe = Color3.fromRGB(220, 70, 60),
+			Werte = { Angriffstempo = 10, Krit = 5, Tempo = 5 },
+			RolleAbklingFaktor = 0.5, -- Ausweichrolle lädt doppelt so schnell
+		},
+		{
+			Id = "Waechter",
+			Name = "Wächter",
+			Beschreibung = "Ein Bollwerk. Viel Leben und Rüstung, sein Wirbelschlag ist größer und stärker.",
+			Farbe = Color3.fromRGB(210, 170, 80),
+			Werte = { Leben = 40, Ruestung = 30 },
+			WirbelFaktor = 1.4, -- Wirbelschlag: mehr Schaden und Reichweite
+		},
+		{
+			Id = "Runenwirker",
+			Name = "Runenwirker",
+			Beschreibung = "Meister der Runen. Viel Mana, seine Glutgeschosse sind stark und explodieren größer.",
+			Farbe = Color3.fromRGB(90, 150, 255),
+			Werte = { Mana = 50, ManaReg = 3 },
+			GeschossFaktor = 1.6, -- Glutgeschoss: mehr Schaden und Explosion
+		},
+	},
+
+	-- ERFAHRUNG UND STUFEN
+	-- Benötigte Erfahrung für die nächste Stufe = ErfahrungsBasis * Stufe ^ ErfahrungsKurve
+	ErfahrungsBasis = 40,
+	ErfahrungsKurve = 1.6,
+	MaxStufe = 40,
+
 	-- SCHWERT
 	SchwertSchaden = 25, -- Schaden pro Schlag ohne Upgrades (100 Leben / 25 = 4 Schläge)
 	SchwertReichweite = 7, -- wie weit das Schwert reicht (in Studs, 1 Stud ≈ Breite eines Legosteins)
@@ -33,7 +78,20 @@ local Einstellungen = {
 	WellenProLevel = 3, -- so viele Wellen muss man schaffen
 	PauseZwischenWellen = 3, -- Sekunden Pause nach einer Welle
 
+	-- COMBO: Schläge kurz hintereinander bilden eine Kette, der 3. Schlag ist stärker
+	ComboZeit = 1.0, -- so viele Sekunden darf zwischen zwei Schlägen liegen
+	ComboFinaleFaktor = 1.6, -- der 3. Schlag macht 1,6-mal so viel Schaden
+
+	-- MONSTER-ANGRIFF: Monster holen sichtbar aus, bevor sie zuschlagen (man kann ausweichen!)
+	MonsterAusholZeit = 0.4,
+
 	-- FÄHIGKEITEN
+	WirbelMana = 20, -- Mana-Kosten
+	GeschossMana = 12,
+	GeschossSchadenFaktor = 1.3,
+	GeschossTempo = 90,
+	GeschossAbklingzeit = 0.6,
+	RolleUnverwundbar = 0.35, -- Sekunden ohne Schaden während der Ausweichrolle
 	WirbelSchadenFaktor = 1.5, -- Wirbelschlag (Q) macht 1,5-mal so viel Schaden wie ein Schlag
 	WirbelRadius = 12, -- trifft alle Monster in diesem Umkreis
 	WirbelAbklingzeit = 6, -- Sekunden, bis man ihn wieder benutzen kann
@@ -48,7 +106,7 @@ local Einstellungen = {
 	-- BEUTE (Loot): Waffen, die Monster fallen lassen
 	BeuteChance = 0.25, -- 25 % der Monster lassen etwas fallen (Bosse immer)
 	BeuteLebensdauer = 60, -- Sekunden, bis Beute am Boden verschwindet
-	InventarPlaetze = 20, -- so viele Waffen passen ins Inventar
+	InventarPlaetze = 30, -- so viele Waffen passen ins Inventar
 	-- Seltenheiten: Chance = wie oft (Anteile), Bonus = zusätzlicher Schaden der Waffe (in Level 1)
 	Seltenheiten = {
 		{ Name = "Gewöhnlich", Farbe = Color3.fromRGB(200, 200, 200), Chance = 60, BonusMin = 2, BonusMax = 6 },
@@ -57,6 +115,11 @@ local Einstellungen = {
 		{ Name = "Legendär", Farbe = Color3.fromRGB(255, 120, 30), Chance = 2, BonusMin = 30, BonusMax = 45 },
 	},
 	BeuteBonusProLevel = 0.6, -- in Level 2 gibt es 60 % mehr Bonus, in Level 3 120 % mehr …
+
+	-- ELITE-MONSTER: magische (1 Eigenschaft) und seltene (2 Eigenschaften) Monster
+	MagischChance = 0.12, -- pro Monster, steigt mit Welle und Level
+	SeltenChance = 0.04,
+	EliteBonusProWelle = 0.03,
 
 	-- MONSTERARTEN: Abwandlungen der normalen Monster eines Levels.
 	-- Faktor = mal so viel wie normal, Plus = so viel mehr.

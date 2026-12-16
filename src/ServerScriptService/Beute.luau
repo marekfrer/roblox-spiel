@@ -1,6 +1,7 @@
 -- Beute.luau (ModuleScript)
--- Erzeugt Waffen mit zufälliger Seltenheit, legt sie leuchtend auf den Boden
--- und steckt sie ins Inventar, wenn der Spieler darüber läuft.
+-- Erzeugt Items (Waffe, Helm, Brustpanzer, Ring) mit zufälliger Seltenheit und
+-- zufälligen Eigenschaften, legt sie leuchtend auf den Boden und steckt sie ins
+-- Inventar, wenn der Spieler darüber läuft.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -8,6 +9,7 @@ local HttpService = game:GetService("HttpService")
 
 local Einstellungen = require(ReplicatedStorage.Einstellungen)
 local Inventar = require(ReplicatedStorage.Inventar)
+local Items = require(ReplicatedStorage.Items)
 local nachricht = ReplicatedStorage.Remotes.Nachricht
 
 local Beute = {}
@@ -17,14 +19,15 @@ local ordner = Instance.new("Folder")
 ordner.Name = "Beute"
 ordner.Parent = workspace
 
--- Wörter für zufällige Waffennamen (je seltener, desto beeindruckender)
-local GRUNDNAMEN = { "Klinge", "Schwert", "Säbel", "Breitschwert", "Langschwert" }
+-- Wörter für zufällige Namen
 local BEIWOERTER = {
-	{ "Rostige", "Alte", "Schlichte", "Grobe" }, -- Gewöhnlich
-	{ "Geschärfte", "Schwere", "Funkelnde", "Kalte" }, -- Magisch
-	{ "Blutdurstige", "Sturmgeschmiedete", "Knochenbrecher-", "Mondhelle" }, -- Selten
-	{ "Glutherz-", "Seelenfresser-", "Dämmerungs-", "Weltenende-" }, -- Legendär
+	{ "Rostige(r)", "Alte(r)", "Schlichte(r)", "Grobe(r)" }, -- Gewöhnlich
+	{ "Geschärfte(r)", "Schwere(r)", "Funkelnde(r)", "Kalte(r)" }, -- Magisch
 }
+-- Seltene und legendäre Items bekommen zusammengesetzte Namen wie "Glutzorn-Helm"
+local NAME_ANFANG = { "Asche", "Sturm", "Blut", "Dorn", "Nacht", "Eis", "Glut", "Grab", "Knochen", "Mond" }
+local NAME_ENDE = { "wacht", "biss", "ruf", "schwur", "sang", "fall", "zorn", "herz", "fluch", "dorn" }
+local LEGENDAER_ZUSATZ = { "der Verdammten", "des Weltenendes", "der Dämmerung", "der Seelen" }
 
 local zufall = Random.new()
 
@@ -44,46 +47,87 @@ local function seltenheitWuerfeln()
 	return 1
 end
 
--- Erzeugt eine neue Waffe. levelNummer macht Waffen aus späteren Leveln stärker.
+local function auswahl(liste)
+	return liste[zufall:NextInteger(1, #liste)]
+end
+
+-- Erzeugt einen Namen passend zu Seltenheit und Item-Art
+local function nameErzeugen(seltenheit, typ)
+	local grund = auswahl(Items.Grundnamen[typ])
+	if seltenheit <= 2 then
+		-- "(r)" entfernen: einfache Lösung für die deutsche Grammatik
+		local beiwort = string.gsub(auswahl(BEIWOERTER[seltenheit]), "%(r%)", "")
+		return beiwort .. " " .. grund
+	end
+	local name = auswahl(NAME_ANFANG) .. auswahl(NAME_ENDE) .. "-" .. grund
+	if seltenheit == 4 then
+		name ..= " " .. auswahl(LEGENDAER_ZUSATZ)
+	end
+	return name
+end
+
+-- Erzeugt ein neues Item mit zufälliger Art, Seltenheit und zufälligen Eigenschaften.
+-- levelNummer macht Items aus späteren Leveln stärker.
 -- mindestSeltenheit (optional): z. B. 3 = mindestens "Selten" (für Bosse)
-function Beute.waffeErzeugen(levelNummer, mindestSeltenheit)
+function Beute.itemErzeugen(levelNummer, mindestSeltenheit)
 	local seltenheit = math.max(seltenheitWuerfeln(), mindestSeltenheit or 1)
-	local s = Einstellungen.Seltenheiten[seltenheit]
+	local typ = auswahl(Items.Plaetze)
 	local faktor = 1 + (levelNummer - 1) * Einstellungen.BeuteBonusProLevel
-	local beiwoerter = BEIWOERTER[seltenheit]
-	local beiwort = beiwoerter[zufall:NextInteger(1, #beiwoerter)]
-	local grundname = GRUNDNAMEN[zufall:NextInteger(1, #GRUNDNAMEN)]
-	-- Endet das Beiwort mit "-", wird es direkt angehängt: "Glutherz-Klinge"
-	local name = if string.sub(beiwort, -1) == "-" then beiwort .. grundname else beiwort .. " " .. grundname
+	local legendaer = if seltenheit == 4 then 1.3 else 1
+
+	-- Grundwert (Schaden oder Rüstung)
+	local grenzen = Items.Grundwert[typ]
+	local grund = math.floor(zufall:NextInteger(grenzen[1], grenzen[2]) * faktor * (1 + (seltenheit - 1) * 0.15))
+
+	-- Zufällige Modifikatoren, die zu dieser Item-Art passen (jeder höchstens einmal)
+	local moeglich = {}
+	for art, def in Items.Mods do
+		if table.find(def.Arten, typ) then
+			table.insert(moeglich, art)
+		end
+	end
+	local anzahl = zufall:NextInteger(Items.ModAnzahl[seltenheit][1], Items.ModAnzahl[seltenheit][2])
+	local mods = {}
+	for _ = 1, math.min(anzahl, #moeglich) do
+		local art = table.remove(moeglich, zufall:NextInteger(1, #moeglich))
+		local def = Items.Mods[art]
+		local wert = math.max(1, math.floor(zufall:NextInteger(def.Min, def.Max) * faktor * legendaer))
+		table.insert(mods, { A = art, W = wert })
+	end
+
 	return {
-		Id = string.sub(HttpService:GenerateGUID(false), 1, 8), -- zufällige Kennung
-		Name = name,
+		Id = string.sub(HttpService:GenerateGUID(false), 2, 9), -- zufällige Kennung
+		Name = nameErzeugen(seltenheit, typ),
+		Typ = typ,
 		Seltenheit = seltenheit,
-		Bonus = math.floor(zufall:NextInteger(s.BonusMin, s.BonusMax) * faktor),
+		Grund = grund,
+		Mods = mods,
 	}
 end
 
--- Steckt eine Waffe ins Inventar. Gibt false zurück, wenn es voll ist.
-function Beute.insInventar(player, waffe)
+-- Steckt ein Item ins Inventar. Gibt false zurück, wenn es voll ist.
+-- Ist der passende Ausrüstungsplatz noch leer, wird es gleich angelegt.
+function Beute.insInventar(player, item)
 	local liste = Inventar.lesen(player)
 	if #liste >= Einstellungen.InventarPlaetze then
 		return false
 	end
-	table.insert(liste, waffe)
+	table.insert(liste, item)
 	Inventar.schreiben(player, liste)
-	-- Die erste gefundene Waffe gleich anlegen
-	if not player:GetAttribute("Ausgeruestet") then
-		player:SetAttribute("Ausgeruestet", waffe.Id)
+	local ids = Inventar.ausruestungIds(player)
+	if not ids[item.Typ] then
+		ids[item.Typ] = item.Id
+		Inventar.ausruestungSchreiben(player, ids)
 	end
 	return true
 end
 
--- Legt eine Waffe leuchtend an diese Stelle. Nur "besitzer" kann sie aufheben.
+-- Legt ein Item leuchtend an diese Stelle. Nur "besitzer" kann es aufheben.
 function Beute.fallenLassen(position, levelNummer, besitzer, mindestSeltenheit)
 	if not besitzer then
 		return
 	end
-	local waffe = Beute.waffeErzeugen(levelNummer, mindestSeltenheit)
+	local waffe = Beute.itemErzeugen(levelNummer, mindestSeltenheit)
 	local s = Einstellungen.Seltenheiten[waffe.Seltenheit]
 
 	local modell = Instance.new("Model")
@@ -97,15 +141,26 @@ function Beute.fallenLassen(position, levelNummer, besitzer, mindestSeltenheit)
 	zone.Anchored = true
 	zone.CanCollide = false
 	zone.Transparency = 1
+	zone.CanQuery = false -- Geschosse fliegen hindurch
 	zone.Parent = modell
 
-	-- Die sichtbare Waffe (schwebt und dreht sich, siehe Beute.client.luau)
+	-- Das sichtbare Item (schwebt und dreht sich, siehe Beute.client.luau).
+	-- Form je nach Art: Waffe lang, Helm rund, Brustpanzer breit, Ring klein.
+	local formen = {
+		Waffe = { Enum.PartType.Block, Vector3.new(0.3, 2.5, 0.6) },
+		Helm = { Enum.PartType.Ball, Vector3.new(1.2, 1.2, 1.2) },
+		Ruestung = { Enum.PartType.Block, Vector3.new(1.6, 1.8, 0.6) },
+		Ring = { Enum.PartType.Cylinder, Vector3.new(0.3, 0.9, 0.9) },
+	}
+	local form = formen[waffe.Typ] or formen.Waffe
 	local aussehen = Instance.new("Part")
 	aussehen.Name = "Aussehen"
-	aussehen.Size = Vector3.new(0.3, 2.5, 0.6)
+	aussehen.Shape = form[1]
+	aussehen.Size = form[2]
 	aussehen.CFrame = CFrame.new(zone.Position) * CFrame.Angles(0, 0, math.rad(30))
 	aussehen.Anchored = true
 	aussehen.CanCollide = false
+	aussehen.CanQuery = false
 	aussehen.Color = s.Farbe
 	aussehen.Material = Enum.Material.Neon
 	aussehen.Parent = modell
@@ -161,7 +216,7 @@ function Beute.fallenLassen(position, levelNummer, besitzer, mindestSeltenheit)
 		end
 		if Beute.insInventar(player, waffe) then
 			aufgehoben = true
-			nachricht:FireClient(player, "Gefunden: " .. waffe.Name .. " (" .. s.Name .. ", +" .. waffe.Bonus .. " Schaden)")
+			nachricht:FireClient(player, "Gefunden: " .. waffe.Name .. " (" .. s.Name .. ")")
 			modell:Destroy()
 		elseif os.clock() - letzteWarnung > 3 then
 			letzteWarnung = os.clock()

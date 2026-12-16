@@ -105,13 +105,64 @@ local function arenaBauen(nummer, aussehen)
 	return ordner, mitte
 end
 
--- Level 1: Wiesenland, offen und hell
-arenaBauen(1, {
+-- Deko in einer Arena: Felsen, Säulen und schwebende Teilchen (Staub, Glut …).
+-- Liegt am Rand, damit in der Mitte Platz zum Kämpfen bleibt.
+local function arenaDeko(ordner, mitte, art)
+	local zufall = Random.new(100 + #art.name)
+	for _ = 1, 16 do
+		-- zufällige Stelle am Rand (Abstand 30 bis 42 von der Mitte)
+		local winkel = zufall:NextNumber(0, math.pi * 2)
+		-- Nicht vorne (dort kommt der Spieler an) und nicht hinten (dort erscheint der Boss)
+		while math.abs(math.sin(winkel)) > 0.8 do
+			winkel = zufall:NextNumber(0, math.pi * 2)
+		end
+		local abstand = zufall:NextNumber(30, 42)
+		local pos = mitte + Vector3.new(math.cos(winkel) * abstand, 0, math.sin(winkel) * abstand)
+		local hoch = zufall:NextNumber(2, art.maxHoehe)
+		block({
+			Name = art.name,
+			Size = Vector3.new(zufall:NextNumber(2, 5), hoch, zufall:NextNumber(2, 5)),
+			CFrame = CFrame.new(pos + Vector3.new(0, hoch / 2, 0))
+				* CFrame.Angles(zufall:NextNumber(-0.2, 0.2), zufall:NextNumber(0, math.pi), zufall:NextNumber(-0.2, 0.2)),
+			Color = art.farbe:Lerp(Color3.new(0, 0, 0), zufall:NextNumber(0, 0.3)),
+			Material = art.material,
+		}, ordner)
+	end
+	-- Schwebende Teilchen über der ganzen Arena
+	local himmel = block({
+		Name = "Teilchenquelle",
+		Size = Vector3.new(ARENA_GROESSE, 1, ARENA_GROESSE),
+		Position = mitte + Vector3.new(0, 14, 0),
+		Transparency = 1,
+		CanCollide = false,
+		CanTouch = false,
+		CanQuery = false,
+	}, ordner)
+	local teilchen = Instance.new("ParticleEmitter")
+	teilchen.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	teilchen.Color = ColorSequence.new(art.teilchenFarbe)
+	teilchen.LightEmission = art.leuchten
+	teilchen.Size = NumberSequence.new(0.15)
+	teilchen.Lifetime = NumberRange.new(6, 10)
+	teilchen.Rate = 25
+	teilchen.Speed = NumberRange.new(0.5, 1.5)
+	teilchen.SpreadAngle = Vector2.new(180, 180)
+	teilchen.Acceleration = art.richtung
+	teilchen.EmissionDirection = Enum.NormalId.Bottom
+	teilchen.Parent = himmel
+end
+
+-- Level 1: Verfallene Felder
+local ordner1, mitte1 = arenaBauen(1, {
 	bodenFarbe = Color3.fromRGB(70, 110, 55),
 	bodenMaterial = Enum.Material.Grass,
 	wandFarbe = Color3.fromRGB(140, 100, 60),
 	wandMaterial = Enum.Material.WoodPlanks,
 	wandHoehe = 8,
+})
+arenaDeko(ordner1, mitte1, {
+	name = "Felsbrocken", maxHoehe = 6, farbe = Color3.fromRGB(90, 85, 75), material = Enum.Material.Rock,
+	teilchenFarbe = Color3.fromRGB(200, 190, 150), leuchten = 0.2, richtung = Vector3.new(0.3, -0.2, 0),
 })
 
 -- Level 2: Dunkle Höhle mit Decke und Fackeln
@@ -122,6 +173,10 @@ do
 		wandFarbe = Color3.fromRGB(80, 75, 85),
 		wandMaterial = Enum.Material.Rock,
 		wandHoehe = 24,
+	})
+	arenaDeko(ordner, mitte, {
+		name = "Tropfstein", maxHoehe = 14, farbe = Color3.fromRGB(70, 65, 80), material = Enum.Material.Slate,
+		teilchenFarbe = Color3.fromRGB(120, 200, 255), leuchten = 1, richtung = Vector3.new(0, 0.2, 0),
 	})
 	-- Decke: macht es drinnen dunkel
 	block({
@@ -159,6 +214,10 @@ do
 		wandFarbe = Color3.fromRGB(50, 40, 38),
 		wandMaterial = Enum.Material.Basalt,
 		wandHoehe = 16,
+	})
+	arenaDeko(ordner, mitte, {
+		name = "Basaltsaeule", maxHoehe = 12, farbe = Color3.fromRGB(45, 38, 36), material = Enum.Material.Basalt,
+		teilchenFarbe = Color3.fromRGB(255, 120, 40), leuchten = 1, richtung = Vector3.new(0, 1.2, 0),
 	})
 	-- Lava-Risse: leuchtende flache Streifen im Boden (nur Deko, man kann darüber laufen)
 	local zufall = Random.new(7)
@@ -247,6 +306,42 @@ local function artWuerfeln(levelWerte, welle)
 	return levelWerte
 end
 
+-- ELITE: Macht aus einem Monster ein magisches (1 Eigenschaft) oder seltenes (2 Eigenschaften).
+-- Elite-Monster sind stärker, geben aber mehr Gold, Erfahrung und öfter Beute.
+local ELITE_MODS = {
+	Schnell = function(w)
+		w.MonsterTempo *= 1.4
+	end,
+	["Zäh"] = function(w)
+		w.MonsterLeben = math.floor(w.MonsterLeben * 1.8)
+	end,
+	Wuchtig = function(w)
+		w.MonsterSchaden = math.floor(w.MonsterSchaden * 1.5)
+	end,
+	Vampirisch = function() end, -- Wirkung steckt in MonsterBauer (heilt sich bei Treffern)
+	["Glühend"] = function() end, -- Wirkung steckt in MonsterBauer (brennt Spieler in der Nähe)
+}
+local ELITE_NAMEN = { "Schnell", "Zäh", "Wuchtig", "Vampirisch", "Glühend" }
+
+local function eliteMachen(levelWerte, stufe)
+	local werte = table.clone(levelWerte)
+	werte.Elite = stufe
+	werte.EliteMods = {}
+	local frei = table.clone(ELITE_NAMEN)
+	for _ = 1, stufe - 1 do -- magisch = 1 Eigenschaft, selten = 2
+		local name = table.remove(frei, math.random(1, #frei))
+		table.insert(werte.EliteMods, name)
+		ELITE_MODS[name](werte)
+	end
+	local faktor = if stufe == 3 then 2.2 else 1.5
+	werte.MonsterLeben = math.floor(werte.MonsterLeben * faktor)
+	werte.GoldProMonster = math.floor(werte.GoldProMonster * faktor * 1.5)
+	werte.ErfahrungFaktor = faktor * 1.5
+	werte.BeuteChance = if stufe == 3 then 1 else 0.5
+	werte.MindestSeltenheit = stufe - 1
+	return werte
+end
+
 -- Stellt eine Welle Monster an zufällige Stellen in der hinteren Hälfte der Arena
 local function welleStarten(lauf, levelWerte, welle)
 	local anzahl = levelWerte.MonsterProWelle + (welle - 1)
@@ -255,8 +350,17 @@ local function welleStarten(lauf, levelWerte, welle)
 		if not lauf.aktiv then
 			return
 		end
-		local position = mitte + Vector3.new(math.random(-35, 35), 0, math.random(-38, -10))
-		MonsterBauer.erstellen(position, artWuerfeln(levelWerte, welle), lauf.ordner)
+		local position = mitte + Vector3.new(math.random(-25, 25), 0, math.random(-28, -8))
+		local werte = artWuerfeln(levelWerte, welle)
+		-- Elite würfeln: die Chance steigt mit jeder Welle und jedem Level
+		local extra = (welle - 1 + lauf.level - 1) * Einstellungen.EliteBonusProWelle
+		local wurf = math.random()
+		if wurf < Einstellungen.SeltenChance + extra / 2 then
+			werte = eliteMachen(werte, 3)
+		elseif wurf < Einstellungen.SeltenChance + Einstellungen.MagischChance + extra then
+			werte = eliteMachen(werte, 2)
+		end
+		MonsterBauer.erstellen(position, werte, lauf.ordner)
 		task.wait(0.3) -- nicht alle auf einmal, sieht schöner aus
 	end
 end
@@ -273,6 +377,7 @@ local function bossStarten(lauf, levelWerte)
 	werte.Boss = true
 	werte.BeuteChance = 1 -- Bosse lassen immer etwas fallen ...
 	werte.MindestSeltenheit = 3 -- ... und zwar mindestens "Selten"
+	werte.ErfahrungFaktor = 2
 	MonsterBauer.erstellen(arenaMitte(lauf.level) + Vector3.new(0, 0, -30), werte, lauf.ordner)
 end
 
@@ -353,6 +458,7 @@ local function levelStarten(player, nummer)
 	laeufe[player] = lauf
 	player:SetAttribute("ImLevel", true)
 	player:SetAttribute("Traenke", Einstellungen.TrankMax) -- Heiltrank zu Beginn voll
+	player:SetAttribute("Mana", player:GetAttribute("W_Mana") or Einstellungen.StartMana) -- Mana voll
 
 	-- In die Arena bringen, an den vorderen Rand
 	figur:PivotTo(CFrame.new(arenaMitte(nummer) + Vector3.new(0, 4, 35)))

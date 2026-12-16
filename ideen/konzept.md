@@ -51,7 +51,7 @@ Level geschafft?  →  nächstes Level wird freigeschaltet
 
 ## Stand der Umsetzung
 
-Alle Aufgaben 1–11 und die Blöcke A–D (siehe unten) sind gebaut (16.12.). Wo was steckt:
+Alle Aufgaben 1–11 und die Blöcke A–J (siehe unten) sind gebaut (16.12.). Wo was steckt:
 
 | Datei | Was sie macht |
 |---|---|
@@ -71,6 +71,9 @@ Alle Aufgaben 1–11 und die Blöcke A–D (siehe unten) sind gebaut (16.12.). W
 | `src/ServerScriptService/LobbyDeko.server.luau` + `Bauhelfer.luau` | Lobby-Deko: Lagerfeuer, Ruinen, Händlerstand, Banner. |
 | `src/StarterPlayer/StarterPlayerScripts/Kamera.client.luau` | Kamera über der Schulter, Figur schaut in Kamerarichtung. |
 | `src/StarterPlayer/StarterPlayerScripts/Leiste.client.luau` | Fähigkeiten-Leiste (Q, E, R) und Sprung. |
+| `src/ReplicatedStorage/Werte.luau`, `Items.luau`, `Passivbaum.luau`, `UiStil.luau` | Charakterwerte, Item-Eigenschaften, Passivbaum-Layout, gemeinsamer UI-Stil. |
+| `src/ServerScriptService/Charakter.luau` | Werte anwenden, Erfahrung und Stufenaufstieg. |
+| `.../Kugeln.client.luau`, `Inventar.client.luau`, `Passivbaum.client.luau`, `Klassenwahl.client.luau` | Lebens-/Manakugel, Inventar, Passivbaum-Fenster, Klassenwahl. |
 | `.../SchwertAnimation.client.luau`, `MonsterAnimation.client.luau`, `Lobby.client.luau`, `Beute.client.luau` | Animationen: Schwung, Monster, Portale, flackernde Feuer, schwebende Beute. |
 
 ## Kleinste spielbare Version (MVP)
@@ -120,12 +123,30 @@ Entschieden: **Kamera über der Schulter**, die Figur schaut immer in Kamerarich
 | C | **Fähigkeiten & Heiltrank:** Q = Wirbelschlag (trifft alle Monster ringsum), E = Sprung nach vorne, R = Heiltrank (lädt sich durch Kills wieder auf). Leiste unten mit Abklingzeiten. | gebaut |
 | D | **Mehr Gegner & Boss:** schnelle und schwere Monsterarten, am Ende jedes Levels ein Boss mit großem Lebensbalken, dazu Level 3. | gebaut |
 
+### Zweiter Ausbau (Blöcke E–J, 16.12.)
+
+Marek wollte, dass sich das Spiel deutlich mehr wie ein vollwertiges Action-RPG anfühlt: Klassen, Charakterstufen
+mit großem Skilltree, Grundmechaniken des Genres, bessere Animationen, Hitboxen, Aussehen und UI.
+Wieder gilt: **eigene Ausgestaltung**, nichts aus einem anderen Spiel übernommen.
+
+| Block | Inhalt | Status |
+|---|---|---|
+| E | **Charakter:** 3 Klassen (Klingentänzer, Wächter, Runenwirker) mit eigenen Stärken, Charakterstufen durch Erfahrung (bis Stufe 40), Mana, Rüstung, kritische Treffer, Lebensraub, Angriffs- und Laufgeschwindigkeit. Alle Werte werden zentral in `Werte.luau` berechnet. | gebaut |
+| F | **Ausrüstung:** 4 Plätze (Waffe, Helm, Brustpanzer, Ring). Items mit Grundwert und 0–5 zufälligen Eigenschaften je nach Seltenheit. Alte Waffen werden übernommen. | gebaut |
+| G | **Großer Passivbaum:** 94 Knoten auf 5 Ringen mit 6 Bereichen und 12 Kernknoten, jede Klasse startet außen an einer anderen Stelle. 1 Punkt pro Stufe, kostenlos zurücksetzbar. | gebaut |
+| H | **Elite-Monster:** magisch (blau, 1 Eigenschaft) und selten (gelb, 2 Eigenschaften): Schnell, Zäh, Wuchtig, Vampirisch, Glühend. Mehr Gold, Erfahrung und Beute. | gebaut |
+| I | **Kampfgefühl:** Treffer per Hitbox-Kasten vor dem Spieler, 3er-Combo mit starkem Finale, Monster holen sichtbar aus (man kann ausweichen), Ausweichrolle mit kurzer Unverwundbarkeit, Glutgeschoss (Rechtsklick/F). | gebaut |
+| J | **Aussehen & UI:** Lebens- und Manakugel, Erfahrungsleiste, einheitlicher Fensterstil, Klassenwahl, neues Inventar mit Werten, Passivbaum-Fenster, Namensschilder mit Lebensbalken über Monstern, Elite-Umrisse, kritische Treffer in Orange, Kamerawackeln, roter Rand bei Treffern, Deko und Teilchen in den Arenen. | gebaut |
+
+**Steuerung:** Linksklick = Schwert (Combo) · Rechtsklick oder F = Glutgeschoss · Q = Wirbelschlag · E = Ausweichrolle ·
+R = Heiltrank · I = Inventar · P = Passivbaum (beides in der Lobby) · Esc schließt Fenster.
+
 ## Später-Liste (bewusst noch nicht)
 
 - Mehr Level (Wüste, Eis …) mit eigenem Aussehen
 - Monster mit Fernkampf
-- Rüstungen und Ringe als weitere Beute
-- Mehr Waffenarten (Bogen, Zauberstab) und eine Fähigkeiten-Auswahl
+- Weitere Item-Arten (Handschuhe, Stiefel, Amulett) und Handwerk zum Verbessern von Items
+- Mehr Waffenarten (Bogen, Stab) und mehr Fähigkeiten zur Auswahl je Klasse
 - Zufällige Boni innerhalb eines Laufs („wähle 1 von 3“)
 - Mehrspieler: zusammen mit Freunden in die Level
 - Schönere Lobby, Sounds, Effekte, Animationen

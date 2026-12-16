@@ -7,10 +7,10 @@ local TweenService = game:GetService("TweenService") -- lässt Werte weich inein
 local Effekte = {}
 
 -- Lässt eine Schadenszahl (z. B. "-25") über einem Teil hochfliegen.
--- Je mehr Schaden, desto größer die Zahl.
-function Effekte.schadenszahl(teil, zahl)
+-- Je mehr Schaden, desto größer die Zahl. Kritische Treffer: orange, größer, mit "!".
+function Effekte.schadenszahl(teil, zahl, krit)
 	local gui = Instance.new("BillboardGui") -- ein Schild, das immer zur Kamera zeigt
-	local groesse = math.clamp(40 + zahl * 0.6, 40, 140)
+	local groesse = math.clamp(36 + zahl * 0.4, 36, 120) * (if krit then 1.5 else 1)
 	gui.Size = UDim2.fromOffset(groesse * 2, groesse)
 	gui.StudsOffset = Vector3.new(math.random(-15, 15) / 10, 2, 0) -- etwas zufällig verschieben
 	gui.AlwaysOnTop = true
@@ -20,10 +20,10 @@ function Effekte.schadenszahl(teil, zahl)
 	local text = Instance.new("TextLabel")
 	text.Size = UDim2.fromScale(1, 1)
 	text.BackgroundTransparency = 1
-	text.Text = "-" .. zahl
+	text.Text = if krit then zahl .. "!" else tostring(zahl)
 	text.TextScaled = true
-	text.Font = Enum.Font.FredokaOne
-	text.TextColor3 = Color3.fromRGB(255, 220, 60)
+	text.Font = Enum.Font.Fantasy
+	text.TextColor3 = if krit then Color3.fromRGB(255, 130, 30) else Color3.fromRGB(255, 235, 200)
 	text.TextStrokeTransparency = 0
 	text.Parent = gui
 

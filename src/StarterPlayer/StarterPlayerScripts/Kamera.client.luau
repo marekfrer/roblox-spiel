@@ -32,6 +32,26 @@ ecke.Parent = punkt
 
 local warImLevel = false
 
+-- KAMERAWACKELN: Wenn man getroffen wird, wackelt die Kamera kurz (stärker bei viel Schaden)
+local wackelnBis = 0
+local wackelStaerke = 0
+local function figurBeobachten(figur)
+	local humanoid = figur:WaitForChild("Humanoid")
+	local letztes = humanoid.Health
+	humanoid.HealthChanged:Connect(function(leben)
+		local verlust = letztes - leben
+		if verlust > 1 then
+			wackelnBis = os.clock() + 0.25
+			wackelStaerke = math.clamp(verlust / humanoid.MaxHealth * 3, 0.15, 0.8)
+		end
+		letztes = leben
+	end)
+end
+spieler.CharacterAdded:Connect(figurBeobachten)
+if spieler.Character then
+	task.spawn(figurBeobachten, spieler.Character)
+end
+
 -- Läuft jedes Bild direkt NACH der Kamera-Berechnung von Roblox
 RunService:BindToRenderStep("BlickRichtung", Enum.RenderPriority.Camera.Value + 1, function()
 	local figur = spieler.Character
@@ -52,14 +72,20 @@ RunService:BindToRenderStep("BlickRichtung", Enum.RenderPriority.Camera.Value + 
 	end
 
 	local imLevel = spieler:GetAttribute("ImLevel") == true
+	local wackeln = Vector3.zero
+	if os.clock() < wackelnBis then
+		wackeln = Vector3.new(math.random() - 0.5, math.random() - 0.5, 0) * wackelStaerke
+	end
 	if imLevel then
 		-- Maus in der Mitte festhalten und Kamera über die rechte Schulter schieben
 		UserInputService.MouseBehavior = Enum.MouseBehavior.LockCenter
-		humanoid.CameraOffset = Vector3.new(1.75, 0.5, 0)
-	elseif warImLevel then
-		-- Gerade zurück in die Lobby gekommen: Maus wieder freigeben
-		UserInputService.MouseBehavior = Enum.MouseBehavior.Default
-		humanoid.CameraOffset = Vector3.zero
+		humanoid.CameraOffset = Vector3.new(1.75, 0.5, 0) + wackeln
+	else
+		if warImLevel then
+			-- Gerade zurück in die Lobby gekommen: Maus wieder freigeben
+			UserInputService.MouseBehavior = Enum.MouseBehavior.Default
+		end
+		humanoid.CameraOffset = wackeln
 	end
 	warImLevel = imLevel
 	punkt.Visible = imLevel
