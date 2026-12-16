@@ -56,7 +56,7 @@ Wo was steckt:
 
 | Datei | Was sie macht |
 |---|---|
-| `src/ReplicatedStorage/Einstellungen.luau` | Alle Zahlen: Klassen, Zustände, Tränke, Rolle, Drop-Chancen, Räume und Wellen, die 4 Gebiete (Räume, Monster, Boss, Aussehen, Licht). Hier wird feingetunt. |
+| `src/ReplicatedStorage/Einstellungen.luau` | Alle Zahlen: Klassen, Zustände, Tränke, Rolle, Drop-Chancen, Monstergruppen und Nebenpfade, die 4 Gebiete (Form, Monster, Boss, Aussehen, Licht). Hier wird feingetunt. |
 | `src/ReplicatedStorage/Skills.luau` | Alle Skills (Runensteine) und Verstärkungen, Skill-Werte je Stufe. |
 | `src/ReplicatedStorage/Items.luau` | Ausrüstungsplätze, Grundtypen, Eigenschaften (Vorsilben/Nachsilben), Handwerks-Materialien. |
 | `src/ReplicatedStorage/Werte.luau` | Rechnet alle Charakterwerte zusammen (Klasse, Attribute, Items, Passivbaum, Regelknoten). |
@@ -64,7 +64,8 @@ Wo was steckt:
 | `src/ReplicatedStorage/Weltkarte.luau` | Plätze der Gebiete auf der Weltkarte, Akte (Reiter). |
 | `src/ReplicatedStorage/Inventar.luau`, `UiStil.luau`, `Upgrades.luau` | Spielerdaten lesen/schreiben, gemeinsamer Fensterstil, Preise der Ausbildung. |
 | `src/ServerScriptService/Spielerdaten.server.luau` | Laden/Speichern (mit Sitzungssperre und Autosave), Regeneration von Mana, Schild und Leben. |
-| `src/ServerScriptService/Gebiete.server.luau` + `GebietBau.luau` | Portale der Stadt, baut die 4 Gebiete als Raumfolge (Vorhof → Wellenräume mit Fallgittern → Vorraum mit Brunnen → Bossraum), steuert Wellen, Kontrollpunkte und Boss. Plan: `ideen/level-masterprompt.md`. |
+| `src/ServerScriptService/Gebiete.server.luau` + `GebietBau.luau` | Portale der Stadt, baut die 4 Gebiete als offene Landschaft mit eigener Form (Pfad, Ring, Raute, U): Hauptweg mit Monstergruppen, Nebenpfade mit Truhe/Schrein/Elite-Lager, Kontrollpunkte (Runenkreise), Trichter zur Boss-Arena mit Nebeltor. Plan: `ideen/level-masterprompt-2.md`. |
+| `src/ServerScriptService/GebietDeko.luau` | Zusätzliche Deko (Fass, Busch, Banner …), Wahrzeichen (Mühle, Gruft, Kristallherz, Stollen, Esse) und Monsterlager mit Lagerfeuer. |
 | `src/ServerScriptService/SkillDienst.server.luau` | Führt Skills aus, Rolle, Tränke, Leiste belegen, Verstärkungen einsetzen. |
 | `src/ServerScriptService/Kampf.luau` + `Zustaende.luau` | Schadensformel, Widerstände, Rüstung, Schild, Brand/Kälte/Schock/Wucht/Gebrochen. |
 | `src/ServerScriptService/MonsterBauer.luau`, `Bosse.luau`, `Gefahren.luau` | Monster mit Rollen und Seltenheit, Boss-Phasen, Geschosse und rote Bodenwarnungen. |
@@ -79,7 +80,7 @@ Wo was steckt:
 | `.../Weltkarte.client.luau`, `ServerScriptService/Wegpunkt.server.luau` | Weltkarte (N oder Wegpunkt-Stein in der Stadt): Wegpunkte anklicken und reisen. |
 | `.../Kamera.client.luau`, `Stimmung.client.luau` | Schulterkamera mit Treffer-Wackeln, Licht je Gebiet und Laterne an der Figur. |
 | `.../MonsterAnimation.client.luau`, `Lobby.client.luau`, `Beute.client.luau`, `Oberflaeche.client.luau` | Monster-Animationen und Zustände, Portale, schwebende Beute (Alt = alle Namen), Nachrichten und Menü. |
-| `.../Raumleiste.client.luau` | Raumleiste oben rechts: geschaffte Räume, aktuelle Welle, verbleibende Gegner, Bossraum. |
+| `.../Raumleiste.client.luau` | Leiste oben rechts: erreichte Kontrollpunkte, gefundene Nebenpfade, Boss-Arena. |
 | `.../Aktionshinweise.client.luau`, `Namensschilder.client.luau` | Eigene „[F] Handeln“-Plaketten statt der Roblox-Anzeige, umgestaltete Monster-Namensschilder. |
 
 > **UI-Überarbeitung „Eisen & Bronze“** (PR nach #11): Plan und Stilregeln stehen in

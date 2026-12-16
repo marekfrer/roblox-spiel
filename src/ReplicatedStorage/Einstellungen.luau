@@ -168,12 +168,13 @@ local Einstellungen = {
 	MonsterSichtweite = 60, -- ab dieser Entfernung bemerkt es dich
 	MonsterAusholZeit = 0.55, -- Zeit zum Ausweichen vor einem normalen Schlag
 	MonsterErholung = 0.6, -- nach einem Schlag kurz verwundbar
-	MaxAktiveMonster = 40, -- höchstens so viele Monster in einer Welle
-	MagischChance = 0.14,
+	MaxAktiveMonster = 40, -- höchstens so viele Monster gleichzeitig
+	MagischChance = 0.14, -- Grundwert; jedes Gebiet hat unten eigene Chancen
 	SeltenChance = 0.05,
 	EliteBonusProLevel = 0.03,
 
-	-- Boss-Grundwerte (mal die normalen Monsterwerte des Gebiets)
+	-- Boss-Grundwerte (mal die normalen Monsterwerte des Gebiets).
+	-- Jeder Boss kann in Level[...].Boss eigene LebenFaktor/SchadenFaktor haben, die gelten dann.
 	BossLebenFaktor = 14,
 	BossSchadenFaktor = 1.8,
 	BossGoldFaktor = 15,
@@ -181,23 +182,37 @@ local Einstellungen = {
 	BossErschoepft = 1.6, -- nach großen Angriffen so lange verwundbar (+30 % Schaden)
 
 	---------------------------------------------------------------------
-	-- RÄUME UND WELLEN (Plan: ideen/level-masterprompt.md)
-	-- Jedes Gebiet: Vorhof → mehrere Wellenräume → Vorraum mit Brunnen → Bossraum.
-	-- Wie viele Räume und Wellen es gibt, steht unten bei jedem Gebiet (Raeume, Wellen, WellenGroesse).
+	-- GEBIETE ALS LANDSCHAFT (Plan: ideen/level-masterprompt-2.md)
+	-- Monster stehen in Gruppen ("Packs") in der Welt und werden aktiv, wenn man näher kommt.
 	---------------------------------------------------------------------
-	Raeume = {
-		SpawnWarnung = 1.0, -- so lange leuchtet der rote Riss, bevor ein Monster herauskommt
-		WellenPause = 2.5, -- Sekunden Pause zwischen zwei Wellen
-		WellenZeitlimit = 150, -- Notbremse: spätestens dann endet eine Welle
-		MehrProWelle = 1, -- jede weitere Welle bringt so viele Monster mehr
-		MehrProRaum = 1, -- jeder weitere Raum bringt so viele Monster mehr pro Welle
-		AnfuehrerChance = 0.5, -- Chance auf einen seltenen Anführer in der letzten Welle
-		BelohnungGoldFaktor = 6, -- Gold für einen geschafften Raum = GoldProMonster × Faktor
-		BelohnungItems = 1, -- so viele Items (mindestens magisch) liegen danach in der Raummitte
+	PackAktivierung = 85, -- so nah muss man an ein Pack kommen, damit es erscheint (Nebel verdeckt das Auftauchen)
+
+	-- SCHWIERIGKEIT: oben umschalten, alles andere passt sich an.
+	-- Leben/Schaden = mal die Werte der Gebiete, Elite = mal die Chance auf magische/seltene Monster.
+	Schwierigkeit = "Normal", -- "Leicht", "Normal" oder "Schwer"
+	SchwierigkeitStufen = {
+		Leicht = { Leben = 0.7, Schaden = 0.65, Elite = 0.6, Beute = 0.8 },
+		Normal = { Leben = 1, Schaden = 1, Elite = 1, Beute = 1 },
+		Schwer = { Leben = 1.4, Schaden = 1.35, Elite = 1.5, Beute = 1.4 },
 	},
+	-- Je tiefer im Gebiet, desto gefährlicher: pro erreichtem Kontrollpunkt +7 % Leben und Schaden
+	-- und mehr Elite-Monster. So steigt die Spannung bis zum Boss.
+	GefahrProKontrollpunkt = 0.07,
+	EliteProKontrollpunkt = 0.03,
+
+	-- PACK-ARTEN (Zusammensetzung einer Monstergruppe). Jedes Gebiet würfelt mit eigenen Anteilen.
+	--   Horde    = viele schwache Nahkämpfer einer Art (zum Wegmähen, fühlt sich stark an)
+	--   Gemischt = Nahkämpfer vorne, Schützen dahinter (muss man sortieren)
+	--   Magisch  = kleine Gruppe, alle magisch (blau, je eine Eigenschaft)
+	--   Selten   = ein seltener Anführer (gelb, 3 Eigenschaften) mit Gefolge
+	--   Rufer    = ein Rufer mit Leibwache (Rufer zuerst töten!)
+	PackArten = { "Horde", "Gemischt", "Magisch", "Selten", "Rufer" },
+	NebenpfadGoldFaktor = 8, -- Gold in einer Schatztruhe = GoldProMonster × Faktor
+	NebenpfadItems = 2, -- so viele Items (mindestens magisch) liegen in einer Truhe (Elite: +1)
 
 	---------------------------------------------------------------------
-	-- GEBIETE ("Level"). Jedes Gebiet ist eine Folge von Räumen mit einem Bossraum am Ende.
+	-- GEBIETE ("Level"). Jedes Gebiet ist eine Landschaft mit einer Grundform und einer Boss-Arena am Ende.
+	-- Form: "Pfad" (gewunden), "Ring" (zwei Wege um einen Felsen), "Raute" (Haupthöhle mit Abzweigen), "U"
 	-- Rollen der Monster: Stuermer (Nahkampf), Schuetze (Fernkampf), Rufer (holt Verstärkung
 	-- oder stärkt andere), Schildtraeger (blockt Treffer von vorne).
 	---------------------------------------------------------------------
@@ -206,8 +221,11 @@ local Einstellungen = {
 			Name = "Verfallene Felder",
 			Stufe = 1,
 			PortalFarbe = Color3.fromRGB(255, 140, 50),
-			MonsterLeben = 90, MonsterSchaden = 9, MonsterTempo = 10, GoldProMonster = 4, BonusGold = 25,
-			Raeume = 3, Wellen = 2, WellenGroesse = { 4, 5 }, -- 3 Räume mit je 2 Wellen
+			MonsterLeben = 70, MonsterSchaden = 8, MonsterTempo = 10, GoldProMonster = 4, BonusGold = 25,
+			Form = "Pfad", PackGroesse = { 3, 5 },
+			-- Erstes Gebiet: viele Horden zum Reinkommen, kaum Elite
+			Packs = { Horde = 5, Gemischt = 3, Magisch = 1, Selten = 0.5, Rufer = 1 },
+			MagischChance = 0.06, SeltenChance = 0.02,
 			Widerstand = {}, -- Monster-Widerstände (z. B. { Glut = 30 })
 			Monster = {
 				{ Name = "Moderling", Rolle = "Stuermer", Farbe = Color3.fromRGB(110, 75, 55), Augen = Color3.fromRGB(255, 90, 30), Anteil = 6 },
@@ -215,7 +233,7 @@ local Einstellungen = {
 				{ Name = "Grabrufer", Rolle = "Rufer", Farbe = Color3.fromRGB(80, 70, 90), Augen = Color3.fromRGB(180, 255, 120), Anteil = 1, LebenFaktor = 0.9 },
 			},
 			Boss = { Name = "Der Erntebrecher", Farbe = Color3.fromRGB(95, 70, 45), Augen = Color3.fromRGB(255, 70, 20),
-				Angriffe = { "Stampfer", "Bodenlinie", "Sprung" } },
+				Angriffe = { "Stampfer", "Bodenlinie", "Sprung" }, LebenFaktor = 10, SchadenFaktor = 1.5 },
 			Aussehen = {
 				-- Boden aus Roblox-"Terrain": verdorrtes Gras (wiegt sich im Wind), Weg aus Schlamm
 				Boden = Color3.fromRGB(88, 80, 54), BodenMaterial = Enum.Material.Grass,
@@ -223,7 +241,10 @@ local Einstellungen = {
 				Wetter = "Staub", -- schwebender Staub, ein paar Funken von Feuern
 				Huegel = Enum.Material.Ground,
 				Wand = Color3.fromRGB(118, 110, 96), WandMaterial = Enum.Material.Cobblestone, -- alte Feldsteinmauern
-				Deko = { "Fels", "ToterBaum", "Zaun", "Grabstein", "Karren", "Galgen", "Schaedelpfahl", "Leiche" },
+				Deko = { "Fels", "ToterBaum", "Zaun", "Grabstein", "Karren", "Galgen", "Schaedelpfahl", "Leiche", "Heuballen", "Vogelscheuche", "Fass", "Busch" },
+				-- Wahrzeichen: große Bauwerke an Lichtungen, an denen man sich orientiert
+				Wahrzeichen = { "Muehle", "Ruine", "Bogen" },
+				Lager = "Bauern", -- wie die Monsterlager aussehen (Lagerfeuer, Kisten, Fässer)
 				Teilchen = Color3.fromRGB(200, 190, 150),
 			},
 			-- Licht: heller als früher (Marek: "zu dunkel"), aber weiter Abendstimmung.
@@ -237,8 +258,10 @@ local Einstellungen = {
 			Name = "Nebelmoor",
 			Stufe = 2,
 			PortalFarbe = Color3.fromRGB(120, 200, 160),
-			MonsterLeben = 220, MonsterSchaden = 16, MonsterTempo = 10, GoldProMonster = 9, BonusGold = 70,
-			Raeume = 3, Wellen = 3, WellenGroesse = { 4, 6 },
+			MonsterLeben = 170, MonsterSchaden = 14, MonsterTempo = 10, GoldProMonster = 9, BonusGold = 70,
+			Form = "Ring", PackGroesse = { 3, 6 },
+			Packs = { Horde = 4, Gemischt = 3, Magisch = 2, Selten = 1, Rufer = 2 },
+			MagischChance = 0.1, SeltenChance = 0.04,
 			Widerstand = { Frost = 20 },
 			Monster = {
 				{ Name = "Moorleiche", Rolle = "Stuermer", Farbe = Color3.fromRGB(70, 85, 65), Augen = Color3.fromRGB(160, 255, 140), Anteil = 5, LebenFaktor = 1.2 },
@@ -246,7 +269,7 @@ local Einstellungen = {
 				{ Name = "Totenglöckner", Rolle = "Rufer", Farbe = Color3.fromRGB(60, 55, 50), Augen = Color3.fromRGB(255, 230, 120), Anteil = 1, Staerkt = true },
 			},
 			Boss = { Name = "Der Moorfürst", Farbe = Color3.fromRGB(55, 70, 50), Augen = Color3.fromRGB(150, 255, 160),
-				Angriffe = { "Stampfer", "Salve", "Adds" }, Element = "Frost" },
+				Angriffe = { "Stampfer", "Salve", "Adds" }, Element = "Frost", LebenFaktor = 13, SchadenFaktor = 1.7 },
 			Aussehen = {
 				Boden = Color3.fromRGB(44, 54, 40), BodenMaterial = Enum.Material.LeafyGrass,
 				Weg = Color3.fromRGB(64, 62, 50), WegMaterial = Enum.Material.Ground,
@@ -254,7 +277,9 @@ local Einstellungen = {
 				Wasser = true,
 				Huegel = Enum.Material.Ground,
 				Wand = Color3.fromRGB(86, 94, 82), WandMaterial = Enum.Material.Slate, -- moosiger Schiefer
-				Deko = { "Grabstein", "Grabstein", "ToterBaum", "Kerze", "Fels", "Schaedelpfahl", "Leiche", "ToterBaum" },
+				Deko = { "Grabstein", "Grabstein", "ToterBaum", "Kerze", "Fels", "Schaedelpfahl", "Leiche", "ToterBaum", "Busch", "Pilz", "Baumstumpf" },
+				Wahrzeichen = { "Gruft", "Ruine", "Bogen" },
+				Lager = "Gruft",
 				Teilchen = Color3.fromRGB(170, 255, 190),
 			},
 			Licht = { Uhrzeit = 18.6, Ambient = Color3.fromRGB(66, 78, 82), Draussen = Color3.fromRGB(104, 120, 124),
@@ -266,8 +291,10 @@ local Einstellungen = {
 			Name = "Dunkle Höhle",
 			Stufe = 3,
 			PortalFarbe = Color3.fromRGB(110, 90, 255),
-			MonsterLeben = 450, MonsterSchaden = 26, MonsterTempo = 12, GoldProMonster = 18, BonusGold = 150,
-			Raeume = 4, Wellen = 2, WellenGroesse = { 5, 6 },
+			MonsterLeben = 360, MonsterSchaden = 22, MonsterTempo = 12, GoldProMonster = 18, BonusGold = 150,
+			Form = "Raute", PackGroesse = { 4, 6 },
+			Packs = { Horde = 3, Gemischt = 4, Magisch = 3, Selten = 1.5, Rufer = 1 },
+			MagischChance = 0.14, SeltenChance = 0.06,
 			Widerstand = { Frost = 30 },
 			Monster = {
 				{ Name = "Höhlengeist", Rolle = "Stuermer", Farbe = Color3.fromRGB(75, 55, 95), Augen = Color3.fromRGB(80, 220, 255), Anteil = 5, Tempo = 13 },
@@ -275,7 +302,7 @@ local Einstellungen = {
 				{ Name = "Schildkriecher", Rolle = "Schildtraeger", Farbe = Color3.fromRGB(85, 80, 95), Augen = Color3.fromRGB(255, 120, 200), Anteil = 2, LebenFaktor = 1.4, Tempo = 8 },
 			},
 			Boss = { Name = "Die Höhlenmutter", Farbe = Color3.fromRGB(70, 50, 90), Augen = Color3.fromRGB(100, 230, 255),
-				Angriffe = { "Sprung", "Salve", "Adds", "Stampfer" }, Element = "Frost" },
+				Angriffe = { "Sprung", "Salve", "Adds", "Stampfer" }, Element = "Frost", LebenFaktor = 15, SchadenFaktor = 1.8 },
 			Aussehen = {
 				Boden = Color3.fromRGB(48, 46, 54), BodenMaterial = Enum.Material.Slate,
 				Weg = Color3.fromRGB(62, 60, 70), WegMaterial = Enum.Material.Rock,
@@ -283,7 +310,9 @@ local Einstellungen = {
 				Huegel = Enum.Material.Slate,
 				Wand = Color3.fromRGB(82, 76, 94), WandMaterial = Enum.Material.Rock, -- Höhlenfels
 				Berg = Enum.Material.Slate, -- Material der Berge rundherum (sonst Fels)
-				Deko = { "Tropfstein", "Kristall", "Fels", "Fels" },
+				Deko = { "Tropfstein", "Kristall", "Fels", "Fels", "Pilz", "Stuetzbalken", "Lore", "Netz" },
+				Wahrzeichen = { "Kristallherz", "Stollen", "Bogen" },
+				Lager = "Mine",
 				Teilchen = Color3.fromRGB(120, 200, 255),
 				Decke = true,
 			},
@@ -296,8 +325,10 @@ local Einstellungen = {
 			Name = "Glutfeste",
 			Stufe = 4,
 			PortalFarbe = Color3.fromRGB(255, 50, 30),
-			MonsterLeben = 900, MonsterSchaden = 40, MonsterTempo = 13, GoldProMonster = 35, BonusGold = 300,
-			Raeume = 4, Wellen = 3, WellenGroesse = { 5, 7 },
+			MonsterLeben = 720, MonsterSchaden = 34, MonsterTempo = 13, GoldProMonster = 35, BonusGold = 300,
+			Form = "U", PackGroesse = { 4, 7 },
+			Packs = { Horde = 3, Gemischt = 4, Magisch = 3, Selten = 2.5, Rufer = 2 },
+			MagischChance = 0.18, SeltenChance = 0.08,
 			Widerstand = { Glut = 40 },
 			Monster = {
 				{ Name = "Glutdämon", Rolle = "Stuermer", Farbe = Color3.fromRGB(90, 30, 25), Augen = Color3.fromRGB(255, 200, 50), Anteil = 5, Element = "Glut" },
@@ -306,7 +337,7 @@ local Einstellungen = {
 				{ Name = "Basaltwächter", Rolle = "Schildtraeger", Farbe = Color3.fromRGB(45, 40, 40), Augen = Color3.fromRGB(255, 90, 30), Anteil = 2, LebenFaktor = 1.5, Tempo = 9 },
 			},
 			Boss = { Name = "Der Glutkönig", Farbe = Color3.fromRGB(80, 25, 20), Augen = Color3.fromRGB(255, 220, 60),
-				Angriffe = { "Bodenlinie", "Feuerflaeche", "Stampfer", "Sprung" }, Element = "Glut" },
+				Angriffe = { "Bodenlinie", "Feuerflaeche", "Stampfer", "Sprung" }, Element = "Glut", LebenFaktor = 18, SchadenFaktor = 2 },
 			Aussehen = {
 				Boden = Color3.fromRGB(34, 30, 30), BodenMaterial = Enum.Material.Basalt,
 				Weg = Color3.fromRGB(52, 44, 40), WegMaterial = Enum.Material.CrackedLava,
@@ -314,7 +345,9 @@ local Einstellungen = {
 				Huegel = Enum.Material.Basalt,
 				Wand = Color3.fromRGB(58, 50, 48), WandMaterial = Enum.Material.Basalt, -- schwarzer Festungsstein
 				Berg = Enum.Material.Basalt,
-				Deko = { "Basalt", "Feuerschale", "Fels", "Lavariss" },
+				Deko = { "Basalt", "Feuerschale", "Fels", "Lavariss", "Kette", "Banner", "Ambos", "Knochenhaufen" },
+				Wahrzeichen = { "Esse", "Ruine", "Bogen" },
+				Lager = "Kriegslager",
 				Teilchen = Color3.fromRGB(255, 120, 40),
 			},
 			Licht = { Uhrzeit = 18.4, Ambient = Color3.fromRGB(90, 62, 52), Draussen = Color3.fromRGB(132, 92, 74),
