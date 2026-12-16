@@ -93,6 +93,7 @@ Wo was steckt:
 | Q, E, R, F | Skills auf Platz 3 bis 6 |
 | Leertaste | Ausweichrolle (durch Gegner hindurch) |
 | 1 / 2 | Lebenstrank / Manatrank |
+| X | Waffen-Set wechseln (Set I ↔ Set II, nur die Waffe des aktiven Sets zählt) |
 | T | Stadtportal zurück in die Lobby |
 | I / G / P | Inventar / Fertigkeiten / Passivbaum |
 | N | Weltkarte (Klick auf grünen Wegpunkt = reisen) |

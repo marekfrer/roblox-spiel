@@ -1,6 +1,6 @@
 -- Leiste.client.luau
--- Die Skill-Leiste unten rechts (links neben der Manakugel, auf einem verzierten Brett)
--- und alle Kampf-Tasten.
+-- Die Skill-Leiste unten rechts (links neben der Manakugel, auf einem verzierten Brett,
+-- in zwei Reihen: oben Q / E / R, unten Maustasten und F) und alle Kampf-Tasten.
 -- Nur in den Gebieten aktiv, in der Lobby wird nicht gekämpft.
 --
 --   Linke Maustaste  = Skill auf Platz 1 (gedrückt halten = immer wieder)
@@ -9,6 +9,7 @@
 --   Leertaste        = Ausweichrolle (durch Gegner hindurch)
 --   1 / 2            = Lebenstrank / Manatrank
 --   T                = Stadtportal (zurück in die Lobby)
+--   X                = Waffen-Set wechseln (steht in Inventar.client.luau)
 --
 -- Welcher Skill auf welchem Platz liegt, stellt man im Fertigkeiten-Fenster (Taste G) ein.
 -- Den Schaden macht immer der Server. Hier passieren nur Anzeige, Animation und Bewegung,
@@ -45,16 +46,25 @@ gui.Parent = spieler:WaitForChild("PlayerGui")
 -- kleinen Plakette unten, die Manakosten oben rechts.
 ---------------------------------------------------------------------
 local F = UiStil.Farben
-local FELD = 56
-local ABSTAND = 8
+local FELD = 54
+local ABSTAND = 10
+local REIHEN_ABSTAND = 22 -- Platz für die Tasten-Plaketten zwischen den Reihen
+local SPALTEN = 3
 local rechteGruppe = spieler.PlayerGui:WaitForChild("Kugeln"):WaitForChild("Rechts")
+-- Die Kugel-Anzeige sagt, wo die Manakugel endet (Attribut "KugelRand")
+local kugelRand = rechteGruppe:GetAttribute("KugelRand") or 210
+
+-- Zwei Reihen mit je 3 Plätzen. Oben Q, E, R und unten die Maustasten und F.
+-- REIHENFOLGE[platz] = Stelle im Raster (1–3 obere Reihe, 4–6 untere Reihe)
+local REIHENFOLGE = { 4, 5, 1, 2, 3, 6 }
+local REIHEN = math.ceil(Skills.PlaetzeLeiste / SPALTEN)
 
 -- Ein dunkles Metallbrett hinter allen Plätzen
 local brett = Instance.new("Frame")
 brett.Name = "Skillbrett"
 brett.AnchorPoint = Vector2.new(1, 1)
-brett.Position = UDim2.new(1, -(22 + 148 + 22), 1, -34)
-brett.Size = UDim2.fromOffset(Skills.PlaetzeLeiste * FELD + (Skills.PlaetzeLeiste - 1) * ABSTAND + 24, FELD + 26)
+brett.Position = UDim2.new(1, -kugelRand, 1, -16)
+brett.Size = UDim2.fromOffset(SPALTEN * FELD + (SPALTEN - 1) * ABSTAND + 26, REIHEN * FELD + (REIHEN - 1) * REIHEN_ABSTAND + 34)
 brett.BackgroundColor3 = F.Eisen
 brett.BackgroundTransparency = 0.08
 brett.Parent = rechteGruppe
@@ -64,15 +74,52 @@ UiStil.zierrahmen(brett, { beschlag = 20 })
 local leiste = Instance.new("Frame")
 leiste.Name = "Skills"
 leiste.AnchorPoint = Vector2.new(0.5, 0)
-leiste.Position = UDim2.new(0.5, 0, 0, 8)
-leiste.Size = UDim2.fromOffset(Skills.PlaetzeLeiste * FELD + (Skills.PlaetzeLeiste - 1) * ABSTAND, FELD)
+leiste.Position = UDim2.new(0.5, 0, 0, 10)
+leiste.Size = UDim2.fromOffset(SPALTEN * FELD + (SPALTEN - 1) * ABSTAND, REIHEN * FELD + (REIHEN - 1) * REIHEN_ABSTAND)
 leiste.BackgroundTransparency = 1
 leiste.Parent = brett
-local anordnung = Instance.new("UIListLayout")
-anordnung.FillDirection = Enum.FillDirection.Horizontal
-anordnung.Padding = UDim.new(0, ABSTAND)
+local anordnung = Instance.new("UIGridLayout")
+anordnung.CellSize = UDim2.fromOffset(FELD, FELD)
+anordnung.CellPadding = UDim2.fromOffset(ABSTAND, REIHEN_ABSTAND)
+anordnung.FillDirectionMaxCells = SPALTEN
 anordnung.SortOrder = Enum.SortOrder.LayoutOrder
 anordnung.Parent = leiste
+
+-- WAFFEN-SET-Anzeige über dem Brett: "I  II" (aktives Set leuchtet), Taste X wechselt
+local setTafel = Instance.new("Frame")
+setTafel.Name = "WaffenSet"
+setTafel.AnchorPoint = Vector2.new(0, 1)
+setTafel.Position = UDim2.new(0, 6, 0, -4)
+setTafel.Size = UDim2.fromOffset(92, 22)
+setTafel.BackgroundColor3 = Color3.fromRGB(10, 9, 8)
+setTafel.BackgroundTransparency = 0.1
+setTafel.Parent = brett
+UiStil.ecken(setTafel, 3)
+UiStil.rahmen(setTafel, F.BronzeDunkel, 1)
+local setTexte = {}
+for set, zeichen in { "I", "II" } do
+	setTexte[set] = UiStil.text(setTafel, {
+		Position = UDim2.fromOffset(4 + (set - 1) * 26, 0), Size = UDim2.fromOffset(24, 22),
+		Font = UiStil.Schrift.Titel, TextSize = 15, Text = zeichen,
+	})
+end
+local setTaste = Instance.new("Frame")
+setTaste.AnchorPoint = Vector2.new(1, 0.5)
+setTaste.Position = UDim2.new(1, -5, 0.5, 0)
+setTaste.Size = UDim2.fromOffset(18, 15)
+setTaste.BackgroundColor3 = Color3.fromRGB(8, 7, 7)
+setTaste.Parent = setTafel
+UiStil.ecken(setTaste, 3)
+UiStil.rahmen(setTaste, F.Gold, 1)
+UiStil.text(setTaste, { Size = UDim2.fromScale(1, 1), Font = UiStil.Schrift.Fett, TextSize = 10, TextColor3 = F.GoldHell, Text = "X" })
+local function setZeigen()
+	local set = Inventar.waffenSet(spieler)
+	for i, t in setTexte do
+		t.TextColor3 = if i == set then F.GoldHell else Color3.fromRGB(80, 70, 60)
+	end
+end
+spieler:GetAttributeChangedSignal("Ausruestung"):Connect(setZeigen)
+setZeigen()
 
 local info = UiStil.infoKasten(gui)
 
@@ -95,7 +142,7 @@ for platz = 1, Skills.PlaetzeLeiste do
 	local feld = Instance.new("Frame")
 	feld.Size = UDim2.fromOffset(FELD, FELD)
 	feld.BackgroundColor3 = LEER
-	feld.LayoutOrder = platz
+	feld.LayoutOrder = REIHENFOLGE[platz] or platz
 	feld.Parent = leiste
 	UiStil.ecken(feld, 4)
 	local rahmen = UiStil.rahmen(feld, F.Bronze, 2)
@@ -196,7 +243,7 @@ for platz = 1, Skills.PlaetzeLeiste do
 	feld.MouseLeave:Connect(info.verstecken)
 
 	felder[platz] = {
-		feld = feld, rahmen = rahmen, schimmer = schimmer, name = name, manaText = manaText,
+		platz = platz, feld = feld, rahmen = rahmen, schimmer = schimmer, name = name, manaText = manaText,
 		schleier = schleier, restText = restText, skillId = "", werte = nil,
 	}
 end
@@ -484,7 +531,7 @@ RunService.RenderStepped:Connect(function()
 		local ziel = if zuWenig then Color3.fromRGB(55, 14, 14) else LEER
 		f.feld.BackgroundColor3 = f.feld.BackgroundColor3:Lerp(ziel, 0.25)
 		-- Gedrückte Taste: Rahmen leuchtet heller
-		local gedrueckt = gehalten[f.feld.LayoutOrder]
+		local gedrueckt = gehalten[f.platz]
 		f.rahmen.Color = if gedrueckt then F.GoldHell else F.Bronze
 	end
 end)

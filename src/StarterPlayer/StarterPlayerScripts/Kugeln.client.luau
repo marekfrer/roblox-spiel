@@ -1,11 +1,13 @@
 -- Kugeln.client.luau
--- Die Anzeige unten am Bildschirm (Aussehen: ideen/ui-masterprompt.md, Teil B):
---   * eine Sockelleiste aus dunklem Metall über die ganze Breite, darin die Erfahrung
---   * links die rote Lebenskugel in einer Bronze-Fassung mit Nieten und Zierkrone. Der Schutzschild liegt als hellblauer Schleier darüber
+-- Die Anzeige unten am Bildschirm (Aussehen: ideen/ui-masterprompt.md, Teil B und H):
+--   * links die große rote Lebenskugel in einer Prunkfassung aus dunklem Metall (Zacken,
+--     Nieten, Zierkrone). Der Schutzschild liegt als hellblauer Schleier darüber
 --     (er fängt Schaden zuerst ab und lädt sich nach 3 Sekunden ohne Treffer wieder auf)
---   * rechts daneben zwei Fläschchen: Lebenstrank (Taste 1) und Manatrank (Taste 2)
+--   * aus jeder Fassung ragt ein Metallarm zur Mitte. Auf dem linken Arm stehen zwei
+--     Fläschchen mit Ladungsstrichen (Taste 1 und 2) und das Menü (Oberflaeche.client.luau),
+--     auf dem rechten die Skill-Leiste in zwei Reihen (Leiste.client.luau)
 --   * rechts die blaue Manakugel
---   * ganz unten die Erfahrungsleiste mit der Charakterstufe
+--   * die Mitte unten bleibt frei; dort läuft nur eine dünne Erfahrungsleiste ganz unten
 --   * ein roter Rand blitzt auf, wenn man getroffen wird
 -- Die normale Roblox-Lebensanzeige wird dafür ausgeblendet.
 
@@ -43,9 +45,14 @@ gui.IgnoreGuiInset = true
 gui.Parent = spieler:WaitForChild("PlayerGui")
 
 local F = UiStil.Farben
-local GROESSE = 148 -- Durchmesser der Kugeln
-local SOCKEL = 30 -- Höhe der Sockelleiste ganz unten
-local RAND = 22 -- Abstand der Kugeln vom Bildschirmrand
+local GROESSE = 168 -- Durchmesser der Kugeln
+local SOCKEL = 9 -- Höhe der dünnen Erfahrungsleiste ganz unten
+local RAND = 24 -- Abstand der Kugeln vom Bildschirmrand
+local ARM_HOEHE = 92 -- Höhe der Metallarme neben den Kugeln
+local KUGEL_UNTEN = 16 -- Abstand der Kugeln vom unteren Rand
+-- Wo Tränke und Menü links beginnen (Oberflaeche.client.luau liest das als Attribut "MenueX")
+local TRANK_X = RAND + GROESSE + 26
+local MENUE_X = TRANK_X + 2 * 48 + 8
 
 ---------------------------------------------------------------------
 -- ZWEI GRUPPEN: links (Lebenskugel + Tränke) und rechts (Manakugel + Skill-Leiste).
@@ -60,6 +67,8 @@ local function gruppe(name, seite)
 	g.Size = UDim2.fromOffset(GROESSE + 560, GROESSE + 80)
 	g.BackgroundTransparency = 1
 	g.ZIndex = 2
+	g:SetAttribute("KugelRand", RAND + GROESSE + 20) -- hier endet die Kugel samt Fassung
+	g:SetAttribute("MenueX", MENUE_X)
 	g.Parent = gui
 	return g, UiStil.hudSkala(g)
 end
@@ -67,8 +76,8 @@ local links, skala = gruppe("Links", 0)
 local rechts = gruppe("Rechts", 1)
 
 ---------------------------------------------------------------------
--- SOCKELLEISTE: ein dunkles Metallband über die ganze Breite, auf dem alles steht.
--- Oben eine Goldkante, darin die Erfahrungsleiste und die Stufe, dazu Nieten.
+-- ERFAHRUNG: ein dünnes Metallband ganz unten über die ganze Breite (die Mitte bleibt frei).
+-- Oben eine Goldkante, darin die Erfahrungsleiste; die Stufe steht klein darüber.
 ---------------------------------------------------------------------
 local sockel = Instance.new("Frame")
 sockel.Name = "Sockel"
@@ -100,18 +109,6 @@ for i, kante in { { 0, 2, F.Gold }, { 2, 1, F.BronzeDunkel } } do
 		})
 		v.Parent = linie
 	end
-end
--- Nieten in gleichen Abständen
-for i = 1, 15 do
-	local niete = Instance.new("Frame")
-	niete.AnchorPoint = Vector2.new(0.5, 0.5)
-	niete.Position = UDim2.new(i / 16, 0, 1, -5)
-	niete.Size = UDim2.fromOffset(4, 4)
-	niete.BackgroundColor3 = F.Bronze
-	niete.BorderSizePixel = 0
-	niete.ZIndex = 2
-	niete.Parent = sockel
-	UiStil.ecken(niete, 2)
 end
 
 -- Erfahrungsleiste im Sockel
@@ -146,7 +143,7 @@ for i = 1, 9 do
 end
 local stufenText = UiStil.text(sockel, {
 	AnchorPoint = Vector2.new(0.5, 1),
-	Position = UDim2.new(0.5, 0, 1, -1),
+	Position = UDim2.new(0.5, 0, 0, -1),
 	Size = UDim2.new(1, 0, 0, 14),
 	Font = UiStil.Schrift.Schild,
 	TextSize = 13,
@@ -158,9 +155,9 @@ local stufenText = UiStil.text(sockel, {
 -- Sockel und Erfahrungsleiste passen sich der HUD-Größe an
 local function sockelAnpassen()
 	local s = skala.Scale
-	sockel.Size = UDim2.new(1, 0, 0, math.floor(SOCKEL * s))
-	leiste.Position = UDim2.new(0.5, 0, 0, math.floor(7 * s))
-	leiste.Size = UDim2.new(1, -math.floor((GROESSE + RAND * 2 + 20) * 2 * s), 0, math.max(4, math.floor(7 * s)))
+	sockel.Size = UDim2.new(1, 0, 0, SOCKEL)
+	leiste.Position = UDim2.new(0.5, 0, 0, 3)
+	leiste.Size = UDim2.new(1, -math.floor((GROESSE + RAND * 2 + 20) * 2 * s), 0, math.max(3, SOCKEL - 4))
 	stufenText.TextSize = math.max(10, math.floor(13 * s))
 end
 skala:GetPropertyChangedSignal("Scale"):Connect(sockelAnpassen)
@@ -172,10 +169,87 @@ sockelAnpassen()
 -- Baut die Kugel aus waagerechten Streifen: Jeder Streifen ist so breit wie der Kreis auf
 -- seiner Höhe. Übereinander ergeben sie eine runde Flüssigkeit, ganz ohne "CanvasGroup"
 -- (die zeichnet nicht jeder Rechner richtig, dann waren die Kugeln eckig und abgeschnitten).
-local function kugelBauen(eltern, seite, farbe)
+local function kugelBauen(eltern, seite, farbe, armLaenge)
 	local x = if seite == "links" then RAND else -RAND
 	local anker = Vector2.new(if seite == "links" then 0 else 1, 1)
-	local position = UDim2.new(if seite == "links" then 0 else 1, x, 1, -10)
+	local position = UDim2.new(if seite == "links" then 0 else 1, x, 1, -KUGEL_UNTEN)
+	local richtung = if seite == "links" then 1 else -1 -- zeigt zur Bildschirmmitte
+
+	-- METALLARM: ein dunkles, beschlagenes Band von der Kugel zur Mitte (liegt ganz hinten)
+	local arm = Instance.new("Frame")
+	arm.Name = "Arm"
+	arm.AnchorPoint = anker
+	arm.Position = UDim2.new(if seite == "links" then 0 else 1, richtung * (RAND + GROESSE / 2), 1, -6)
+	arm.Size = UDim2.fromOffset(armLaenge, ARM_HOEHE)
+	arm.BackgroundColor3 = Color3.fromRGB(26, 23, 20)
+	arm.BackgroundTransparency = 0.05
+	arm.ZIndex = 0
+	arm.Parent = eltern
+	UiStil.ecken(arm, 6)
+	local armVerlauf = Instance.new("UIGradient")
+	armVerlauf.Rotation = 90
+	armVerlauf.Color = ColorSequence.new(Color3.fromRGB(150, 135, 120), Color3.fromRGB(60, 55, 50))
+	armVerlauf.Parent = arm
+	UiStil.rahmen(arm, Color3.fromRGB(8, 7, 6), 2)
+	-- Goldkante oben, zur Spitze hin auslaufend
+	local armKante = Instance.new("Frame")
+	armKante.Position = UDim2.fromOffset(0, 3)
+	armKante.Size = UDim2.new(1, 0, 0, 2)
+	armKante.BackgroundColor3 = F.Gold
+	armKante.BorderSizePixel = 0
+	armKante.ZIndex = 0
+	armKante.Parent = arm
+	local kantenVerlauf = Instance.new("UIGradient")
+	kantenVerlauf.Transparency = if seite == "links"
+		then NumberSequence.new(0, 0.7)
+		else NumberSequence.new(0.7, 0)
+	kantenVerlauf.Parent = armKante
+	-- Spitze des Arms: eine große Bronzeraute mit dunklem Kern
+	local spitze = UiStil.raute(arm, 22, F.Bronze, UDim2.new(if seite == "links" then 1 else 0, 0, 0.5, 0))
+	spitze.ZIndex = 0
+	local spitzeKern = UiStil.raute(spitze, 10, Color3.fromRGB(20, 17, 15))
+	spitzeKern.Rotation = 0
+	spitzeKern.ZIndex = 0
+	-- Nieten oben und unten am Arm
+	for i = 1, math.floor((armLaenge - GROESSE / 2 - 30) / 60) do
+		for _, y in { 10, ARM_HOEHE - 8 } do
+			local niete = Instance.new("Frame")
+			niete.AnchorPoint = Vector2.new(0.5, 0.5)
+			niete.Position = UDim2.new(if seite == "links" then 0 else 1, richtung * (GROESSE / 2 + 10 + i * 60), 0, y)
+			niete.Size = UDim2.fromOffset(4, 4)
+			niete.BackgroundColor3 = F.Bronze
+			niete.BorderSizePixel = 0
+			niete.ZIndex = 0
+			niete.Parent = arm
+			UiStil.ecken(niete, 2)
+		end
+	end
+
+	-- PRUNKFASSUNG: ein breiter Ring aus dunklem Metall mit vier Zacken
+	local prunk = Instance.new("Frame")
+	prunk.Name = "Prunkfassung"
+	prunk.AnchorPoint = anker
+	prunk.Position = position + UDim2.fromOffset(richtung * -17, 17)
+	prunk.Size = UDim2.fromOffset(GROESSE + 34, GROESSE + 34)
+	prunk.BackgroundColor3 = Color3.fromRGB(24, 21, 19)
+	prunk.Parent = eltern
+	UiStil.ecken(prunk, GROESSE)
+	local prunkVerlauf = Instance.new("UIGradient")
+	prunkVerlauf.Rotation = 90
+	prunkVerlauf.Color = ColorSequence.new(Color3.fromRGB(170, 150, 125), Color3.fromRGB(45, 40, 36))
+	prunkVerlauf.Parent = prunk
+	UiStil.rahmen(prunk, F.BronzeDunkel, 2)
+	-- Zacken schräg nach außen (wie die Spitzen einer Krone um die Kugel)
+	for _, winkel in { 135, 225, 315, 45 } do
+		local w = math.rad(winkel)
+		local r = (GROESSE + 34) / 2
+		local zacke = UiStil.raute(prunk, 20, F.Bronze, UDim2.new(0.5, math.cos(w) * (r - 2), 0.5, math.sin(w) * (r - 2)))
+		zacke.ZIndex = 0
+		local zackeVerlauf = Instance.new("UIGradient")
+		zackeVerlauf.Rotation = 45
+		zackeVerlauf.Color = ColorSequence.new(Color3.fromRGB(255, 225, 170), Color3.fromRGB(90, 70, 45))
+		zackeVerlauf.Parent = zacke
+	end
 
 	-- Dunkler Hintergrund-Ring der Fassung (etwas größer als die Kugel)
 	local fassung = Instance.new("Frame")
@@ -406,35 +480,40 @@ local function kugelBauen(eltern, seite, farbe)
 	}
 end
 
-local leben = kugelBauen(links, "links", Color3.fromRGB(165, 18, 22))
-local mana = kugelBauen(rechts, "rechts", Color3.fromRGB(30, 65, 185))
+-- Der linke Arm trägt Tränke und Menü, der rechte nur einen kurzen Stummel (die Skill-Leiste hat ihr eigenes Brett)
+local leben = kugelBauen(links, "links", Color3.fromRGB(165, 18, 22), MENUE_X + 306 - (RAND + GROESSE / 2))
+local mana = kugelBauen(rechts, "rechts", Color3.fromRGB(30, 65, 185), GROESSE / 2 + 60)
 mana.geist.ordner.Visible = false -- die Geister-Füllung gibt es nur beim Leben
 -- Schutzschild: hellblauer, halb durchsichtiger Schleier über dem Leben
 local schild = leben.fuellungBauen(Color3.fromRGB(150, 215, 255), 0.45, 3)
 
 ---------------------------------------------------------------------
--- TRÄNKE rechts neben der Lebenskugel, in beschlagenen Fassungen
+-- TRÄNKE rechts neben der Lebenskugel, auf dem Metallarm in kleinen Nischen.
+-- Unter jeder Flasche ein Strich pro Ladung, darunter die Taste.
 ---------------------------------------------------------------------
 local traenke = {}
 for i, art in { "Leben", "Mana" } do
 	local farbe = if art == "Leben" then Color3.fromRGB(200, 30, 35) else Color3.fromRGB(45, 90, 220)
-	local x = RAND + GROESSE + 22 + (i - 1) * 50
+	local x = TRANK_X + (i - 1) * 48
+	local max = Einstellungen.Traenke[art].Max
 
 	-- Fassung: kleine dunkle Nische mit Bronzerand
 	local nische = Instance.new("Frame")
+	nische.Name = "Nische" .. art
 	nische.AnchorPoint = Vector2.new(0, 1)
-	nische.Position = UDim2.new(0, x - 6, 1, -SOCKEL - 2)
-	nische.Size = UDim2.fromOffset(46, 84)
-	nische.BackgroundColor3 = Color3.fromRGB(14, 12, 11)
-	nische.BackgroundTransparency = 0.1
+	nische.Position = UDim2.new(0, x - 6, 1, -12)
+	nische.Size = UDim2.fromOffset(44, 102)
+	nische.BackgroundColor3 = Color3.fromRGB(12, 10, 9)
+	nische.BackgroundTransparency = 0.05
 	nische.Parent = links
 	UiStil.ecken(nische, 4)
 	UiStil.rahmen(nische, F.BronzeDunkel, 1)
+	UiStil.raute(nische, 6, F.Gold, UDim2.new(0.5, 0, 0, 0)).ZIndex = 3
 
 	local flasche = Instance.new("Frame")
 	flasche.AnchorPoint = Vector2.new(0, 1)
-	flasche.Position = UDim2.new(0, x, 1, -SOCKEL - 18)
-	flasche.Size = UDim2.fromOffset(34, 58)
+	flasche.Position = UDim2.new(0, x, 1, -44)
+	flasche.Size = UDim2.fromOffset(32, 54)
 	flasche.BackgroundColor3 = Color3.fromRGB(14, 11, 10)
 	flasche.Parent = links
 	UiStil.ecken(flasche, 12)
@@ -477,23 +556,36 @@ for i, art in { "Leben", "Mana" } do
 	hals.BorderSizePixel = 0
 	hals.Parent = rahmen
 	UiStil.rahmen(hals, F.BronzeDunkel, 1)
-	-- Taste als kleine Plakette unter der Flasche
+
+	-- Ladungsstriche: einer pro Ladung, leuchtend = voll, dunkel = leer
+	local striche = {}
+	local strichBreite = (32 - (max - 1) * 2) / max
+	for j = 1, max do
+		local st = Instance.new("Frame")
+		st.AnchorPoint = Vector2.new(0, 1)
+		st.Position = UDim2.new(0, x + (j - 1) * (strichBreite + 2), 1, -34)
+		st.Size = UDim2.fromOffset(strichBreite, 5)
+		st.BackgroundColor3 = farbe
+		st.BorderSizePixel = 0
+		st.Parent = links
+		UiStil.ecken(st, 1)
+		striche[j] = st
+	end
+
+	-- Taste als kleine Plakette ganz unten in der Nische
 	local taste = Instance.new("Frame")
-	taste.AnchorPoint = Vector2.new(0.5, 0)
-	taste.Position = UDim2.new(0.5, 0, 1, 3)
-	taste.Size = UDim2.fromOffset(16, 14)
+	taste.AnchorPoint = Vector2.new(0.5, 1)
+	taste.Position = UDim2.new(0, x + 16, 1, -16)
+	taste.Size = UDim2.fromOffset(18, 14)
 	taste.BackgroundColor3 = Color3.fromRGB(8, 7, 7)
-	taste.Parent = rahmen
+	taste.Parent = links
 	UiStil.ecken(taste, 3)
 	UiStil.rahmen(taste, F.Gold, 1)
 	UiStil.text(taste, {
 		Size = UDim2.fromScale(1, 1), Font = UiStil.Schrift.Fett, TextSize = 10, TextColor3 = F.GoldHell,
 		Text = tostring(i),
 	})
-	local ladungen = UiStil.text(rahmen, {
-		Size = UDim2.fromScale(1, 1), Font = UiStil.Schrift.Fett, TextSize = 15, TextStrokeTransparency = 0.2,
-	})
-	traenke[art] = { fuell = fuell, strich = strich, ladungen = ladungen, max = Einstellungen.Traenke[art].Max }
+	traenke[art] = { fuell = fuell, strich = strich, striche = striche, farbe = farbe, max = max }
 end
 
 ---------------------------------------------------------------------
@@ -606,7 +698,10 @@ RunService.RenderStepped:Connect(function()
 	for art, t in traenke do
 		local anzahl = spieler:GetAttribute("Trank" .. art) or 0
 		t.fuell.Size = t.fuell.Size:Lerp(UDim2.fromScale(1, math.clamp(anzahl / t.max, 0, 1)), 0.2)
-		t.ladungen.Text = tostring(math.floor(anzahl))
+		for j, st in t.striche do
+			local voll = j <= anzahl
+			st.BackgroundColor3 = if voll then t.farbe:Lerp(Color3.new(1, 1, 1), 0.3) else Color3.fromRGB(38, 32, 28)
+		end
 		local wirkt = (spieler:GetAttribute("Trank" .. art .. "Bis") or 0) > server
 		t.strich.Color = if wirkt then Color3.fromRGB(255, 230, 150) else F.Bronze
 		t.strich.Thickness = if wirkt then 3 else 2

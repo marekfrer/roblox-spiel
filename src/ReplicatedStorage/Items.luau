@@ -15,9 +15,10 @@
 local Items = {}
 
 -- Ausrüstungsplätze (Reihenfolge = Anzeige-Reihenfolge)
-Items.Plaetze = { "Waffe", "Helm", "Ruestung", "Handschuhe", "Stiefel", "Guertel", "Amulett", "Ring1", "Ring2" }
+-- "Waffe" = Waffe von Set I, "Waffe2" = Waffe von Set II (Wechsel mit Taste X, siehe Inventar.waffenSet)
+Items.Plaetze = { "Waffe", "Waffe2", "Helm", "Ruestung", "Handschuhe", "Stiefel", "Guertel", "Amulett", "Ring1", "Ring2" }
 Items.PlatzNamen = {
-	Waffe = "Waffe", Helm = "Helm", Ruestung = "Brustpanzer", Handschuhe = "Handschuhe", Stiefel = "Stiefel",
+	Waffe = "Waffe", Waffe2 = "Waffe (Set II)", Helm = "Helm", Ruestung = "Brustpanzer", Handschuhe = "Handschuhe", Stiefel = "Stiefel",
 	Guertel = "Gürtel", Amulett = "Amulett", Ring1 = "Ring (links)", Ring2 = "Ring (rechts)", Ring = "Ring",
 }
 -- Item-Arten (ein Ring passt auf zwei Plätze)
@@ -27,6 +28,8 @@ Items.Arten = { "Waffe", "Helm", "Ruestung", "Handschuhe", "Stiefel", "Guertel",
 function Items.plaetzeFuer(typ)
 	if typ == "Ring" then
 		return { "Ring1", "Ring2" }
+	elseif typ == "Waffe" then
+		return { "Waffe", "Waffe2" } -- Set I und Set II
 	end
 	return { typ }
 end

@@ -4,7 +4,8 @@
 --
 -- Alles wird als Text (JSON) in Attributen des Spielers gespeichert, z. B.
 --   "Inventar"     = Liste von Items
---   "Ausruestung"  = { Waffe = "a1b2c3d4", Ring1 = "...", ... }
+--   "Ausruestung"  = { Waffe = "a1b2c3d4", Waffe2 = "...", Ring1 = "...", _Set = 2, ... }
+--                    (_Set = welches Waffen-Set gerade aktiv ist: 1 oder 2, siehe Inventar.waffenSet)
 --   "Truhe"        = Liste von Items in der Truhe (Lobby)
 --   "Material"     = { Funkenstaub = 3, ... }
 --   "Skills"       = { Klingenhieb = { S = 2, E = 40, V = { "Blutdurst" } }, ... }
@@ -99,14 +100,52 @@ function Inventar.finden(liste, id)
 	return nil
 end
 
--- Alle angelegten Items als Tabelle { Waffe = item, Helm = item, ... }
+-- WAFFEN-SETS: Man kann zwei Waffen anlegen (Set I = Platz "Waffe", Set II = Platz "Waffe2")
+-- und mit Taste X wechseln. Welches Set aktiv ist, steht als _Set in der Ausrüstung
+-- (so wird es mitgespeichert, und alles, was auf "Ausruestung" hört, merkt den Wechsel).
+function Inventar.waffenSet(player, ids)
+	ids = ids or Inventar.ausruestungIds(player)
+	return if ids._Set == 2 then 2 else 1
+end
+
+-- Der Platz der Waffe, die gerade in der Hand ist ("Waffe" oder "Waffe2")
+function Inventar.aktiverWaffenPlatz(player, ids)
+	return if Inventar.waffenSet(player, ids) == 2 then "Waffe2" else "Waffe"
+end
+
+-- Alle angelegten Items, die gerade WIRKEN, als Tabelle { Waffe = item, Helm = item, ... }
+-- Unter "Waffe" steht immer die Waffe des aktiven Sets; die andere zählt nicht mit.
+-- (Werte, Schwert und Skills fragen nur nach "Waffe" und brauchen so nichts zu wissen.)
 function Inventar.angelegt(player)
+	local liste = Inventar.lesen(player)
+	local ids = Inventar.ausruestungIds(player)
+	local aktiv = Inventar.aktiverWaffenPlatz(player, ids)
+	local ergebnis = {}
+	for platz, id in ids do
+		if typeof(id) == "string" and platz ~= "Waffe" and platz ~= "Waffe2" then
+			local item = Inventar.finden(liste, id)
+			if item then
+				ergebnis[platz] = item
+			end
+		end
+	end
+	local waffe = ids[aktiv] and Inventar.finden(liste, ids[aktiv])
+	if waffe then
+		ergebnis.Waffe = waffe
+	end
+	return ergebnis
+end
+
+-- Alle angelegten Items nach ihrem echten Platz (beide Waffen-Sets), für die Anzeige
+function Inventar.angelegtAlle(player)
 	local liste = Inventar.lesen(player)
 	local ergebnis = {}
 	for platz, id in Inventar.ausruestungIds(player) do
-		local item = Inventar.finden(liste, id)
-		if item then
-			ergebnis[platz] = item
+		if typeof(id) == "string" then
+			local item = Inventar.finden(liste, id)
+			if item then
+				ergebnis[platz] = item
+			end
 		end
 	end
 	return ergebnis

@@ -2,7 +2,7 @@
 -- Läuft auf dem Gerät des Spielers und baut:
 --   * NACHRICHTEN in der Mitte als Banner ("Kontrollpunkt erreicht", "Gebiet geschafft!" …)
 --   * ein großes goldenes Jubel-Banner mit Ton, wenn man ein Upgrade kauft
---   * die MENÜLEISTE unten in der Mitte (nur Lobby; die anderen Skripte legen dort ihre Knöpfe hinein)
+--   * das MENÜ links unten neben den Tränken (die anderen Skripte legen dort ihre Knöpfe hinein)
 --   * Esc schließt alle Fenster
 -- Händler, Zielanzeige und Boss-Balken liegen jetzt in Haendler.client.luau und Hud.client.luau.
 
@@ -137,51 +137,41 @@ spieler:GetAttributeChangedSignal("Freigeschaltet"):Connect(function()
 end)
 
 ---------------------------------------------------------------------
--- MENÜLEISTE unten in der Mitte (nur in der Lobby). Andere Skripte (Händler, Inventar,
--- Fertigkeiten, Passivbaum, Klassenwahl) legen hier ihre Knöpfe hinein: Sie suchen den
--- Rahmen "Menue" (siehe UiStil.menueKnopf).
--- Aufbau: "MenueLeiste" ist die verzierte Metallleiste, darin liegt "Menue" mit den Knöpfen.
--- (Getrennt, weil das UIListLayout sonst auch die Zier-Rahmen als Knöpfe einsortieren würde.)
+-- MENÜ links unten auf dem Metallarm neben den Tränken (die Mitte unten bleibt frei).
+-- Andere Skripte (Händler, Inventar, Fertigkeiten, Passivbaum, Klassenwahl, Weltkarte)
+-- legen hier ihre Knöpfe hinein: Sie suchen den Rahmen "Menue" (siehe UiStil.menueKnopf).
+-- Aufbau: "MenueLeiste" ist die verzierte Platte, darin liegt "Menue" mit den Knöpfen
+-- (3 Spalten, 2 Reihen). Getrennt, weil das Raster sonst auch die Zier-Rahmen einsortieren würde.
+-- Die Platte hängt in der Gruppe "Links" der Kugel-Anzeige und schrumpft mit ihr.
 ---------------------------------------------------------------------
+local linkeGruppe = spieler.PlayerGui:WaitForChild("Kugeln"):WaitForChild("Links")
+local MENUE_SPALTEN, KNOPF_B, KNOPF_H, LUECKE = 3, 94, 30, 4
+
 local leiste = Instance.new("Frame")
 leiste.Name = "MenueLeiste"
-leiste.AnchorPoint = Vector2.new(0.5, 1)
-leiste.Position = UDim2.new(0.5, 0, 1, -36)
-leiste.Size = UDim2.fromOffset(200, 64)
+leiste.AnchorPoint = Vector2.new(0, 1)
+leiste.Position = UDim2.new(0, linkeGruppe:GetAttribute("MenueX") or 322, 1, -16)
+leiste.Size = UDim2.fromOffset(MENUE_SPALTEN * KNOPF_B + (MENUE_SPALTEN - 1) * LUECKE + 16, 2 * KNOPF_H + LUECKE + 18)
 leiste.BackgroundColor3 = UiStil.Farben.Eisen
 leiste.BackgroundTransparency = 0.05
-leiste.Parent = gui
-UiStil.ecken(leiste, 6)
+leiste.Parent = linkeGruppe
+UiStil.ecken(leiste, 5)
 UiStil.verzieren(leiste)
-local leisteSkala = UiStil.hudSkala(leiste)
 
 local menue = Instance.new("Frame")
 menue.Name = "Menue"
-menue.Size = UDim2.fromScale(1, 1)
+menue.Position = UDim2.fromOffset(8, 9)
+menue.Size = UDim2.new(1, -16, 1, -18)
 menue.BackgroundTransparency = 1
 menue.Parent = leiste
-local menueListe = Instance.new("UIListLayout")
-menueListe.FillDirection = Enum.FillDirection.Horizontal
-menueListe.HorizontalAlignment = Enum.HorizontalAlignment.Center
-menueListe.VerticalAlignment = Enum.VerticalAlignment.Center
-menueListe.Padding = UDim.new(0, 8)
-menueListe.SortOrder = Enum.SortOrder.LayoutOrder
-menueListe.Parent = menue
-
--- Die Leiste wächst mit, wenn Knöpfe dazukommen
--- (AbsoluteContentSize ist schon verkleinert, deshalb durch die HUD-Skala teilen)
-local function leisteAnpassen()
-	local breite = menueListe.AbsoluteContentSize.X / math.max(0.01, leisteSkala.Scale)
-	leiste.Size = UDim2.fromOffset(math.max(200, breite + 40), 64)
-end
-menueListe:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(leisteAnpassen)
-leisteAnpassen()
-
-local function menueZeigen()
-	leiste.Visible = not spieler:GetAttribute("ImLevel")
-end
-spieler:GetAttributeChangedSignal("ImLevel"):Connect(menueZeigen)
-menueZeigen()
+local menueRaster = Instance.new("UIGridLayout")
+menueRaster.CellSize = UDim2.fromOffset(KNOPF_B, KNOPF_H)
+menueRaster.CellPadding = UDim2.fromOffset(LUECKE, LUECKE)
+menueRaster.FillDirectionMaxCells = MENUE_SPALTEN
+menueRaster.HorizontalAlignment = Enum.HorizontalAlignment.Left
+menueRaster.VerticalAlignment = Enum.VerticalAlignment.Bottom
+menueRaster.SortOrder = Enum.SortOrder.LayoutOrder
+menueRaster.Parent = menue
 
 ---------------------------------------------------------------------
 -- ESC schließt alle offenen Fenster (Inventar, Passivbaum, Truhe …)
