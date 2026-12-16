@@ -141,6 +141,27 @@ Wieder gilt: **eigene Ausgestaltung**, nichts aus einem anderen Spiel übernomme
 **Steuerung:** Linksklick = Schwert (Combo) · Rechtsklick oder F = Glutgeschoss · Q = Wirbelschlag · E = Ausweichrolle ·
 R = Heiltrank · I = Inventar · P = Passivbaum (beides in der Lobby) · Esc schließt Fenster.
 
+### Dritter Ausbau (Blöcke K–R, geplant 16.12.)
+
+Grundlage ist Mareks Design-Vorlage `ideen/vorlage-arpg-prompt.md`. Wir nehmen daraus Spielgefühl, Look,
+HUD-Aufbau, Gegner-Seltenheiten, Loot-Aufbau, Technikregeln und Reihenfolge, bauen aber **eigene Varianten**:
+eigene Namen, Klassen, Bosse und Gebiete, kein Nachbau von Sockel-Verlinkung oder einer Orb-Liste.
+**Abweichung von der Vorlage:** Die Kamera bleibt über der Schulter (Mareks Entscheidung), keine feste Schrägansicht.
+
+| Block | Inhalt | Status |
+|---|---|---|
+| K | **Elemente & Zustände:** Schaden ist Körper, Glut, Frost oder Sturm. Glut setzt in Brand (Schaden über Zeit), Frost verlangsamt und friert bei vollem Balken ein, Sturm lässt Ziele mehr Schaden nehmen. Wucht-Balken: volle Leiste = Monster kurz betäubt, eingefrorene oder betäubte Ziele nehmen Bonusschaden. Widerstände pro Element (max. 75 %). | geplant |
+| L | **Schutzschild & Tränke:** Schutzschild als zweite Leiste über der Lebenskugel, lädt nach 3 s ohne Treffer wieder auf. Lebenstrank und Manatrank, beide laden durch Kills. Rolle auch auf Leertaste, kürzere Unverwundbarkeit, dafür ohne Abklingzeit, nur kurze Erholung. | geplant |
+| M | **Eigenes Skill-System „Runensteine“:** Skills droppen als Runensteine und werden frei auf 6 Plätze gelegt (Linksklick, Rechtsklick, Q, E, R, F). Jeder Skill steigt durch Benutzung bis Stufe 10 und schaltet dabei 2 Verstärkungsplätze frei. Verstärkungen sind eigene Drops (z. B. Mehrfachgeschoss, Größerer Radius, Glutfunke, Schnelle Hand), jede pro Charakter nur einmal. Neue Skills: Frostwelle, Sturmlanze, Erdstoß, Klingenwand. | geplant |
+| N | **Attribute & größerer Baum:** Kraft, Gewandtheit, Geist (Leben, Tempo/Krit, Mana/Schutzschild). Baum wächst auf ~200 Knoten mit Attribut-Knoten, großen Kernknoten und 4 Regelknoten (z. B. „Blutpreis: Skills kosten Leben statt Mana“). Zoomen und Verschieben, goldene Linien. Vierte Klasse als Mischklasse. | geplant |
+| O | **Gegner & Bosse:** Packs mit Rollen (Stürmer, Fernkämpfer mit Geschossen, Rufer der Verstärkung holt), Seltenheit weiß/blau/gelb mit Namensgenerator, rote Bodenmarkierungen vor starken Angriffen. Bosse mit 2–3 Phasen, Arena schließt sich, Schadensfenster nach großen Angriffen. | geplant |
+| P | **Mehr Ausrüstung & Handwerk:** Plätze Handschuhe, Stiefel, Gürtel, Amulett, 2. Ring. Eigenschaften als Vorsilben/Nachsilben mit Stufen nach Gebietsstufe. Eigene Handwerks-Materialien (z. B. Glutsplitter = Eigenschaft neu würfeln, Sternstaub = Eigenschaft hinzufügen), Zerlegen am Amboss, Truhe in der Lobby. Tooltips im neuen Stil. | geplant |
+| Q | **Welt & Look:** Lobby wird Lagerstadt, Gebiete als größere Wege statt runder Arenen (Felder, Moor-Friedhof, Höhle, Glutfeste), Kontrollpunkte, Spielerlicht, Nebel, Vignette, Licht auf Geschossen, Bodenzustände (brennender Boden, Eis). Sounds je Schadensart, Loot-Klang. | geplant |
+| R | **Feinschliff Kampf & HUD:** Trefferstopp bei schweren Treffern, Monster zucken und zerfallen je nach Element, Skill-Leiste mit 6 Plätzen und Abklinguhr, Leiste des anvisierten Gegners oben mittig, Gebietsname oben rechts, Buff-Symbole oben links. | geplant |
+
+Reihenfolge: K → L → M → N → O → P → Q → R. Später (nicht in diesem Ausbau): Endgame-Weltkarte mit
+Kartensteinen, Gruppenspiel, Handel, Handy-Steuerung.
+
 ## Später-Liste (bewusst noch nicht)
 
 - Mehr Level (Wüste, Eis …) mit eigenem Aussehen
