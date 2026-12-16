@@ -1,60 +1,131 @@
 -- Items.luau
--- Beschreibt alle Gegenstände (Items): welche Arten es gibt, welche zufälligen
--- Eigenschaften ("Modifikatoren") sie haben können und wie man sie als Text anzeigt.
+-- Beschreibt alle Gegenstände (Items): Ausrüstungsplätze, Grundtypen, zufällige
+-- Eigenschaften ("Modifikatoren") und Handwerks-Materialien. Dazu Texte für die Anzeige.
 -- Liegt in ReplicatedStorage, weil Server (Erzeugen) und Gerät (Anzeigen) es brauchen.
+-- Das Würfeln selbst macht nur der Server (ServerScriptService/ItemWuerfel.luau).
 --
 -- Ein Item sieht so aus:
---   { Id = "a1b2c3d4", Name = "Sturmgeschmiedete Klinge", Typ = "Waffe", Seltenheit = 3,
---     Grund = 9, Mods = { { A = "Leben", W = 25 }, { A = "Krit", W = 4 } } }
--- "Grund" ist der Grundwert: Schaden bei Waffen, Rüstung bei Helm und Brustpanzer.
+--   { Id = "a1b2c3d4", Name = "Grabes Krone", Typ = "Helm", Basis = "Runenreif",
+--     Seltenheit = 3, Stufe = 2, Qualitaet = 5,
+--     Grund = 24, GrundArt = "Schild",
+--     Mods = { { A = "Leben", W = 25, T = 2, P = true }, { A = "ResGlut", W = 18, T = 1 } } }
+--   Grund/GrundArt = Grundwert des Grundtyps (Schaden, Rüstung, Ausweichen, Schutzschild, Leben)
+--   Mods: A = Art, W = Wert, T = Stufe der Eigenschaft (1–3), P = true bei Vorsilben (Präfix)
 
 local Items = {}
 
--- Ausrüstungsplätze (die Reihenfolge ist auch die Anzeige-Reihenfolge)
-Items.Plaetze = { "Waffe", "Helm", "Ruestung", "Ring" }
+-- Ausrüstungsplätze (Reihenfolge = Anzeige-Reihenfolge)
+Items.Plaetze = { "Waffe", "Helm", "Ruestung", "Handschuhe", "Stiefel", "Guertel", "Amulett", "Ring1", "Ring2" }
+Items.PlatzNamen = {
+	Waffe = "Waffe", Helm = "Helm", Ruestung = "Brustpanzer", Handschuhe = "Handschuhe", Stiefel = "Stiefel",
+	Guertel = "Gürtel", Amulett = "Amulett", Ring1 = "Ring (links)", Ring2 = "Ring (rechts)", Ring = "Ring",
+}
+-- Item-Arten (ein Ring passt auf zwei Plätze)
+Items.Arten = { "Waffe", "Helm", "Ruestung", "Handschuhe", "Stiefel", "Guertel", "Amulett", "Ring" }
 
--- Anzeigenamen der Plätze
-Items.PlatzNamen = { Waffe = "Waffe", Helm = "Helm", Ruestung = "Brustpanzer", Ring = "Ring" }
+-- Auf welche Plätze passt eine Item-Art?
+function Items.plaetzeFuer(typ)
+	if typ == "Ring" then
+		return { "Ring1", "Ring2" }
+	end
+	return { typ }
+end
 
--- Grundnamen je Item-Art
-Items.Grundnamen = {
-	Waffe = { "Klinge", "Schwert", "Säbel", "Breitschwert", "Langschwert" },
-	Helm = { "Haube", "Helm", "Kappe", "Visier" },
-	Ruestung = { "Kettenhemd", "Harnisch", "Wams", "Plattenrock" },
-	Ring = { "Ring", "Reif", "Siegel" },
+-- GRUNDTYPEN: Name, Art des Grundwerts und Spanne in Gebiet 1.
+-- Rüstung (Kraft), Ausweichen in % (Gewandtheit), Schutzschild (Geist).
+Items.Basen = {
+	Waffe = {
+		{ "Breitschwert", "Schaden", 4, 8 }, { "Langschwert", "Schaden", 3, 9 },
+		{ "Säbel", "Schaden", 3, 7 }, { "Henkersklinge", "Schaden", 5, 9 },
+	},
+	Helm = { { "Eisenhelm", "Ruestung", 8, 16 }, { "Lederkapuze", "Ausweichen", 2, 4 }, { "Runenreif", "Schild", 10, 20 } },
+	Ruestung = { { "Plattenharnisch", "Ruestung", 18, 34 }, { "Schattenwams", "Ausweichen", 4, 8 }, { "Gelehrtenrobe", "Schild", 22, 40 } },
+	Handschuhe = { { "Panzerhandschuhe", "Ruestung", 5, 10 }, { "Lederhandschuhe", "Ausweichen", 1, 3 }, { "Seidenhandschuhe", "Schild", 6, 12 } },
+	Stiefel = { { "Eisenstiefel", "Ruestung", 5, 10 }, { "Wildlederstiefel", "Ausweichen", 1, 3 }, { "Runensandalen", "Schild", 6, 12 } },
+	Guertel = { { "Ledergürtel", "Leben", 10, 20 }, { "Kettengürtel", "Ruestung", 6, 12 } },
+	Amulett = { { "Knochenamulett", "Krit", 2, 4 }, { "Bernsteinamulett", "Leben", 8, 16 }, { "Jadeamulett", "Mana", 8, 16 } },
+	Ring = { { "Eisenring", "Schaden", 1, 3 }, { "Goldring", "Mana", 5, 10 }, { "Saphirring", "ResFrost", 6, 12 } },
 }
 
--- Grundwert je Item-Art (in Level 1, wird mit dem Level stärker)
-Items.Grundwert = {
-	Waffe = { 3, 7 }, -- Schaden
-	Helm = { 6, 14 }, -- Rüstung
-	Ruestung = { 14, 30 }, -- Rüstung
-	Ring = { 0, 0 },
-}
+-- MODIFIKATOREN
+-- Text = Anzeige (%d = Zahl), Min/Max = Wert in Gebiet 1 auf Stufe 1, Arten = wo er vorkommt,
+-- P = Vorsilbe (Präfix, eher Schaden und Leben), sonst Nachsilbe (Suffix, eher Widerstände und Tempo).
+-- Ein Item hat höchstens 3 Vorsilben und 3 Nachsilben.
+local SCHMUCK = { "Ring", "Amulett" }
+local function mit(liste, ...)
+	local neu = table.clone(liste)
+	for _, x in { ... } do
+		table.insert(neu, x)
+	end
+	return neu
+end
+local RUESTUNGEN = { "Helm", "Ruestung", "Handschuhe", "Stiefel", "Guertel" }
 
--- Alle möglichen Modifikatoren.
--- Text = so wird er angezeigt (%d = Zahl), Min/Max = Wert in Level 1,
--- Arten = auf welchen Items er vorkommen kann.
 Items.Mods = {
-	Schaden = { Text = "+%d Schaden", Min = 2, Max = 6, Arten = { "Waffe", "Ring" } },
-	SchadenProzent = { Text = "+%d %% Schaden", Min = 5, Max = 15, Arten = { "Waffe", "Ring", "Helm" } },
-	Angriffstempo = { Text = "+%d %% Angriffstempo", Min = 4, Max = 12, Arten = { "Waffe", "Ring" } },
-	Krit = { Text = "+%d %% kritische Trefferchance", Min = 2, Max = 6, Arten = { "Waffe", "Helm", "Ring" } },
-	Lebensraub = { Text = "%d %% des Schadens als Leben zurück", Min = 1, Max = 3, Arten = { "Waffe", "Ring" } },
-	Leben = { Text = "+%d Leben", Min = 10, Max = 30, Arten = { "Helm", "Ruestung", "Ring" } },
-	Mana = { Text = "+%d Mana", Min = 8, Max = 20, Arten = { "Helm", "Ring" } },
-	ManaReg = { Text = "+%d Mana pro Sekunde", Min = 1, Max = 3, Arten = { "Helm", "Ring" } },
-	Ruestung = { Text = "+%d Rüstung", Min = 8, Max = 25, Arten = { "Helm", "Ruestung" } },
-	Tempo = { Text = "+%d %% Laufgeschwindigkeit", Min = 3, Max = 8, Arten = { "Ruestung", "Ring" } },
+	-- Vorsilben
+	Schaden = { Text = "+%d Körperschaden", Min = 2, Max = 6, P = true, Arten = mit(SCHMUCK, "Waffe", "Handschuhe") },
+	SchadenProzent = { Text = "%d %% erhöhter Schaden", Min = 6, Max = 14, P = true, Arten = mit(SCHMUCK, "Waffe") },
+	GlutSchaden = { Text = "+%d Glutschaden", Min = 2, Max = 6, P = true, Arten = mit(SCHMUCK, "Waffe", "Handschuhe") },
+	FrostSchaden = { Text = "+%d Frostschaden", Min = 2, Max = 6, P = true, Arten = mit(SCHMUCK, "Waffe", "Handschuhe") },
+	SturmSchaden = { Text = "+%d Sturmschaden", Min = 1, Max = 7, P = true, Arten = mit(SCHMUCK, "Waffe", "Handschuhe") },
+	Leben = { Text = "+%d Leben", Min = 10, Max = 25, P = true, Arten = mit(RUESTUNGEN, "Ring", "Amulett") },
+	Schild = { Text = "+%d Schutzschild", Min = 8, Max = 20, P = true, Arten = { "Helm", "Ruestung", "Handschuhe", "Stiefel", "Amulett" } },
+	Ruestung = { Text = "+%d Rüstung", Min = 8, Max = 22, P = true, Arten = { "Helm", "Ruestung", "Handschuhe", "Stiefel", "Guertel" } },
+	Ausweichen = { Text = "+%d %% Ausweichen", Min = 2, Max = 5, P = true, Arten = { "Helm", "Ruestung", "Handschuhe", "Stiefel" } },
+	-- Nachsilben
+	Angriffstempo = { Text = "+%d %% Angriffstempo", Min = 4, Max = 10, Arten = { "Waffe", "Handschuhe", "Ring" } },
+	Krit = { Text = "+%d %% kritische Trefferchance", Min = 2, Max = 5, Arten = { "Waffe", "Helm", "Ring", "Amulett" } },
+	KritBonus = { Text = "+%d %% kritischer Bonusschaden", Min = 10, Max = 25, Arten = { "Waffe", "Amulett" } },
+	Lebensraub = { Text = "%d %% des Schadens als Leben zurück", Min = 1, Max = 2, Arten = { "Waffe", "Ring", "Handschuhe" } },
+	Mana = { Text = "+%d Mana", Min = 8, Max = 20, Arten = { "Helm", "Ring", "Amulett" } },
+	ManaReg = { Text = "+%d Mana pro Sekunde", Min = 1, Max = 3, Arten = { "Helm", "Ring", "Amulett" } },
+	Tempo = { Text = "+%d %% Laufgeschwindigkeit", Min = 4, Max = 10, Arten = { "Stiefel" } },
+	ResGlut = { Text = "+%d %% Glut-Widerstand", Min = 8, Max = 18, Arten = mit(RUESTUNGEN, "Ring", "Amulett") },
+	ResFrost = { Text = "+%d %% Frost-Widerstand", Min = 8, Max = 18, Arten = mit(RUESTUNGEN, "Ring", "Amulett") },
+	ResSturm = { Text = "+%d %% Sturm-Widerstand", Min = 8, Max = 18, Arten = mit(RUESTUNGEN, "Ring", "Amulett") },
+	Kraft = { Text = "+%d Kraft", Min = 4, Max = 10, Arten = { "Helm", "Ruestung", "Guertel", "Ring", "Amulett" } },
+	Gewandtheit = { Text = "+%d Gewandtheit", Min = 4, Max = 10, Arten = { "Handschuhe", "Stiefel", "Ring", "Amulett" } },
+	Geist = { Text = "+%d Geist", Min = 4, Max = 10, Arten = { "Helm", "Ring", "Amulett" } },
+	GlutProzent = { Text = "%d %% erhöhter Glutschaden", Min = 8, Max = 16, Arten = { "Waffe", "Amulett", "Ring" } },
+	FrostProzent = { Text = "%d %% erhöhter Frostschaden", Min = 8, Max = 16, Arten = { "Waffe", "Amulett", "Ring" } },
+	SturmProzent = { Text = "%d %% erhöhter Sturmschaden", Min = 8, Max = 16, Arten = { "Waffe", "Amulett", "Ring" } },
+	-- Nur im Passivbaum oder bei Klassen (kommen nicht auf Items)
+	FlaecheProzent = { Text = "%d %% erhöhter Flächenschaden", Min = 0, Max = 0, Arten = {} },
+	GeschossProzent = { Text = "%d %% erhöhter Geschossschaden", Min = 0, Max = 0, Arten = {} },
+	NahkampfProzent = { Text = "%d %% erhöhter Nahkampfschaden", Min = 0, Max = 0, Arten = {} },
+	KoerperProzent = { Text = "%d %% erhöhter Körperschaden", Min = 0, Max = 0, Arten = {} },
+	Brandchance = { Text = "+%d %% Chance, Gegner in Brand zu setzen", Min = 0, Max = 0, Arten = {} },
+	Schockchance = { Text = "+%d %% Chance, Gegner zu schocken", Min = 0, Max = 0, Arten = {} },
+	WuchtProzent = { Text = "%d %% mehr Wucht", Min = 0, Max = 0, Arten = {} },
+	SchildLaden = { Text = "Schutzschild lädt %d %% schneller", Min = 0, Max = 0, Arten = {} },
+	LebenReg = { Text = "+%d Leben pro Sekunde", Min = 0, Max = 0, Arten = {} },
 }
 
 -- Wie viele Modifikatoren hat ein Item je Seltenheit? (Min, Max)
 Items.ModAnzahl = {
 	{ 0, 0 }, -- Gewöhnlich
-	{ 1, 2 }, -- Magisch
-	{ 3, 4 }, -- Selten
-	{ 4, 5 }, -- Legendär (dazu höhere Werte)
+	{ 1, 2 }, -- Magisch (höchstens 1 Vorsilbe und 1 Nachsilbe)
+	{ 3, 5 }, -- Selten
+	{ 5, 6 }, -- Legendär (dazu höhere Werte)
 }
+Items.MaxVorsilben = { 0, 1, 3, 3 }
+Items.MaxNachsilben = { 0, 1, 3, 3 }
+Items.MaxQualitaet = 20
+
+-- HANDWERKS-MATERIALIEN (eigene Erfindung). Verwendet am Amboss in der Lobby.
+Items.Materialien = {
+	Funkenstaub = { Name = "Funkenstaub", Farbe = Color3.fromRGB(255, 200, 90),
+		Text = "Hebt die Seltenheit um eine Stufe (Gewöhnlich → Magisch → Selten) und fügt Eigenschaften hinzu." },
+	Wandelsand = { Name = "Wandelsand", Farbe = Color3.fromRGB(200, 170, 120),
+		Text = "Würfelt alle Eigenschaften eines magischen oder seltenen Items neu." },
+	Runenkern = { Name = "Runenkern", Farbe = Color3.fromRGB(150, 110, 255),
+		Text = "Ersetzt die schwächste Eigenschaft durch eine neue, zufällige." },
+	Haerteoel = { Name = "Härteöl", Farbe = Color3.fromRGB(160, 200, 220),
+		Text = "+5 % Qualität (verstärkt den Grundwert, höchstens 20 %)." },
+}
+Items.MaterialReihenfolge = { "Funkenstaub", "Wandelsand", "Runenkern", "Haerteoel" }
+-- Was der Händler verlangt (Gold)
+Items.MaterialPreise = { Funkenstaub = 25, Wandelsand = 40, Runenkern = 60, Haerteoel = 15 }
 
 -- Text für einen Modifikator, z. B. "+25 Leben"
 function Items.modText(mod)
@@ -65,19 +136,42 @@ function Items.modText(mod)
 	return string.format(def.Text, mod.W)
 end
 
--- Text für den Grundwert, z. B. "12 Schaden" oder "20 Rüstung"
-function Items.grundText(item)
-	if item.Typ == "Waffe" then
-		return item.Grund .. " Schaden"
-	elseif item.Typ == "Helm" or item.Typ == "Ruestung" then
-		return item.Grund .. " Rüstung"
+local GRUND_TEXTE = {
+	Schaden = "%d Körperschaden", Ruestung = "%d Rüstung", Ausweichen = "%d %% Ausweichen",
+	Schild = "%d Schutzschild", Leben = "+%d Leben", Mana = "+%d Mana", Krit = "+%d %% kritische Trefferchance",
+	ResFrost = "+%d %% Frost-Widerstand",
+}
+
+-- Grundwert mit Qualität
+function Items.grundWert(item)
+	return math.floor((item.Grund or 0) * (1 + (item.Qualitaet or 0) / 100))
+end
+
+-- Art des Grundwerts (alte Items kennen das Feld noch nicht)
+function Items.grundArt(item)
+	if item.GrundArt then
+		return item.GrundArt
 	end
-	return ""
+	if item.Typ == "Waffe" then
+		return "Schaden"
+	elseif item.Typ == "Ring" then
+		return nil
+	end
+	return "Ruestung"
+end
+
+-- Text für den Grundwert, z. B. "12 Körperschaden" oder "20 Rüstung"
+function Items.grundText(item)
+	local art = Items.grundArt(item)
+	if not art or (item.Grund or 0) <= 0 then
+		return ""
+	end
+	return string.format(GRUND_TEXTE[art] or ("%d " .. art), Items.grundWert(item))
 end
 
 -- Verkaufswert in Gold
 function Items.wert(item)
-	return 3 + (item.Grund or 0) + #(item.Mods or {}) * 4 * (item.Seltenheit or 1)
+	return 3 + (item.Grund or 0) + #(item.Mods or {}) * 4 * (item.Seltenheit or 1) + (item.Stufe or 1) * 2
 end
 
 return Items

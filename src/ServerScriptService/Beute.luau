@@ -1,112 +1,38 @@
 -- Beute.luau (ModuleScript)
--- Erzeugt Items (Waffe, Helm, Brustpanzer, Ring) mit zufälliger Seltenheit und
--- zufälligen Eigenschaften, legt sie leuchtend auf den Boden und steckt sie ins
--- Inventar, wenn der Spieler darüber läuft.
+-- Alles, was Monster fallen lassen:
+--   * Items (Waffe, Rüstungsteile, Schmuck) mit Seltenheit und zufälligen Eigenschaften
+--   * Runensteine (neue Skills) und Verstärkungen
+--   * Handwerks-Materialien und Gold
+-- Beute springt in einem kleinen Bogen aus dem Monster und bleibt mit einem farbigen
+-- Namensschild liegen. Wertvolles bekommt eine Lichtsäule. Aufheben: drüberlaufen.
+-- Nur der Spieler, dem die Beute gehört, kann sie aufheben.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local HttpService = game:GetService("HttpService")
+local TweenService = game:GetService("TweenService")
 
 local Einstellungen = require(ReplicatedStorage.Einstellungen)
 local Inventar = require(ReplicatedStorage.Inventar)
 local Items = require(ReplicatedStorage.Items)
+local Skills = require(ReplicatedStorage.Skills)
+local ItemWuerfel = require(script.Parent.ItemWuerfel)
+local Charakter = require(script.Parent.Charakter)
 local nachricht = ReplicatedStorage.Remotes.Nachricht
 
 local Beute = {}
 
--- Ordner für alle Beute am Boden
 local ordner = Instance.new("Folder")
 ordner.Name = "Beute"
 ordner.Parent = workspace
 
--- Wörter für zufällige Namen
-local BEIWOERTER = {
-	{ "Rostige(r)", "Alte(r)", "Schlichte(r)", "Grobe(r)" }, -- Gewöhnlich
-	{ "Geschärfte(r)", "Schwere(r)", "Funkelnde(r)", "Kalte(r)" }, -- Magisch
-}
--- Seltene und legendäre Items bekommen zusammengesetzte Namen wie "Glutzorn-Helm"
-local NAME_ANFANG = { "Asche", "Sturm", "Blut", "Dorn", "Nacht", "Eis", "Glut", "Grab", "Knochen", "Mond" }
-local NAME_ENDE = { "wacht", "biss", "ruf", "schwur", "sang", "fall", "zorn", "herz", "fluch", "dorn" }
-local LEGENDAER_ZUSATZ = { "der Verdammten", "des Weltenendes", "der Dämmerung", "der Seelen" }
-
 local zufall = Random.new()
 
--- Würfelt eine Seltenheit aus (nach den Chancen in den Einstellungen)
-local function seltenheitWuerfeln()
-	local summe = 0
-	for _, s in Einstellungen.Seltenheiten do
-		summe += s.Chance
-	end
-	local wurf = zufall:NextNumber(0, summe)
-	for nummer, s in Einstellungen.Seltenheiten do
-		wurf -= s.Chance
-		if wurf <= 0 then
-			return nummer
-		end
-	end
-	return 1
-end
-
-local function auswahl(liste)
-	return liste[zufall:NextInteger(1, #liste)]
-end
-
--- Erzeugt einen Namen passend zu Seltenheit und Item-Art
-local function nameErzeugen(seltenheit, typ)
-	local grund = auswahl(Items.Grundnamen[typ])
-	if seltenheit <= 2 then
-		-- "(r)" entfernen: einfache Lösung für die deutsche Grammatik
-		local beiwort = string.gsub(auswahl(BEIWOERTER[seltenheit]), "%(r%)", "")
-		return beiwort .. " " .. grund
-	end
-	local name = auswahl(NAME_ANFANG) .. auswahl(NAME_ENDE) .. "-" .. grund
-	if seltenheit == 4 then
-		name ..= " " .. auswahl(LEGENDAER_ZUSATZ)
-	end
-	return name
-end
-
--- Erzeugt ein neues Item mit zufälliger Art, Seltenheit und zufälligen Eigenschaften.
--- levelNummer macht Items aus späteren Leveln stärker.
--- mindestSeltenheit (optional): z. B. 3 = mindestens "Selten" (für Bosse)
-function Beute.itemErzeugen(levelNummer, mindestSeltenheit)
-	local seltenheit = math.max(seltenheitWuerfeln(), mindestSeltenheit or 1)
-	local typ = auswahl(Items.Plaetze)
-	local faktor = 1 + (levelNummer - 1) * Einstellungen.BeuteBonusProLevel
-	local legendaer = if seltenheit == 4 then 1.3 else 1
-
-	-- Grundwert (Schaden oder Rüstung)
-	local grenzen = Items.Grundwert[typ]
-	local grund = math.floor(zufall:NextInteger(grenzen[1], grenzen[2]) * faktor * (1 + (seltenheit - 1) * 0.15))
-
-	-- Zufällige Modifikatoren, die zu dieser Item-Art passen (jeder höchstens einmal)
-	local moeglich = {}
-	for art, def in Items.Mods do
-		if table.find(def.Arten, typ) then
-			table.insert(moeglich, art)
-		end
-	end
-	local anzahl = zufall:NextInteger(Items.ModAnzahl[seltenheit][1], Items.ModAnzahl[seltenheit][2])
-	local mods = {}
-	for _ = 1, math.min(anzahl, #moeglich) do
-		local art = table.remove(moeglich, zufall:NextInteger(1, #moeglich))
-		local def = Items.Mods[art]
-		local wert = math.max(1, math.floor(zufall:NextInteger(def.Min, def.Max) * faktor * legendaer))
-		table.insert(mods, { A = art, W = wert })
-	end
-
-	return {
-		Id = string.sub(HttpService:GenerateGUID(false), 2, 9), -- zufällige Kennung
-		Name = nameErzeugen(seltenheit, typ),
-		Typ = typ,
-		Seltenheit = seltenheit,
-		Grund = grund,
-		Mods = mods,
-	}
-end
+local FARBE_RUNE = Color3.fromRGB(90, 220, 200)
+local FARBE_VERST = Color3.fromRGB(120, 230, 170)
+local FARBE_GOLD = Color3.fromRGB(255, 210, 80)
 
 -- Steckt ein Item ins Inventar. Gibt false zurück, wenn es voll ist.
--- Ist der passende Ausrüstungsplatz noch leer, wird es gleich angelegt.
+-- Ist ein passender Ausrüstungsplatz noch leer, wird es gleich angelegt.
 function Beute.insInventar(player, item)
 	local liste = Inventar.lesen(player)
 	if #liste >= Einstellungen.InventarPlaetze then
@@ -115,121 +41,282 @@ function Beute.insInventar(player, item)
 	table.insert(liste, item)
 	Inventar.schreiben(player, liste)
 	local ids = Inventar.ausruestungIds(player)
-	if not ids[item.Typ] then
-		ids[item.Typ] = item.Id
-		Inventar.ausruestungSchreiben(player, ids)
+	for _, platz in Items.plaetzeFuer(item.Typ) do
+		if not ids[platz] then
+			ids[platz] = item.Id
+			Inventar.ausruestungSchreiben(player, ids)
+			break
+		end
 	end
 	return true
 end
 
--- Legt ein Item leuchtend an diese Stelle. Nur "besitzer" kann es aufheben.
-function Beute.fallenLassen(position, levelNummer, besitzer, mindestSeltenheit)
-	if not besitzer then
-		return
-	end
-	local waffe = Beute.itemErzeugen(levelNummer, mindestSeltenheit)
-	local s = Einstellungen.Seltenheiten[waffe.Seltenheit]
-
+-- Baut das Aussehen eines Drops und lässt ihn in einem Bogen auf den Boden springen.
+-- art: "Item", "Rune", "Verst", "Material", "Gold". Gibt die Aufhebe-Zone zurück.
+local function dropBauen(position, art, name, farbe, wichtig, form)
 	local modell = Instance.new("Model")
-	modell.Name = "Beute_" .. waffe.Name
+	modell.Name = "Beute_" .. name
+	modell:SetAttribute("Wichtig", wichtig) -- unwichtige Namen zeigt das Gerät nur mit gedrückter Alt-Taste
 
-	-- Unsichtbare Kiste zum Aufheben (größer als die Waffe, damit man sie leicht trifft)
+	local ziel = position + Vector3.new(zufall:NextNumber(-3, 3), 0, zufall:NextNumber(-3, 3))
 	local zone = Instance.new("Part")
 	zone.Name = "Zone"
-	zone.Size = Vector3.new(4, 4, 4)
-	zone.Position = position + Vector3.new(0, 2, 0)
+	zone.Size = if art == "Gold" then Vector3.new(6, 4, 6) else Vector3.new(3.5, 4, 3.5)
+	zone.Position = ziel + Vector3.new(0, 2, 0)
 	zone.Anchored = true
 	zone.CanCollide = false
+	zone.CanQuery = false
 	zone.Transparency = 1
-	zone.CanQuery = false -- Geschosse fliegen hindurch
 	zone.Parent = modell
 
-	-- Das sichtbare Item (schwebt und dreht sich, siehe Beute.client.luau).
-	-- Form je nach Art: Waffe lang, Helm rund, Brustpanzer breit, Ring klein.
-	local formen = {
-		Waffe = { Enum.PartType.Block, Vector3.new(0.3, 2.5, 0.6) },
-		Helm = { Enum.PartType.Ball, Vector3.new(1.2, 1.2, 1.2) },
-		Ruestung = { Enum.PartType.Block, Vector3.new(1.6, 1.8, 0.6) },
-		Ring = { Enum.PartType.Cylinder, Vector3.new(0.3, 0.9, 0.9) },
-	}
-	local form = formen[waffe.Typ] or formen.Waffe
 	local aussehen = Instance.new("Part")
 	aussehen.Name = "Aussehen"
 	aussehen.Shape = form[1]
 	aussehen.Size = form[2]
-	aussehen.CFrame = CFrame.new(zone.Position) * CFrame.Angles(0, 0, math.rad(30))
 	aussehen.Anchored = true
 	aussehen.CanCollide = false
 	aussehen.CanQuery = false
-	aussehen.Color = s.Farbe
+	aussehen.CanTouch = false
+	aussehen.Color = farbe
 	aussehen.Material = Enum.Material.Neon
+	aussehen.CFrame = CFrame.new(position + Vector3.new(0, 2, 0))
 	aussehen.Parent = modell
-	aussehen:AddTag("Beute") -- für die Schwebe-Animation
 
 	local licht = Instance.new("PointLight")
-	licht.Color = s.Farbe
-	licht.Range = 10
-	licht.Brightness = 1 + waffe.Seltenheit
+	licht.Color = farbe
+	licht.Range = if wichtig then 10 else 5
+	licht.Brightness = if wichtig then 2 else 0.8
 	licht.Parent = aussehen
 
-	-- Ab "Selten": eine Lichtsäule, die man von weitem sieht
-	if waffe.Seltenheit >= 3 then
+	-- Lichtsäule für wertvolle Beute (sieht man von weitem)
+	if wichtig == "sehr" then
 		local saeule = Instance.new("Part")
 		saeule.Name = "Lichtsaeule"
 		saeule.Size = Vector3.new(0.4, 30, 0.4)
-		saeule.Position = position + Vector3.new(0, 15, 0)
+		saeule.Position = ziel + Vector3.new(0, 15, 0)
 		saeule.Anchored = true
 		saeule.CanCollide = false
 		saeule.CanTouch = false
-		saeule.Color = s.Farbe
+		saeule.CanQuery = false
+		saeule.Color = farbe
 		saeule.Material = Enum.Material.Neon
 		saeule.Transparency = 0.5
 		saeule.Parent = modell
 	end
 
-	-- Name in Seltenheits-Farbe über der Waffe
+	-- Namensschild in der passenden Farbe
 	local gui = Instance.new("BillboardGui")
-	gui.Size = UDim2.fromOffset(220, 40)
-	gui.StudsOffset = Vector3.new(0, 2.5, 0)
+	gui.Name = "Namensschild"
+	gui.Size = UDim2.fromOffset(240, 26)
+	gui.StudsOffset = Vector3.new(0, 1.6, 0)
 	gui.AlwaysOnTop = true
-	gui.MaxDistance = 80
+	gui.MaxDistance = 90
 	gui.Parent = zone
+	local hintergrund = Instance.new("Frame")
+	hintergrund.AnchorPoint = Vector2.new(0.5, 0.5)
+	hintergrund.Position = UDim2.fromScale(0.5, 0.5)
+	hintergrund.Size = UDim2.fromScale(1, 1)
+	hintergrund.AutomaticSize = Enum.AutomaticSize.X
+	hintergrund.BackgroundColor3 = Color3.fromRGB(10, 8, 8)
+	hintergrund.BackgroundTransparency = 0.25
+	hintergrund.BorderSizePixel = 0
+	hintergrund.Parent = gui
+	local rahmen = Instance.new("UIStroke")
+	rahmen.Color = farbe
+	rahmen.Thickness = 1
+	rahmen.Parent = hintergrund
 	local text = Instance.new("TextLabel")
 	text.Size = UDim2.fromScale(1, 1)
 	text.BackgroundTransparency = 1
-	text.Text = waffe.Name
-	text.TextScaled = true
-	text.Font = Enum.Font.Fantasy
-	text.TextColor3 = s.Farbe
-	text.TextStrokeTransparency = 0
-	text.Parent = gui
+	text.Text = name
+	text.Font = Enum.Font.Garamond
+	text.TextSize = 18
+	text.TextColor3 = farbe
+	text.Parent = hintergrund
+	aussehen:AddTag("Beute") -- für die Schwebe-Animation auf dem Gerät
 
 	modell.Parent = ordner
 
-	-- Aufheben durch Berühren
-	local aufgehoben = false
-	local letzteWarnung = 0
-	zone.Touched:Connect(function(teil)
-		local player = Players:GetPlayerFromCharacter(teil.Parent)
-		if aufgehoben or player ~= besitzer then
-			return
-		end
-		if Beute.insInventar(player, waffe) then
-			aufgehoben = true
-			nachricht:FireClient(player, "Gefunden: " .. waffe.Name .. " (" .. s.Name .. ")")
-			modell:Destroy()
-		elseif os.clock() - letzteWarnung > 3 then
-			letzteWarnung = os.clock()
-			nachricht:FireClient(player, "Inventar voll! Verkaufe Waffen in der Lobby (Taste I).")
+	-- Sprung im Bogen: erst hoch, dann zur Landestelle
+	local mitteBogen = (aussehen.Position + zone.Position) / 2 + Vector3.new(0, 4, 0)
+	local hoch = TweenService:Create(aussehen, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { CFrame = CFrame.new(mitteBogen) })
+	hoch:Play()
+	hoch.Completed:Connect(function()
+		if aussehen.Parent then
+			TweenService:Create(aussehen, TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+				CFrame = CFrame.new(zone.Position - Vector3.new(0, 1, 0)) * CFrame.Angles(0, 0, math.rad(30)),
+			}):Play()
 		end
 	end)
 
-	-- Nach einer Weile verschwindet liegengelassene Beute
 	task.delay(Einstellungen.BeuteLebensdauer, function()
 		if modell.Parent then
 			modell:Destroy()
 		end
 	end)
+	return zone, modell
+end
+
+-- Verbindet "drüberlaufen = aufheben". aufheben(player) gibt true zurück, wenn es geklappt hat.
+local function aufhebbarMachen(zone, modell, besitzer, aufheben, vollText)
+	local fertig = false
+	local letzteWarnung = 0
+	zone.Touched:Connect(function(teil)
+		local player = Players:GetPlayerFromCharacter(teil.Parent)
+		if fertig or player ~= besitzer then
+			return
+		end
+		if aufheben(player) then
+			fertig = true
+			modell:Destroy()
+		elseif vollText and os.clock() - letzteWarnung > 3 then
+			letzteWarnung = os.clock()
+			nachricht:FireClient(player, vollText)
+		end
+	end)
+end
+
+local FORMEN = {
+	Waffe = { Enum.PartType.Block, Vector3.new(0.3, 2.5, 0.6) },
+	Helm = { Enum.PartType.Ball, Vector3.new(1.2, 1.2, 1.2) },
+	Ruestung = { Enum.PartType.Block, Vector3.new(1.6, 1.8, 0.6) },
+	Handschuhe = { Enum.PartType.Block, Vector3.new(0.9, 0.9, 0.5) },
+	Stiefel = { Enum.PartType.Block, Vector3.new(0.8, 1.1, 1.2) },
+	Guertel = { Enum.PartType.Cylinder, Vector3.new(0.3, 1.4, 1.4) },
+	Amulett = { Enum.PartType.Ball, Vector3.new(0.7, 0.7, 0.7) },
+	Ring = { Enum.PartType.Cylinder, Vector3.new(0.3, 0.9, 0.9) },
+}
+
+-- Ein Item fallen lassen
+function Beute.itemFallenLassen(position, stufe, besitzer, mindestSeltenheit)
+	local item = ItemWuerfel.item(stufe, mindestSeltenheit)
+	local s = Einstellungen.Seltenheiten[item.Seltenheit]
+	local wichtig = if item.Seltenheit >= 3 then "sehr" elseif item.Seltenheit == 2 then "ja" else nil
+	local zone, modell = dropBauen(position, "Item", item.Name, s.Farbe, wichtig, FORMEN[item.Typ] or FORMEN.Waffe)
+	aufhebbarMachen(zone, modell, besitzer, function(player)
+		if Beute.insInventar(player, item) then
+			nachricht:FireClient(player, "Gefunden: " .. item.Name .. " (" .. s.Name .. ")")
+			return true
+		end
+		return false
+	end, "Inventar voll! Verkaufe, zerlege oder lagere Items in der Lobby (Taste I).")
+end
+
+-- Einen Runenstein (neuer Skill) fallen lassen, den der Spieler noch nicht hat
+function Beute.runeFallenLassen(position, besitzer)
+	local skills = Inventar.skills(besitzer)
+	local fehlt = {}
+	for _, id in Skills.Reihenfolge do
+		if not skills[id] then
+			table.insert(fehlt, id)
+		end
+	end
+	if #fehlt == 0 then
+		return false
+	end
+	local id = fehlt[zufall:NextInteger(1, #fehlt)]
+	local skill = Skills.Liste[id]
+	local zone, modell = dropBauen(position, "Rune", "Runenstein: " .. skill.Name, FARBE_RUNE, "sehr",
+		{ Enum.PartType.Block, Vector3.new(1, 1.2, 0.4) })
+	aufhebbarMachen(zone, modell, besitzer, function(player)
+		local aktuell = Inventar.skills(player)
+		if not aktuell[id] then
+			aktuell[id] = { S = 1, E = 0, V = {} }
+			Inventar.jsonSchreiben(player, "Skills", aktuell)
+			nachricht:FireClient(player, "Neuer Skill: " .. skill.Name .. "!\nLege ihn mit Taste G auf deine Leiste.")
+		end
+		return true
+	end)
+	return true
+end
+
+-- Eine Verstärkung fallen lassen, die der Spieler noch nicht hat
+function Beute.verstFallenLassen(position, besitzer)
+	local habe = Inventar.verstaerkungen(besitzer)
+	local fehlt = {}
+	for _, id in Skills.VerstaerkungReihenfolge do
+		if not table.find(habe, id) then
+			table.insert(fehlt, id)
+		end
+	end
+	if #fehlt == 0 then
+		return false
+	end
+	local id = fehlt[zufall:NextInteger(1, #fehlt)]
+	local v = Skills.Verstaerkungen[id]
+	local zone, modell = dropBauen(position, "Verst", "Verstärkung: " .. v.Name, FARBE_VERST, "sehr",
+		{ Enum.PartType.Ball, Vector3.new(0.9, 0.9, 0.9) })
+	aufhebbarMachen(zone, modell, besitzer, function(player)
+		local liste = Inventar.verstaerkungen(player)
+		if not table.find(liste, id) then
+			table.insert(liste, id)
+			Inventar.jsonSchreiben(player, "Verstaerkungen", liste)
+			nachricht:FireClient(player, "Neue Verstärkung: " .. v.Name .. "!\nSetze sie in der Lobby ein (Taste G).")
+		end
+		return true
+	end)
+	return true
+end
+
+-- Ein Handwerks-Material fallen lassen
+function Beute.materialFallenLassen(position, besitzer, name)
+	if not name then
+		local gewichte = { Haerteoel = 5, Funkenstaub = 4, Wandelsand = 2, Runenkern = 1 }
+		local summe = 0
+		for _, g in gewichte do
+			summe += g
+		end
+		local wurf = zufall:NextNumber(0, summe)
+		for _, n in Items.MaterialReihenfolge do
+			wurf -= gewichte[n]
+			if wurf <= 0 then
+				name = n
+				break
+			end
+		end
+		name = name or "Haerteoel"
+	end
+	local m = Items.Materialien[name]
+	local zone, modell = dropBauen(position, "Material", m.Name, m.Farbe, if name == "Runenkern" then "sehr" else "ja",
+		{ Enum.PartType.Ball, Vector3.new(0.6, 0.6, 0.6) })
+	aufhebbarMachen(zone, modell, besitzer, function(player)
+		Inventar.materialAendern(player, name, 1)
+		return true
+	end)
+end
+
+-- Einen Haufen Gold fallen lassen (wird beim Drüberlaufen eingesammelt)
+function Beute.goldFallenLassen(position, besitzer, menge)
+	local zone, modell = dropBauen(position, "Gold", menge .. " Gold", FARBE_GOLD, nil,
+		{ Enum.PartType.Cylinder, Vector3.new(0.4, 1.2, 1.2) })
+	aufhebbarMachen(zone, modell, besitzer, function(player)
+		Charakter.goldGeben(player, menge)
+		return true
+	end)
+end
+
+-- Was lässt ein besiegtes Monster fallen?
+-- infos = { Stufe, Gold, BeuteChance, MindestSeltenheit, Anzahl (Items), Boss }
+function Beute.monsterBeute(position, player, infos)
+	if infos.Gold and infos.Gold > 0 then
+		Beute.goldFallenLassen(position, player, infos.Gold)
+	end
+	local anzahl = infos.Anzahl or 1
+	for _ = 1, anzahl do
+		if zufall:NextNumber() < (infos.BeuteChance or Einstellungen.BeuteChance) then
+			Beute.itemFallenLassen(position, infos.Stufe or 1, player, infos.MindestSeltenheit)
+		end
+	end
+	local faktor = if infos.Boss then 10 elseif (infos.MindestSeltenheit or 1) > 1 then 3 else 1
+	if zufall:NextNumber() < Einstellungen.RunensteinChance * faktor then
+		Beute.runeFallenLassen(position, player)
+	end
+	if zufall:NextNumber() < Einstellungen.VerstaerkungChance * faktor then
+		Beute.verstFallenLassen(position, player)
+	end
+	if zufall:NextNumber() < Einstellungen.MaterialChance * faktor then
+		Beute.materialFallenLassen(position, player)
+	end
 end
 
 return Beute

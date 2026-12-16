@@ -7,183 +7,266 @@
 -- oder schwerer zu machen. Speichern, und Rojo schickt es nach Studio.
 
 local Einstellungen = {
-	SpielName = "Mein erstes Spiel",
+	SpielName = "Aschenwacht", -- Arbeitstitel (eigener Name, kein fremdes Spiel)
 
-	-- SPIELER
+	---------------------------------------------------------------------
+	-- CHARAKTER
+	---------------------------------------------------------------------
 	StartLeben = 100, -- Lebenspunkte ohne Upgrades
-	StartGold = 0, -- Gold, mit dem ein neuer Spieler startet
-
-	-- CHARAKTERWERTE (Grundwerte ohne Ausrüstung und Passivbaum)
-	StartMana = 50, -- Mana für Fähigkeiten
-	ManaProSekunde = 4, -- so schnell lädt sich Mana wieder auf
-	LebenProCharakterStufe = 6, -- jede Charakterstufe gibt etwas Leben ...
-	ManaProCharakterStufe = 3, -- ... und Mana
+	StartGold = 0,
+	StartMana = 50,
+	ManaProSekunde = 4,
+	LebenProCharakterStufe = 6,
+	ManaProCharakterStufe = 3,
 	GrundKrit = 5, -- 5 % Chance auf einen kritischen Treffer
-	KritFaktor = 1.5, -- kritische Treffer machen 1,5-mal so viel Schaden
-	RuestungsKonstante = 120, -- Rüstung R verringert Schaden um R / (R + 120), höchstens 75 %
-	LaufTempo = 16, -- normale Laufgeschwindigkeit in Roblox
+	KritBonus = 100, -- kritische Treffer machen +100 % Schaden (also doppelt)
+	LaufTempo = 14, -- etwas langsamer als normal: jede Aktion zählt
+	MaxWiderstand = 75, -- Widerstände gegen Glut, Frost, Sturm höchstens 75 %
+	MaxAusweichen = 50, -- höchstens 50 % Chance, einem Angriff auszuweichen
 
-	-- KLASSEN: Jede Klasse hat eigene Grundwerte, eine Stärke bei den Fähigkeiten
-	-- und einen eigenen Startpunkt im Passivbaum.
+	-- ATTRIBUTE: Kraft, Gewandtheit, Geist (kommen von Klasse, Passivbaum und Ausrüstung)
+	-- So viel bringt EIN Punkt:
+	KraftLeben = 1, -- +1 Leben
+	KraftKoerperProzent = 0.2, -- +0,2 % Körperschaden
+	GewandtheitAngriffstempo = 0.1, -- +0,1 % Angriffstempo
+	GewandtheitAusweichen = 0.1, -- +0,1 % Ausweichen
+	GeistMana = 1, -- +1 Mana
+	GeistSchild = 0.5, -- +0,5 Schutzschild
+
+	-- SCHUTZSCHILD: eine zweite Lebensleiste, die zuerst Schaden abfängt
+	SchildWartezeit = 3, -- so viele Sekunden ohne Treffer, dann lädt der Schild
+	SchildLadenProSekunde = 0.25, -- lädt 25 % des Maximums pro Sekunde
+
+	-- RÜSTUNG: hält Körperschaden ab. Abgehalten = Rüstung / (Rüstung + 10 × Schaden).
+	-- Gegen kleine Treffer wirkt Rüstung also stärker als gegen große!
+	RuestungFaktor = 10,
+	MaxRuestungSchutz = 0.9,
+
+	---------------------------------------------------------------------
+	-- KLASSEN: Startwerte, Attribute, ein eigener Start-Skill und ein eigener Startpunkt
+	-- im Passivbaum. Welche Skills man benutzt, entscheidet trotzdem jeder selbst.
+	---------------------------------------------------------------------
 	Klassen = {
-		{
-			Id = "Klingentaenzer",
-			Name = "Klingentänzer",
-			Beschreibung = "Schnell und tödlich. Schlägt schneller zu, trifft öfter kritisch, rollt öfter.",
-			Farbe = Color3.fromRGB(220, 70, 60),
-			Werte = { Angriffstempo = 10, Krit = 5, Tempo = 5 },
-			RolleAbklingFaktor = 0.5, -- Ausweichrolle lädt doppelt so schnell
-		},
 		{
 			Id = "Waechter",
 			Name = "Wächter",
-			Beschreibung = "Ein Bollwerk. Viel Leben und Rüstung, sein Wirbelschlag ist größer und stärker.",
+			Beschreibung = "Ein Bollwerk aus Stahl. Viel Leben und Rüstung, schwere Schläge, die Gegner betäuben.",
 			Farbe = Color3.fromRGB(210, 170, 80),
-			Werte = { Leben = 40, Ruestung = 30 },
-			WirbelFaktor = 1.4, -- Wirbelschlag: mehr Schaden und Reichweite
+			Attribute = { Kraft = 20, Gewandtheit = 10, Geist = 10 },
+			Werte = { Leben = 30, Ruestung = 30, FlaecheProzent = 15 },
+			StartSkill = "Erdstoss",
+		},
+		{
+			Id = "Klingentaenzer",
+			Name = "Klingentänzer",
+			Beschreibung = "Schnell und tödlich. Schlägt schneller zu, trifft öfter kritisch und weicht Angriffen aus.",
+			Farbe = Color3.fromRGB(220, 70, 60),
+			Attribute = { Kraft = 12, Gewandtheit = 20, Geist = 8 },
+			Werte = { Angriffstempo = 10, Krit = 5, Tempo = 5, Ausweichen = 8 },
+			StartSkill = "Klingensprint",
 		},
 		{
 			Id = "Runenwirker",
 			Name = "Runenwirker",
-			Beschreibung = "Meister der Runen. Viel Mana, seine Glutgeschosse sind stark und explodieren größer.",
+			Beschreibung = "Meister der Runen. Viel Mana und Schutzschild, starke Geschosse und Frost.",
 			Farbe = Color3.fromRGB(90, 150, 255),
-			Werte = { Mana = 50, ManaReg = 3 },
-			GeschossFaktor = 1.6, -- Glutgeschoss: mehr Schaden und Explosion
+			Attribute = { Kraft = 10, Gewandtheit = 10, Geist = 20 },
+			Werte = { Mana = 40, ManaReg = 2, GeschossProzent = 20, Schild = 20 },
+			StartSkill = "Frostwelle",
+		},
+		{
+			Id = "Aschenrufer",
+			Name = "Aschenrufer",
+			Beschreibung = "Halb Krieger, halb Feuerbeschwörer. Setzt alles in Brand und hält selbst viel aus.",
+			Farbe = Color3.fromRGB(255, 120, 40),
+			Attribute = { Kraft = 15, Gewandtheit = 10, Geist = 15 },
+			Werte = { GlutProzent = 25, Brandchance = 10, ResGlut = 15 },
+			StartSkill = "Glutwall",
 		},
 	},
+	-- Diese Skills hat jeder Charakter von Anfang an (dazu der Start-Skill der Klasse)
+	StartSkills = { "Klingenhieb", "Glutgeschoss", "Wirbelklinge" },
 
+	---------------------------------------------------------------------
 	-- ERFAHRUNG UND STUFEN
-	-- Benötigte Erfahrung für die nächste Stufe = ErfahrungsBasis * Stufe ^ ErfahrungsKurve
-	ErfahrungsBasis = 40,
+	---------------------------------------------------------------------
+	ErfahrungsBasis = 40, -- Erfahrung für die nächste Stufe = Basis × Stufe ^ Kurve
 	ErfahrungsKurve = 1.6,
-	MaxStufe = 40,
+	MaxStufe = 60,
 
-	-- SCHWERT
-	SchwertSchaden = 25, -- Schaden pro Schlag ohne Upgrades (100 Leben / 25 = 4 Schläge)
-	SchwertReichweite = 7, -- wie weit das Schwert reicht (in Studs, 1 Stud ≈ Breite eines Legosteins)
-	SchwertAbklingzeit = 0.35, -- Sekunden Pause zwischen zwei Schlägen
+	---------------------------------------------------------------------
+	-- WAFFE UND SHOP-UPGRADES
+	---------------------------------------------------------------------
+	SchwertSchaden = 25, -- Grundschaden ohne Upgrades
+	SchadenProStufe = 10,
+	LebenProStufe = 25,
+	SchadenPreisStart = 10,
+	LebenPreisStart = 10,
+	PreisFaktor = 1.5,
+	UmskillenProKnoten = 3, -- Passivbaum zurücksetzen kostet 3 Gold pro Knoten
 
-	-- UPGRADES (im Shop in der Lobby)
-	SchadenProStufe = 10, -- so viel mehr Schaden bringt jede Schaden-Stufe
-	LebenProStufe = 25, -- so viel mehr Leben bringt jede Leben-Stufe
-	SchadenPreisStart = 10, -- Preis der ersten Schaden-Stufe (nach 2 Monstern bezahlbar)
-	LebenPreisStart = 10, -- Preis der ersten Leben-Stufe
-	PreisFaktor = 1.5, -- jede Stufe kostet so viel mal mehr als die davor
+	---------------------------------------------------------------------
+	-- ZUSTÄNDE (siehe Zustaende.luau)
+	---------------------------------------------------------------------
+	Brand = { Chance = 20, Dauer = 4, Anteil = 0.4 }, -- 40 % des Glutschadens pro Sekunde
+	Kaelte = { Aufbau = 200, Verlangsamung = 0.3, VerlangsamungDauer = 2, FrierDauer = 1.5 },
+	Schock = { Chance = 20, Dauer = 4, MehrSchaden = 0.2 }, -- geschockte Ziele nehmen 20 % mehr Schaden
+	Wucht = { Aufbau = 60, BetaeubtDauer = 2, Bereit = 70 }, -- ab 70 % ist ein Ziel "bereit" zum Betäuben
+	Gebrochen = { Dauer = 6, MehrKoerper = 0.25 }, -- gebrochene Rüstung: 25 % mehr Körperschaden
+	Zerschmettern = 0.3, -- Bonus gegen betäubte oder eingefrorene Ziele bei schweren Treffern
 
-	-- MONSTER (gilt für alle Level)
-	MonsterAbklingzeit = 1, -- Sekunden zwischen zwei Treffern eines Monsters
-	MonsterSichtweite = 90, -- ab dieser Entfernung bemerkt es dich
+	---------------------------------------------------------------------
+	-- AUSWEICHROLLE (Leertaste): keine Unverwundbarkeit, aber man rollt durch Gegner hindurch
+	---------------------------------------------------------------------
+	RolleStrecke = 12,
+	RolleDauer = 0.35,
+	RolleErholung = 0.2,
 
-	-- WELLEN
-	WellenProLevel = 3, -- so viele Wellen muss man schaffen
-	PauseZwischenWellen = 3, -- Sekunden Pause nach einer Welle
+	---------------------------------------------------------------------
+	-- TRÄNKE (Taste 1 = Leben, Taste 2 = Mana). Laden sich durch Kills auf.
+	---------------------------------------------------------------------
+	Traenke = {
+		Leben = { Heilung = 0.5, Dauer = 2, Max = 3 },
+		Mana = { Heilung = 0.6, Dauer = 2, Max = 3 },
+	},
+	TrankProKill = 0.25, -- jeder Kill füllt eine Viertel-Ladung auf
 
-	-- COMBO: Schläge kurz hintereinander bilden eine Kette, der 3. Schlag ist stärker
-	ComboZeit = 1.0, -- so viele Sekunden darf zwischen zwei Schlägen liegen
-	ComboFinaleFaktor = 1.6, -- der 3. Schlag macht 1,6-mal so viel Schaden
-
-	-- MONSTER-ANGRIFF: Monster holen sichtbar aus, bevor sie zuschlagen (man kann ausweichen!)
-	MonsterAusholZeit = 0.4,
-
-	-- FÄHIGKEITEN
-	WirbelMana = 20, -- Mana-Kosten
-	GeschossMana = 12,
-	GeschossSchadenFaktor = 1.3,
-	GeschossTempo = 90,
-	GeschossAbklingzeit = 0.6,
-	RolleUnverwundbar = 0.35, -- Sekunden ohne Schaden während der Ausweichrolle
-	WirbelSchadenFaktor = 1.5, -- Wirbelschlag (Q) macht 1,5-mal so viel Schaden wie ein Schlag
-	WirbelRadius = 12, -- trifft alle Monster in diesem Umkreis
-	WirbelAbklingzeit = 6, -- Sekunden, bis man ihn wieder benutzen kann
-	SprungTempo = 75, -- Sprung nach vorne (E): wie schnell
-	SprungAbklingzeit = 4,
-	-- HEILTRANK (Taste R)
-	TrankHeilung = 0.5, -- heilt die Hälfte der Lebenspunkte
-	TrankMax = 3, -- so viele Ladungen passen in die Flasche
-	KillsProTrank = 4, -- nach so vielen besiegten Monstern gibt es eine Ladung zurück
-	TrankAbklingzeit = 1,
-
-	-- BEUTE (Loot): Waffen, die Monster fallen lassen
-	BeuteChance = 0.25, -- 25 % der Monster lassen etwas fallen (Bosse immer)
-	BeuteLebensdauer = 60, -- Sekunden, bis Beute am Boden verschwindet
-	InventarPlaetze = 30, -- so viele Waffen passen ins Inventar
-	-- Seltenheiten: Chance = wie oft (Anteile), Bonus = zusätzlicher Schaden der Waffe (in Level 1)
+	---------------------------------------------------------------------
+	-- BEUTE
+	---------------------------------------------------------------------
+	BeuteChance = 0.22, -- Chance auf ein Item pro normalem Monster
+	RunensteinChance = 0.04, -- Chance auf einen Runenstein (neuer Skill)
+	VerstaerkungChance = 0.03, -- Chance auf eine Verstärkung
+	MaterialChance = 0.12, -- Chance auf ein Handwerks-Material
+	BeuteLebensdauer = 90,
+	InventarPlaetze = 60, -- 12 × 5 Felder
+	TruhePlaetze = 60,
 	Seltenheiten = {
-		{ Name = "Gewöhnlich", Farbe = Color3.fromRGB(200, 200, 200), Chance = 60, BonusMin = 2, BonusMax = 6 },
-		{ Name = "Magisch", Farbe = Color3.fromRGB(90, 130, 255), Chance = 28, BonusMin = 7, BonusMax = 14 },
-		{ Name = "Selten", Farbe = Color3.fromRGB(255, 220, 70), Chance = 10, BonusMin = 15, BonusMax = 25 },
-		{ Name = "Legendär", Farbe = Color3.fromRGB(255, 120, 30), Chance = 2, BonusMin = 30, BonusMax = 45 },
+		{ Name = "Gewöhnlich", Farbe = Color3.fromRGB(200, 200, 200), Chance = 60 },
+		{ Name = "Magisch", Farbe = Color3.fromRGB(110, 140, 255), Chance = 28 },
+		{ Name = "Selten", Farbe = Color3.fromRGB(255, 220, 90), Chance = 10 },
+		{ Name = "Legendär", Farbe = Color3.fromRGB(200, 120, 50), Chance = 2 },
 	},
-	BeuteBonusProLevel = 0.6, -- in Level 2 gibt es 60 % mehr Bonus, in Level 3 120 % mehr …
+	BeuteBonusProLevel = 0.6, -- Items aus späteren Gebieten sind stärker
 
-	-- ELITE-MONSTER: magische (1 Eigenschaft) und seltene (2 Eigenschaften) Monster
-	MagischChance = 0.12, -- pro Monster, steigt mit Welle und Level
-	SeltenChance = 0.04,
-	EliteBonusProWelle = 0.03,
+	---------------------------------------------------------------------
+	-- MONSTER
+	---------------------------------------------------------------------
+	MonsterSichtweite = 60, -- ab dieser Entfernung bemerkt es dich
+	MonsterAusholZeit = 0.55, -- Zeit zum Ausweichen vor einem normalen Schlag
+	MonsterErholung = 0.6, -- nach einem Schlag kurz verwundbar
+	PackAktivierung = 75, -- Gegner erscheinen, wenn man so nah an ihr Lager kommt
+	MaxAktiveMonster = 40,
+	MagischChance = 0.14,
+	SeltenChance = 0.05,
+	EliteBonusProLevel = 0.03,
 
-	-- MONSTERARTEN: Abwandlungen der normalen Monster eines Levels.
-	-- Faktor = mal so viel wie normal, Plus = so viel mehr.
-	MonsterArten = {
-		Flink = { Vorsilbe = "Flinker ", LebenFaktor = 0.6, SchadenFaktor = 0.7, TempoPlus = 7, Groesse = 0.8, GoldFaktor = 1 },
-		Brocken = { Vorsilbe = "Schwerer ", LebenFaktor = 2.5, SchadenFaktor = 1.8, TempoPlus = -3, Groesse = 1.4, GoldFaktor = 2.5 },
-	},
-	-- Ab welcher Welle kommen sie, und wie oft (0.25 = jedes vierte Monster)?
-	FlinkAbWelle = 2,
-	FlinkAnteil = 0.25,
-	BrockenAbWelle = 3,
-	BrockenAnteil = 0.2,
-
-	-- BOSS am Ende jedes Levels (nach der letzten Welle)
-	BossLebenFaktor = 12,
-	BossSchadenFaktor = 2,
+	-- Boss-Grundwerte (mal die normalen Monsterwerte des Gebiets)
+	BossLebenFaktor = 14,
+	BossSchadenFaktor = 1.8,
 	BossGoldFaktor = 15,
-	BossGroesse = 2.2,
+	BossGroesse = 2.4,
+	BossErschoepft = 1.6, -- nach großen Angriffen so lange verwundbar (+30 % Schaden)
 
-	-- LEVEL
-	-- Jedes Level hat eigene Monster-Werte. Ein neues Level = ein neuer Eintrag hier
-	-- (und in Level.server.luau ein Aussehen dafür).
+	---------------------------------------------------------------------
+	-- GEBIETE ("Level"). Jedes Gebiet ist ein Weg mit Gegnerlagern und einer Boss-Arena am Ende.
+	-- Rollen der Monster: Stuermer (Nahkampf), Schuetze (Fernkampf), Rufer (holt Verstärkung
+	-- oder stärkt andere), Schildtraeger (blockt Treffer von vorne).
+	---------------------------------------------------------------------
 	Level = {
 		{
 			Name = "Verfallene Felder",
-			MonsterName = "Moderling",
-			MonsterLeben = 100,
-			MonsterSchaden = 10,
-			MonsterTempo = 10, -- ein Spieler läuft 16
-			MonsterFarbe = Color3.fromRGB(110, 70, 55),
-			AugenFarbe = Color3.fromRGB(255, 90, 30), -- glühende Augen
-			PortalFarbe = Color3.fromRGB(255, 140, 50), -- Farbe des Portals in der Lobby
-			MonsterProWelle = 3, -- Welle 1 = 3 Monster, Welle 2 = 4, Welle 3 = 5
-			GoldProMonster = 5,
-			BonusGold = 20, -- Extra-Gold, wenn man das Level schafft
-			BossName = "Der Moorfürst",
+			Stufe = 1,
+			PortalFarbe = Color3.fromRGB(255, 140, 50),
+			MonsterLeben = 90, MonsterSchaden = 9, MonsterTempo = 10, GoldProMonster = 4, BonusGold = 25,
+			Packs = 8, PackGroesse = { 3, 5 },
+			Widerstand = {}, -- Monster-Widerstände (z. B. { Glut = 30 })
+			Monster = {
+				{ Name = "Moderling", Rolle = "Stuermer", Farbe = Color3.fromRGB(110, 75, 55), Augen = Color3.fromRGB(255, 90, 30), Anteil = 6 },
+				{ Name = "Knochenschleuderer", Rolle = "Schuetze", Farbe = Color3.fromRGB(170, 160, 135), Augen = Color3.fromRGB(255, 200, 80), Anteil = 2, LebenFaktor = 0.7 },
+				{ Name = "Grabrufer", Rolle = "Rufer", Farbe = Color3.fromRGB(80, 70, 90), Augen = Color3.fromRGB(180, 255, 120), Anteil = 1, LebenFaktor = 0.9 },
+			},
+			Boss = { Name = "Der Erntebrecher", Farbe = Color3.fromRGB(95, 70, 45), Augen = Color3.fromRGB(255, 70, 20),
+				Angriffe = { "Stampfer", "Bodenlinie", "Sprung" } },
+			Aussehen = {
+				Boden = Color3.fromRGB(74, 68, 54), BodenMaterial = Enum.Material.Mud,
+				Weg = Color3.fromRGB(92, 84, 62), WegMaterial = Enum.Material.Ground,
+				Deko = { "Fels", "ToterBaum", "Zaun", "Grabstein", "Karren" },
+				Teilchen = Color3.fromRGB(200, 190, 150),
+			},
+			Licht = { Uhrzeit = 18.3, Ambient = Color3.fromRGB(40, 38, 36), Draussen = Color3.fromRGB(70, 66, 60),
+				Nebel = Color3.fromRGB(190, 180, 160), Dichte = 0.42, Toenung = Color3.fromRGB(255, 240, 225) },
+		},
+		{
+			Name = "Nebelmoor",
+			Stufe = 2,
+			PortalFarbe = Color3.fromRGB(120, 200, 160),
+			MonsterLeben = 220, MonsterSchaden = 16, MonsterTempo = 10, GoldProMonster = 9, BonusGold = 70,
+			Packs = 9, PackGroesse = { 3, 6 },
+			Widerstand = { Frost = 20 },
+			Monster = {
+				{ Name = "Moorleiche", Rolle = "Stuermer", Farbe = Color3.fromRGB(70, 85, 65), Augen = Color3.fromRGB(160, 255, 140), Anteil = 5, LebenFaktor = 1.2 },
+				{ Name = "Irrlicht", Rolle = "Schuetze", Farbe = Color3.fromRGB(120, 170, 190), Augen = Color3.fromRGB(150, 240, 255), Anteil = 3, LebenFaktor = 0.6, Element = "Frost" },
+				{ Name = "Totenglöckner", Rolle = "Rufer", Farbe = Color3.fromRGB(60, 55, 50), Augen = Color3.fromRGB(255, 230, 120), Anteil = 1, Staerkt = true },
+			},
+			Boss = { Name = "Der Moorfürst", Farbe = Color3.fromRGB(55, 70, 50), Augen = Color3.fromRGB(150, 255, 160),
+				Angriffe = { "Stampfer", "Salve", "Adds" }, Element = "Frost" },
+			Aussehen = {
+				Boden = Color3.fromRGB(46, 52, 40), BodenMaterial = Enum.Material.Mud,
+				Weg = Color3.fromRGB(64, 66, 52), WegMaterial = Enum.Material.Ground,
+				Deko = { "Grabstein", "Grabstein", "ToterBaum", "Kerze", "Fels" },
+				Teilchen = Color3.fromRGB(170, 255, 190),
+			},
+			Licht = { Uhrzeit = 20.5, Ambient = Color3.fromRGB(30, 36, 38), Draussen = Color3.fromRGB(55, 66, 70),
+				Nebel = Color3.fromRGB(140, 160, 160), Dichte = 0.55, Toenung = Color3.fromRGB(220, 240, 235) },
 		},
 		{
 			Name = "Dunkle Höhle",
-			MonsterName = "Höhlengeist",
-			MonsterLeben = 300,
-			MonsterSchaden = 20,
-			MonsterTempo = 12,
-			MonsterFarbe = Color3.fromRGB(75, 55, 95),
-			AugenFarbe = Color3.fromRGB(80, 220, 255),
+			Stufe = 3,
 			PortalFarbe = Color3.fromRGB(110, 90, 255),
-			MonsterProWelle = 4,
-			GoldProMonster = 15,
-			BonusGold = 75,
-			BossName = "Die Höhlenmutter",
+			MonsterLeben = 450, MonsterSchaden = 26, MonsterTempo = 12, GoldProMonster = 18, BonusGold = 150,
+			Packs = 9, PackGroesse = { 4, 6 },
+			Widerstand = { Frost = 30 },
+			Monster = {
+				{ Name = "Höhlengeist", Rolle = "Stuermer", Farbe = Color3.fromRGB(75, 55, 95), Augen = Color3.fromRGB(80, 220, 255), Anteil = 5, Tempo = 13 },
+				{ Name = "Kristallspucker", Rolle = "Schuetze", Farbe = Color3.fromRGB(90, 120, 150), Augen = Color3.fromRGB(140, 230, 255), Anteil = 3, LebenFaktor = 0.7, Element = "Frost" },
+				{ Name = "Schildkriecher", Rolle = "Schildtraeger", Farbe = Color3.fromRGB(85, 80, 95), Augen = Color3.fromRGB(255, 120, 200), Anteil = 2, LebenFaktor = 1.4, Tempo = 8 },
+			},
+			Boss = { Name = "Die Höhlenmutter", Farbe = Color3.fromRGB(70, 50, 90), Augen = Color3.fromRGB(100, 230, 255),
+				Angriffe = { "Sprung", "Salve", "Adds", "Stampfer" }, Element = "Frost" },
+			Aussehen = {
+				Boden = Color3.fromRGB(48, 46, 54), BodenMaterial = Enum.Material.Slate,
+				Weg = Color3.fromRGB(62, 60, 70), WegMaterial = Enum.Material.Rock,
+				Deko = { "Tropfstein", "Kristall", "Fels", "Fels" },
+				Teilchen = Color3.fromRGB(120, 200, 255),
+				Decke = true,
+			},
+			Licht = { Uhrzeit = 0, Ambient = Color3.fromRGB(28, 26, 36), Draussen = Color3.fromRGB(30, 30, 45),
+				Nebel = Color3.fromRGB(60, 60, 90), Dichte = 0.5, Toenung = Color3.fromRGB(220, 225, 255) },
 		},
 		{
 			Name = "Glutfeste",
-			MonsterName = "Glutdämon",
-			MonsterLeben = 800,
-			MonsterSchaden = 35,
-			MonsterTempo = 13,
-			MonsterFarbe = Color3.fromRGB(90, 30, 25),
-			AugenFarbe = Color3.fromRGB(255, 200, 50),
+			Stufe = 4,
 			PortalFarbe = Color3.fromRGB(255, 50, 30),
-			MonsterProWelle = 5,
-			GoldProMonster = 40,
-			BonusGold = 250,
-			BossName = "Der Glutkönig",
+			MonsterLeben = 900, MonsterSchaden = 40, MonsterTempo = 13, GoldProMonster = 35, BonusGold = 300,
+			Packs = 10, PackGroesse = { 4, 7 },
+			Widerstand = { Glut = 40 },
+			Monster = {
+				{ Name = "Glutdämon", Rolle = "Stuermer", Farbe = Color3.fromRGB(90, 30, 25), Augen = Color3.fromRGB(255, 200, 50), Anteil = 5, Element = "Glut" },
+				{ Name = "Aschenschütze", Rolle = "Schuetze", Farbe = Color3.fromRGB(60, 50, 45), Augen = Color3.fromRGB(255, 120, 40), Anteil = 3, LebenFaktor = 0.7, Element = "Glut" },
+				{ Name = "Glutpriester", Rolle = "Rufer", Farbe = Color3.fromRGB(110, 40, 30), Augen = Color3.fromRGB(255, 230, 140), Anteil = 1 },
+				{ Name = "Basaltwächter", Rolle = "Schildtraeger", Farbe = Color3.fromRGB(45, 40, 40), Augen = Color3.fromRGB(255, 90, 30), Anteil = 2, LebenFaktor = 1.5, Tempo = 9 },
+			},
+			Boss = { Name = "Der Glutkönig", Farbe = Color3.fromRGB(80, 25, 20), Augen = Color3.fromRGB(255, 220, 60),
+				Angriffe = { "Bodenlinie", "Feuerflaeche", "Stampfer", "Sprung" }, Element = "Glut" },
+			Aussehen = {
+				Boden = Color3.fromRGB(34, 30, 30), BodenMaterial = Enum.Material.Basalt,
+				Weg = Color3.fromRGB(52, 44, 40), WegMaterial = Enum.Material.CrackedLava,
+				Deko = { "Basalt", "Feuerschale", "Fels", "Lavariss" },
+				Teilchen = Color3.fromRGB(255, 120, 40),
+			},
+			Licht = { Uhrzeit = 19.2, Ambient = Color3.fromRGB(45, 30, 26), Draussen = Color3.fromRGB(80, 50, 40),
+				Nebel = Color3.fromRGB(160, 100, 70), Dichte = 0.5, Toenung = Color3.fromRGB(255, 225, 205) },
 		},
 	},
 }

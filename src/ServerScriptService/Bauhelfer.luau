@@ -1,6 +1,6 @@
 -- Bauhelfer.luau (ModuleScript)
 -- Kleine Werkzeuge zum Bauen von Teilen per Skript.
--- Werden von Level.server.luau und LobbyDeko.server.luau benutzt.
+-- Werden von GebietBau.luau, Gebiete.server.luau und LobbyDeko.server.luau benutzt.
 
 local Bauhelfer = {}
 
