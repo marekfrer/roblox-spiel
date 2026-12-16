@@ -7,6 +7,9 @@ local Einstellungen = {
 
 	-- Gold, mit dem jeder Spieler startet
 	StartGold = 0,
+
+	-- Lebenspunkte eines Monsters
+	MonsterLeben = 100,
 }
 
 return Einstellungen
