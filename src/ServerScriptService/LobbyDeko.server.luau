@@ -259,11 +259,17 @@ end
 local function zypresse(position)
 	local h = zufall:NextNumber(12, 17)
 	block({ Name = "Stamm", Size = Vector3.new(0.8, 3, 0.8), Position = position + Vector3.new(0, 1.5, 0), Color = Color3.fromRGB(60, 44, 32), Material = Enum.Material.Wood }, deko)
-	block({
-		Name = "Krone", Shape = Enum.PartType.Ball, Size = Vector3.new(4, h, 4),
-		Position = position + Vector3.new(0, 2 + h / 2, 0),
-		Color = Color3.fromRGB(46, 64, 40):Lerp(Color3.fromRGB(30, 44, 28), zufall:NextNumber()), Material = Enum.Material.LeafyGrass,
-	}, deko)
+	-- Krone aus drei übereinander gestapelten, nach oben schmaler werdenden Zylindern
+	-- (eine "Ball"-Form bleibt in Roblox immer rund, deshalb schwebten früher Kugeln)
+	local gruen = Color3.fromRGB(46, 64, 40):Lerp(Color3.fromRGB(30, 44, 28), zufall:NextNumber())
+	for i, breite in { 4.2, 3.2, 2 } do
+		local stueck = h / 3
+		block({
+			Name = "Krone", Shape = Enum.PartType.Cylinder, Size = Vector3.new(stueck + 0.5, breite, breite),
+			CFrame = CFrame.new(position + Vector3.new(0, 2.5 + stueck * (i - 0.5), 0)) * CFrame.Angles(0, 0, math.rad(90)),
+			Color = gruen, Material = Enum.Material.LeafyGrass,
+		}, deko)
+	end
 end
 for zz = -60, 56, 14 do
 	zypresse(Vector3.new(-62, BODEN, zz))
@@ -370,4 +376,22 @@ do
 	Bauhelfer.feuer(glut, 2)
 	prompt(amboss, "AmbossPrompt", "Schmieden", "Amboss")
 	Bauhelfer.schild(esse, "Amboss", 5)
+end
+
+---------------------------------------------------------------------
+-- LAND UND BERGE rund um die Stadt (statt Meer und Himmel bis zum Horizont)
+---------------------------------------------------------------------
+do
+	local terrain = workspace.Terrain
+	-- Grasland unter und um die Stadt (die Oberkante liegt knapp unter der Wiese)
+	terrain:FillBlock(CFrame.new(0, BODEN - 6.1, -5), Vector3.new(760, 12, 760), Enum.Material.LeafyGrass)
+	-- sanfte Hügel zwischen Stadt und Bergen
+	for _ = 1, 50 do
+		local winkel = zufall:NextNumber(0, math.pi * 2)
+		local abstand = zufall:NextNumber(110, 170)
+		local r = zufall:NextNumber(10, 22)
+		terrain:FillBall(Vector3.new(math.cos(winkel) * abstand, BODEN - r * 0.6, -5 + math.sin(winkel) * abstand), r, Enum.Material.LeafyGrass)
+	end
+	-- hoher Bergkranz aus hellem Kalkstein (passt zum Marmor)
+	Bauhelfer.bergring(Vector3.new(0, BODEN - 1, -5), 110, 110, 85, zufall, Enum.Material.Limestone, 1.6)
 end

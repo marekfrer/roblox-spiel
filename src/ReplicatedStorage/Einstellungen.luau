@@ -282,6 +282,7 @@ local Einstellungen = {
 				Wetter = "Hoehle", -- Sporen und glitzernder Kristallstaub
 				Huegel = Enum.Material.Slate,
 				Wand = Color3.fromRGB(82, 76, 94), WandMaterial = Enum.Material.Rock, -- Höhlenfels
+				Berg = Enum.Material.Slate, -- Material der Berge rundherum (sonst Fels)
 				Deko = { "Tropfstein", "Kristall", "Fels", "Fels" },
 				Teilchen = Color3.fromRGB(120, 200, 255),
 				Decke = true,
@@ -312,6 +313,7 @@ local Einstellungen = {
 				Wetter = "Asche", -- fallende Asche und aufsteigende Glut
 				Huegel = Enum.Material.Basalt,
 				Wand = Color3.fromRGB(58, 50, 48), WandMaterial = Enum.Material.Basalt, -- schwarzer Festungsstein
+				Berg = Enum.Material.Basalt,
 				Deko = { "Basalt", "Feuerschale", "Fels", "Lavariss" },
 				Teilchen = Color3.fromRGB(255, 120, 40),
 			},

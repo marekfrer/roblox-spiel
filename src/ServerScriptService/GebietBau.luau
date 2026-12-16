@@ -649,9 +649,10 @@ function GebietBau.bauen(nummer, L)
 		end
 		return best
 	end
-	local RAND = 110
+	local RAND = 230 -- Boden reicht bis unter den Bergring
 	local mitteGebiet = Vector3.new((minX + maxX) / 2, o.Y, (minZ + maxZ) / 2)
 	local groesse = Vector3.new(maxX - minX + RAND * 2, 12, maxZ - minZ + RAND * 2)
+	local streuung = Vector3.new(maxX - minX + 220, 0, maxZ - minZ + 220) -- Bereich für Hügel und Deko
 
 	-----------------------------------------------------------------
 	-- 2) BODEN aus Terrain, Räume und Gänge bekommen das Weg-Material (sieht ausgetreten aus)
@@ -929,14 +930,14 @@ function GebietBau.bauen(nummer, L)
 	-- 5) AUSSEN HERUM: Hügel, Deko des Gebiets, Wasserlöcher (nie in Räumen oder Gängen)
 	-----------------------------------------------------------------
 	for _ = 1, 140 do
-		local p = mitteGebiet + Vector3.new(z:NextNumber(-groesse.X / 2 + 20, groesse.X / 2 - 20), 0, z:NextNumber(-groesse.Z / 2 + 20, groesse.Z / 2 - 20))
+		local p = mitteGebiet + Vector3.new(z:NextNumber(-streuung.X / 2 + 20, streuung.X / 2 - 20), 0, z:NextNumber(-streuung.Z / 2 + 20, streuung.Z / 2 - 20))
 		local r = z:NextNumber(8, 24)
 		if abstandZumPlan(p) > r + 6 then
 			terrain:FillBall(p - Vector3.new(0, r * z:NextNumber(0.4, 0.7), 0), r, a.Huegel or a.BodenMaterial)
 		end
 	end
 	for _ = 1, 160 do
-		local p = mitteGebiet + Vector3.new(z:NextNumber(-groesse.X / 2 + 10, groesse.X / 2 - 10), 0, z:NextNumber(-groesse.Z / 2 + 10, groesse.Z / 2 - 10))
+		local p = mitteGebiet + Vector3.new(z:NextNumber(-streuung.X / 2 + 10, streuung.X / 2 - 10), 0, z:NextNumber(-streuung.Z / 2 + 10, streuung.Z / 2 - 10))
 		local d = abstandZumPlan(p)
 		if d > 5 and d < 45 then
 			local art = a.Deko[z:NextInteger(1, #a.Deko)]
@@ -947,9 +948,12 @@ function GebietBau.bauen(nummer, L)
 			end
 		end
 	end
+	-- BERGE rundherum (Marek: "außen drumherum Berge, sonst sieht es leer aus")
+	Bauhelfer.bergring(mitteGebiet - Vector3.new(0, 1, 0), (maxX - minX) / 2, (maxZ - minZ) / 2, 70, z,
+		a.Berg or Enum.Material.Rock, if a.Decke then 0.8 else 1.3)
 	if a.Wasser then
 		for _ = 1, 40 do
-			local p = mitteGebiet + Vector3.new(z:NextNumber(-groesse.X / 2 + 20, groesse.X / 2 - 20), 0, z:NextNumber(-groesse.Z / 2 + 20, groesse.Z / 2 - 20))
+			local p = mitteGebiet + Vector3.new(z:NextNumber(-streuung.X / 2 + 20, streuung.X / 2 - 20), 0, z:NextNumber(-streuung.Z / 2 + 20, streuung.Z / 2 - 20))
 			local r = z:NextNumber(5, 10)
 			if abstandZumPlan(p) > r + 4 then
 				terrain:FillCylinder(CFrame.new(p - Vector3.new(0, 1.5, 0)), 3, r, Enum.Material.Water)
