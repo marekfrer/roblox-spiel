@@ -1,30 +1,31 @@
 -- GebietBau.luau (ModuleScript)
--- Baut die Gebiete ("Level") als KLARE FOLGE VON RÄUMEN (Plan: ideen/level-masterprompt.md):
+-- Baut die Gebiete ("Level") als OFFENE LANDSCHAFTEN wie in großen Action-RPGs
+-- (Plan: ideen/level-masterprompt-2.md):
 --
---   Vorhof (Start) → Gang → Raum 1 → Gang → Raum 2 → … → Vorraum mit Brunnen → Gang → BOSSRAUM
---
---   * Jeder Wellenraum ist von Mauern umschlossen und hat zwei Türen mit Fallgittern.
---     Betritt man ihn, schließt sich das Gitter hinter einem, die Gegner kommen in Wellen.
---     (Den Ablauf steuert Gebiete.server.luau, hier wird nur gebaut.)
---   * Drei Raumformen sorgen für Abwechslung: Säulenhalle, Achteck-Saal und Ruinenhof.
---   * Feuerschalen in den Raumecken und Fackeln an den Toren machen die Räume hell und lesbar.
---   * Außen herum liegt Roblox-"Terrain" (Gras, Schlamm, Fels …) mit Hügeln und der Deko des Gebiets.
+--   * Jedes Gebiet hat eine GRUNDFORM (Pfad, Ring, Raute oder U). Die Form legt fest, wo Lichtungen,
+--     Wege, Nebenpfade, Kontrollpunkte und die Boss-Arena liegen.
+--   * Bauweise: Erst wird ein großer Felsblock aus Roblox-"Terrain" gefüllt, dann werden Wege und
+--     Lichtungen mit "Luft" herausgeschnitten. So entstehen unregelmäßige Klippen wie in echter Landschaft.
+--     In der Höhle bleibt oben Fels stehen: eine echte Höhlendecke.
+--   * Nebenpfade enden an einer Schatztruhe, einem Schrein oder einem Elite-Lager.
+--   * Laternen und leuchtende Dinge säumen den HAUPTWEG, so findet man immer zum Boss.
+--   * Vor dem Boss ein enger Trichter, dann eine runde Arena mit Säulenring und Nebeltor.
 -- Alles wird mit einem festen Zufalls-Startwert erzeugt: Jedes Gebiet sieht jedes Mal gleich aus.
--- Gibt eine Beschreibung zurück (Start, Räume, Tore, Bossraum …), die Gebiete.server.luau benutzt.
+-- Gibt eine Beschreibung zurück (Start, Packs, Kontrollpunkte, Schätze, Arena …) für Gebiete.server.luau.
 
 local Bauhelfer = require(script.Parent.Bauhelfer)
 local Modelle = require(script.Parent.Modelle)
+local GebietDeko = require(script.Parent.GebietDeko)
 local block = Bauhelfer.block
 
 local GebietBau = {}
 
 -- Maße (in Studs). Hier kann man das Leveldesign grob verändern.
-local WAND_HOEHE = 13 -- Höhe der Raummauern
-local TUER_BREITE = 12 -- Breite einer Türöffnung (dort sitzt ein Fallgitter)
-local TOR_HOEHE = 11 -- Höhe der Fallgitter
-local GANG_BREITE = 16 -- Breite der Gänge zwischen den Räumen
-local GANG_LAENGE = 26 -- Länge der Gänge
-local BOSS_RADIUS = 46 -- Größe des Bossraums
+local WEG_BREITE = 20 -- Hauptweg
+local NEBEN_BREITE = 15 -- Nebenpfade
+local TRICHTER_BREITE = 11 -- enger Weg kurz vor dem Boss
+local FELS_HOEHE = 16 -- Höhe der Klippen (Höhle: bis zur Decke)
+local ARENA_RADIUS = 40 -- Größe der Boss-Arena
 
 -- Ursprung eines Gebiets (weit weg von der Lobby und voneinander)
 function GebietBau.ursprung(nummer)
@@ -42,7 +43,7 @@ function Deko.Fels(ordner, pos, z, farbe)
 		Name = "Fels",
 		Size = Vector3.new(z:NextNumber(4, 9), h, z:NextNumber(4, 9)),
 		CFrame = CFrame.new(pos + Vector3.new(0, h / 2 - 0.5, 0)) * CFrame.Angles(z:NextNumber(-0.25, 0.25), z:NextNumber(0, 6.28), z:NextNumber(-0.25, 0.25)),
-		Color = (farbe or Color3.fromRGB(90, 85, 78)):Lerp(Color3.new(0, 0, 0), z:NextNumber(0, 0.35)),
+		Color = (if typeof(farbe) == "Color3" then farbe else Color3.fromRGB(90, 85, 78)):Lerp(Color3.new(0, 0, 0), z:NextNumber(0, 0.35)),
 		Material = Enum.Material.Rock,
 	}, ordner)
 end
@@ -232,15 +233,23 @@ end
 -- Deko-Stücks (z. B. "Grabstein"), wird das Modell aufgestellt statt der Bausteine.
 -- Zahl = ungefähre Höhe in Studs (wird je Stück etwas zufällig verändert).
 -- Laternen, Kerzen, Feuerschalen und Lavarisse bleiben aus Teilen, weil an ihnen Licht und Feuer hängen.
+-- Die zusätzlichen Stücke aus GebietDeko.luau (Fass, Busch, Banner …) kommen in dieselbe Liste
+for name, f in GebietDeko.Stuecke do
+	Deko[name] = f
+end
 local MODELL_HOEHE = {
 	Fels = 5, ToterBaum = 12, Zaun = 3, Grabstein = 3.5, Karren = 4, Tropfstein = 8,
 	Kristall = 5, Basalt = 8, Galgen = 10, Schaedelpfahl = 6, Leiche = 1.5,
+	Heuballen = 3, Vogelscheuche = 7, Fass = 3, Kiste = 2.5, Busch = 3, Pilz = 2, Baumstumpf = 2,
+	Stuetzbalken = 9, Lore = 3, Kette = 10, Banner = 11, Ambos = 3, Knochenhaufen = 1.2,
 }
+-- Durch diese Modelle läuft man hindurch (sonst bleibt man an jedem Busch hängen)
+local OHNE_KOLLISION = { Busch = true, Pilz = true, Knochenhaufen = true, Leiche = true, Banner = true }
 for name, hoehe in MODELL_HOEHE do
 	local ausTeilen = Deko[name]
 	Deko[name] = function(ordner, pos, z, ...)
 		local h = hoehe * z:NextNumber(0.8, 1.25)
-		if Modelle.dekoAufstellen(name, ordner, pos, h, z:NextNumber(0, math.pi * 2)) then
+		if Modelle.dekoAufstellen(name, ordner, pos, h, z:NextNumber(0, math.pi * 2), not OHNE_KOLLISION[name]) then
 			return
 		end
 		return ausTeilen(ordner, pos, z, ...)
@@ -264,17 +273,12 @@ end
 
 
 ---------------------------------------------------------------------
--- BAUSTEINE FÜR RÄUME
+-- BAUSTEINE
 ---------------------------------------------------------------------
-local TweenService = game:GetService("TweenService")
-
--- Farben der Runen: rot = verschlossen/Kampf, gold = offen/geschafft, grau = Ruhe
-local RUNE_ZU = Color3.fromRGB(225, 45, 30)
-local RUNE_OFFEN = Color3.fromRGB(255, 200, 90)
 local RUNE_RUHE = Color3.fromRGB(95, 92, 105)
-
--- Kleine Deko, die auch IN einem Raum stehen darf (blockiert keinen Weg)
-local KLEINE_DEKO = { Grabstein = true, Leiche = true, Schaedelpfahl = true, Kerze = true, Kristall = true, Zaun = true }
+local RUNE_AKTIV = Color3.fromRGB(120, 220, 255)
+local RUNE_KAMPF = Color3.fromRGB(225, 45, 30)
+local RUNE_FREI = Color3.fromRGB(255, 200, 90)
 
 -- Ein Punktlicht. Schatten nur, wo es sich lohnt: Schatten werfende Lichter kosten viel Leistung.
 local function licht(teil, farbe, reichweite, helligkeit, schatten)
@@ -297,8 +301,8 @@ local function feuerAn(teil, groesse)
 	feuer.Parent = teil
 end
 
--- Große Feuerschale auf einem Steinfuß: DIE Lichtquelle in jedem Raum (macht den Raum hell)
-local function raumFeuer(ordner, pos, stil, schatten)
+-- Feuerschale auf einem Steinfuß (Start, Kontrollpunkte, Arena)
+local function feuerschale(ordner, pos, stil, schatten)
 	block({
 		Name = "Feuerschalenfuss", Size = Vector3.new(2, 4, 2), Position = pos + Vector3.new(0, 2, 0),
 		Color = stil.wand:Lerp(Color3.new(0, 0, 0), 0.3), Material = stil.wandMaterial,
@@ -309,215 +313,8 @@ local function raumFeuer(ordner, pos, stil, schatten)
 		Color = Color3.fromRGB(45, 40, 36), Material = Enum.Material.CorrodedMetal,
 	}, ordner)
 	feuerAn(schale, 4)
-	licht(schale, Color3.fromRGB(255, 170, 90), 36, 1.7, schatten)
+	licht(schale, Color3.fromRGB(255, 170, 90), 34, 1.6, schatten)
 	return schale
-end
-
--- Fackel an einer Wand. pos = Punkt auf der Wandfläche (am Boden), blick = von der Wand weg
-local function fackel(ordner, pos, blick)
-	local cf = CFrame.lookAt(pos, pos + blick)
-	block({
-		Name = "Fackelhalter", Size = Vector3.new(0.4, 0.4, 1.6), CFrame = cf * CFrame.new(0, 7, -0.8),
-		Color = Color3.fromRGB(40, 36, 34), Material = Enum.Material.Metal, CanCollide = false,
-	}, ordner)
-	local flamme = block({
-		Name = "Fackel", Size = Vector3.new(0.6, 1.2, 0.6), CFrame = cf * CFrame.new(0, 7.6, -1.6),
-		Color = Color3.fromRGB(255, 150, 50), Material = Enum.Material.Neon, CanCollide = false, CastShadow = false,
-	}, ordner)
-	feuerAn(flamme, 1.6)
-	licht(flamme, Color3.fromRGB(255, 160, 80), 26, 1.4, false)
-end
-
--- MAUER von a nach b (beide auf Bodenhöhe). Bei jedem Punkt in "tueren" bleibt eine Öffnung frei.
--- Die Mauer besteht aus Stücken mit leicht unterschiedlicher Höhe und Pfeilern dazwischen:
--- Das wirkt alt und zerfallen, bleibt aber eine klare Grenze.
-local function mauer(ordner, a, b, tueren, stil, z)
-	local d = b - a
-	local laenge = d.Magnitude
-	local r = d.Unit
-	local frei = {}
-	for _, t in tueren do
-		local s = (t - a):Dot(r)
-		table.insert(frei, { s - TUER_BREITE / 2, s + TUER_BREITE / 2 })
-	end
-	table.sort(frei, function(x, y)
-		return x[1] < y[1]
-	end)
-	local stuecke = {}
-	local von = -1.5 -- etwas überstehen lassen, damit die Ecken geschlossen sind
-	for _, f in frei do
-		table.insert(stuecke, { von, f[1] })
-		von = f[2]
-	end
-	table.insert(stuecke, { von, laenge + 1.5 })
-	for _, st in stuecke do
-		local l = st[2] - st[1]
-		if l > 0.5 then
-			local n = math.max(1, math.round(l / 12))
-			for k = 0, n - 1 do
-				local t0 = st[1] + l * k / n
-				local t1 = st[1] + l * (k + 1) / n
-				local h = WAND_HOEHE + z:NextNumber(-2.5, 1.5)
-				local mitte = a + r * ((t0 + t1) / 2)
-				block({
-					Name = "Mauer",
-					Size = Vector3.new(3, h, t1 - t0 + 0.05),
-					CFrame = CFrame.lookAt(mitte, mitte + r) + Vector3.new(0, h / 2, 0),
-					Color = stil.wand:Lerp(Color3.new(0, 0, 0), z:NextNumber(0, 0.18)),
-					Material = stil.wandMaterial,
-				}, ordner)
-				if k > 0 then
-					local p = a + r * t0
-					block({
-						Name = "Pfeiler", Size = Vector3.new(4.2, WAND_HOEHE + 2, 4.2),
-						CFrame = CFrame.lookAt(p, p + r) + Vector3.new(0, (WAND_HOEHE + 2) / 2, 0),
-						Color = stil.wand:Lerp(Color3.new(0, 0, 0), 0.25), Material = stil.wandMaterial,
-					}, ordner)
-				end
-			end
-		end
-	end
-end
-
--- MAUER EINES VIELECKS (Achteck-Saal, Bossraum). Seite 0 zeigt nach Süden (+Z, dort ist der Eingang),
--- Seite n/2 nach Norden (Ausgang). tuerSeiten = { [0] = true, [4] = true } usw.
-local function vieleckMauer(ordner, mitte, apothem, n, tuerSeiten, stil, z)
-	local radius = apothem / math.cos(math.pi / n)
-	local start = math.rad(90) - math.pi / n
-	for k = 0, n - 1 do
-		local w0 = start + k * 2 * math.pi / n
-		local w1 = w0 + 2 * math.pi / n
-		local a = mitte + Vector3.new(math.cos(w0), 0, math.sin(w0)) * radius
-		local b = mitte + Vector3.new(math.cos(w1), 0, math.sin(w1)) * radius
-		mauer(ordner, a, b, if tuerSeiten[k] then { (a + b) / 2 } else {}, stil, z)
-	end
-end
-
--- Schaltet ein Fallgitter: zu = true lässt es herunterkrachen, false zieht es langsam hoch.
--- sofort = true springt ohne Bewegung (beim Bauen und Zurücksetzen).
-function GebietBau.torSetzen(tor, zu, sofort)
-	if tor.zu == zu and not sofort then
-		return
-	end
-	tor.zu = zu
-	local info = if zu
-		then TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
-		else TweenInfo.new(1.6, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
-	for _, stab in tor.staebe do
-		local ziel = if zu then tor.grund[stab] else tor.grund[stab] + Vector3.new(0, TOR_HOEHE - 0.5, 0)
-		stab.CanCollide = zu
-		if sofort then
-			stab.CFrame = ziel
-		else
-			TweenService:Create(stab, info, { CFrame = ziel }):Play()
-		end
-	end
-	for _, rune in tor.runen do
-		local farbe = if zu then RUNE_ZU else RUNE_OFFEN
-		rune.Color = farbe
-		local l = rune:FindFirstChild("Licht")
-		if l then
-			l.Color = farbe
-		end
-	end
-end
-
--- FALLGITTER: zwei Torpfosten, ein Torhaus mit Zinnen darüber (darin verschwindet das hochgezogene
--- Gitter) und eine leuchtende Rune: ROT = verschlossen, GOLD = offen. So sieht man sofort, wo es weitergeht.
--- mitte = Boden-Mitte der Türöffnung, richtung = Laufrichtung durch die Tür
-local function fallgitter(ordner, mitte, richtung, stil, offen, schildText)
-	local cf = CFrame.lookAt(mitte, mitte + richtung)
-	local modell = Instance.new("Model")
-	modell.Name = "Fallgitter"
-	modell.Parent = ordner
-	local steinFarbe = stil.wand:Lerp(Color3.new(0, 0, 0), 0.15)
-	for _, x in { -1, 1 } do
-		block({
-			Name = "Torpfosten", Size = Vector3.new(3.5, TOR_HOEHE + 3, 5),
-			CFrame = cf * CFrame.new(x * (TUER_BREITE / 2 + 1.5), (TOR_HOEHE + 3) / 2, 0),
-			Color = steinFarbe, Material = stil.wandMaterial,
-		}, modell)
-	end
-	local torhaus = block({
-		Name = "Torhaus", Size = Vector3.new(TUER_BREITE + 7, TOR_HOEHE + 2, 5),
-		CFrame = cf * CFrame.new(0, TOR_HOEHE + (TOR_HOEHE + 2) / 2, 0),
-		Color = steinFarbe, Material = stil.wandMaterial,
-	}, modell)
-	for i = -2, 2 do
-		block({
-			Name = "Zinne", Size = Vector3.new(2, 2, 5.2), CFrame = torhaus.CFrame * CFrame.new(i * 4, (TOR_HOEHE + 2) / 2 + 1, 0),
-			Color = steinFarbe, Material = stil.wandMaterial,
-		}, modell)
-	end
-	local runen = {}
-	for _, seite in { -1, 1 } do
-		local rune = block({
-			Name = "TorRune", Size = Vector3.new(2.6, 2.6, 0.3),
-			CFrame = torhaus.CFrame * CFrame.new(0, -2, seite * 2.6) * CFrame.Angles(0, 0, math.rad(45)),
-			Color = RUNE_OFFEN, Material = Enum.Material.Neon, CanCollide = false,
-		}, modell)
-		local l = Instance.new("PointLight")
-		l.Name = "Licht"
-		l.Range = 18
-		l.Brightness = 1.5
-		l.Color = RUNE_OFFEN
-		l.Parent = rune
-		table.insert(runen, rune)
-	end
-	-- Das Gitter selbst: senkrechte und waagrechte Eisenstäbe (Lücken kleiner als eine Figur)
-	local staebe = {}
-	local eisen = Color3.fromRGB(42, 40, 38)
-	local anzahl = math.floor(TUER_BREITE / 1.5)
-	for i = 0, anzahl do
-		local x = -TUER_BREITE / 2 + 0.4 + i * (TUER_BREITE - 0.8) / anzahl
-		table.insert(staebe, block({
-			Name = "Gitterstab", Size = Vector3.new(0.45, TOR_HOEHE, 0.45), CFrame = cf * CFrame.new(x, TOR_HOEHE / 2, 0),
-			Color = eisen, Material = Enum.Material.CorrodedMetal,
-		}, modell))
-	end
-	for _, y in { 2, 5.5, 9 } do
-		table.insert(staebe, block({
-			Name = "Gitterquerstab", Size = Vector3.new(TUER_BREITE, 0.4, 0.6), CFrame = cf * CFrame.new(0, y, 0),
-			Color = eisen, Material = Enum.Material.CorrodedMetal,
-		}, modell))
-	end
-	if schildText then
-		Bauhelfer.schild(torhaus, schildText, TOR_HOEHE / 2 + 3)
-	end
-	local tor = { staebe = staebe, runen = runen, grund = {}, zu = true, torhaus = torhaus }
-	for _, stab in staebe do
-		tor.grund[stab] = stab.CFrame
-	end
-	GebietBau.torSetzen(tor, not offen, true)
-	return tor
-end
-
--- RAUM-RUNE: ein Kreis aus leuchtenden Zeichen im Boden der Raummitte.
--- Grau = Ruhe, Rot = Kampf läuft, Gold = Raum geschafft.
-local function raumRune(ordner, mitte, radius)
-	block({
-		Name = "Runenkreis", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.3, radius * 2 + 3, radius * 2 + 3),
-		CFrame = CFrame.new(mitte + Vector3.new(0, 0.15, 0)) * CFrame.Angles(0, 0, math.rad(90)),
-		Color = Color3.fromRGB(42, 40, 42), Material = Enum.Material.Slate, CanCollide = false, CanQuery = false,
-	}, ordner)
-	local teile = {}
-	for i = 1, 12 do
-		local w = i / 12 * math.pi * 2
-		table.insert(teile, block({
-			Name = "RaumRune", Size = Vector3.new(1.2, 0.2, 2.2),
-			CFrame = CFrame.new(mitte + Vector3.new(math.cos(w) * radius, 0.32, math.sin(w) * radius)) * CFrame.Angles(0, -w, 0),
-			Color = RUNE_RUHE, Material = Enum.Material.Neon, CanCollide = false, CanQuery = false,
-		}, ordner))
-	end
-	return teile
-end
-
--- Färbt eine Raum-Rune: zustand = "Ruhe", "Kampf" oder "Frei"
-function GebietBau.runenSetzen(teile, zustand)
-	local farbe = if zustand == "Kampf" then RUNE_ZU elseif zustand == "Frei" then RUNE_OFFEN else RUNE_RUHE
-	for _, teil in teile do
-		teil.Color = farbe
-	end
 end
 
 -- Säule mit Fuß und Kapitell (oder ein echtes Modell "Saeule", falls vorhanden)
@@ -531,25 +328,152 @@ local function saeule(ordner, pos, hoehe, stil, z)
 	block({ Name = "Kapitell", Size = Vector3.new(5, 1.2, 5), Position = pos + Vector3.new(0, hoehe + 0.6, 0), Color = farbe, Material = stil.wandMaterial }, ordner)
 end
 
--- Ist p in einem Raum? rand = Abstand, den man mindestens von der Mauer haben muss
-function GebietBau.imRaum(raum, p, rand)
-	local d = p - raum.mitte
-	if math.abs(d.Y) > 30 then
-		return false
+-- Runenkreis im Boden (Boss-Arena): grau = Ruhe, rot = Kampf, gold = geschafft
+local function runenkreis(ordner, mitte, radius)
+	local teile = {}
+	for i = 1, 12 do
+		local w = i / 12 * math.pi * 2
+		table.insert(teile, block({
+			Name = "Rune", Size = Vector3.new(1.2, 0.2, 2.2),
+			CFrame = CFrame.new(mitte + Vector3.new(math.cos(w) * radius, 0.1, math.sin(w) * radius)) * CFrame.Angles(0, -w, 0),
+			Color = RUNE_RUHE, Material = Enum.Material.Neon, CanCollide = false, CanQuery = false,
+		}, ordner))
 	end
-	if raum.form == "vieleck" then
-		return Vector2.new(d.X, d.Z).Magnitude < raum.apothem - rand
-	end
-	return math.abs(d.X) < raum.hb - rand and math.abs(d.Z) < raum.ht - rand
+	return teile
 end
 
--- Abstand eines Punktes zum Grundriss (negativ = innen). Für Hügel und Deko außen herum.
-local function abstandZu(flaeche, p)
-	local d = p - flaeche.mitte
-	if flaeche.radius then
-		return Vector2.new(d.X, d.Z).Magnitude - flaeche.radius
+-- Färbt einen Runenkreis: zustand = "Ruhe", "Kampf" oder "Frei"
+function GebietBau.runenSetzen(teile, zustand)
+	local farbe = if zustand == "Kampf" then RUNE_KAMPF elseif zustand == "Frei" then RUNE_FREI else RUNE_RUHE
+	for _, teil in teile do
+		teil.Color = farbe
 	end
-	return math.max(math.abs(d.X) - flaeche.hb, math.abs(d.Z) - flaeche.ht)
+end
+
+-- Nebeltor vor der Arena: zu = sichtbar und fest
+function GebietBau.torSetzen(tor, zu)
+	for _, teil in tor do
+		teil.CanCollide = zu
+		teil.Transparency = if zu then 0.35 else 1
+	end
+end
+
+local function prompt(teil, name, text, objekt)
+	local p = Instance.new("ProximityPrompt")
+	p.Name = name
+	p.ActionText = text
+	p.ObjectText = objekt
+	p.KeyboardKeyCode = Enum.KeyCode.F
+	p.MaxActivationDistance = 10
+	p.RequiresLineOfSight = false
+	p.Parent = teil
+	return p
+end
+
+---------------------------------------------------------------------
+-- GRUNDFORMEN
+-- Jede Form ist eine Liste von ORTEN (Lichtungen) und WEGEN dazwischen. x/z in Studs relativ zum
+-- Gebiet, Norden = -z. r = Radius der Lichtung. kp = Nummer des Kontrollpunkts (Etappe).
+-- art: Start, Lichtung, Neben (Ende eines Nebenpfads), Trichter (kurz vor dem Boss)
+-- belohnung (nur bei Neben): "Truhe", "Schrein" oder "Elite" (Elite-Lager mit Truhe)
+-- Wege: { von, nach, art } mit art = "Haupt", "Neben" oder "Trichter"
+-- Der dritte Rückgabewert ist der Mittelpunkt der Boss-Arena.
+---------------------------------------------------------------------
+local FORMEN = {}
+
+-- PFAD: ein gewundener Weg nach Norden, Nebenpfade zweigen zur Seite ab
+function FORMEN.Pfad(z)
+	local orte = {
+		S = { x = 0, z = 230, r = 20, art = "Start" },
+		A = { x = z:NextNumber(35, 55), z = 175, r = 24, art = "Lichtung" },
+		B = { x = -z:NextNumber(35, 55), z = 115, r = 26, art = "Lichtung" },
+		C = { x = z:NextNumber(25, 45), z = 55, r = 22, art = "Lichtung", kp = 1 },
+		D = { x = -z:NextNumber(30, 50), z = -5, r = 28, art = "Lichtung" },
+		E = { x = z:NextNumber(25, 45), z = -65, r = 22, art = "Lichtung", kp = 2 },
+		F = { x = 0, z = -115, r = 20, art = "Lichtung" },
+		T = { x = 0, z = -150, r = 8, art = "Trichter" },
+		N1 = { x = -135, z = 150, r = 18, art = "Neben", belohnung = "Truhe" },
+		N2 = { x = 135, z = -25, r = 20, art = "Neben", belohnung = "Elite" },
+		N3 = { x = -125, z = -55, r = 16, art = "Neben", belohnung = "Schrein" },
+	}
+	local wege = {
+		{ "S", "A", "Haupt" }, { "A", "B", "Haupt" }, { "B", "C", "Haupt" }, { "C", "D", "Haupt" },
+		{ "D", "E", "Haupt" }, { "E", "F", "Haupt" }, { "F", "T", "Trichter" },
+		{ "B", "N1", "Neben" }, { "E", "N2", "Neben" }, { "D", "N3", "Neben" },
+	}
+	return orte, wege, { x = 0, z = -195 }
+end
+
+-- RING: zwei Wege links und rechts um einen Felsen herum, sie treffen sich vor dem Boss
+function FORMEN.Ring(z)
+	local orte = {
+		S = { x = 0, z = 230, r = 20, art = "Start" },
+		H = { x = 0, z = 175, r = 26, art = "Lichtung" },
+		L1 = { x = -75, z = 130, r = 22, art = "Lichtung" },
+		L2 = { x = -110, z = 60, r = 26, art = "Lichtung", kp = 1 },
+		L3 = { x = -80, z = -10, r = 22, art = "Lichtung" },
+		R1 = { x = 75, z = 130, r = 22, art = "Lichtung" },
+		R2 = { x = 110, z = 60, r = 26, art = "Lichtung", kp = 1 },
+		R3 = { x = 80, z = -10, r = 22, art = "Lichtung" },
+		J = { x = 0, z = -55, r = 28, art = "Lichtung", kp = 2 },
+		T = { x = 0, z = -95, r = 8, art = "Trichter" },
+		N1 = { x = -190, z = 75, r = 18, art = "Neben", belohnung = "Truhe" },
+		N2 = { x = 190, z = 45, r = 18, art = "Neben", belohnung = "Schrein" },
+		N3 = { x = 165, z = -70, r = 20, art = "Neben", belohnung = "Elite" },
+	}
+	local wege = {
+		{ "S", "H", "Haupt" }, { "H", "L1", "Haupt" }, { "L1", "L2", "Haupt" }, { "L2", "L3", "Haupt" }, { "L3", "J", "Haupt" },
+		{ "H", "R1", "Haupt" }, { "R1", "R2", "Haupt" }, { "R2", "R3", "Haupt" }, { "R3", "J", "Haupt" },
+		{ "J", "T", "Trichter" },
+		{ "L2", "N1", "Neben" }, { "R2", "N2", "Neben" }, { "R3", "N3", "Neben" },
+	}
+	return orte, wege, { x = 0, z = -140 }
+end
+
+-- RAUTE: ein Gang führt in eine große Haupthöhle, von dort gehen drei Wege ab
+function FORMEN.Raute(z)
+	local orte = {
+		S = { x = 0, z = 230, r = 18, art = "Start" },
+		A = { x = 15, z = 175, r = 20, art = "Lichtung" },
+		B = { x = -15, z = 125, r = 20, art = "Lichtung" },
+		H = { x = 0, z = 55, r = 36, art = "Lichtung", kp = 1 },
+		W = { x = -115, z = 45, r = 22, art = "Neben", belohnung = "Elite" },
+		O = { x = 115, z = 70, r = 22, art = "Neben", belohnung = "Truhe" },
+		N = { x = 0, z = -40, r = 24, art = "Lichtung", kp = 2 },
+		N3 = { x = -95, z = -70, r = 16, art = "Neben", belohnung = "Schrein" },
+		T = { x = 0, z = -85, r = 8, art = "Trichter" },
+	}
+	local wege = {
+		{ "S", "A", "Haupt" }, { "A", "B", "Haupt" }, { "B", "H", "Haupt" }, { "H", "N", "Haupt" },
+		{ "N", "T", "Trichter" },
+		{ "H", "W", "Neben" }, { "H", "O", "Neben" }, { "N", "N3", "Neben" },
+	}
+	return orte, wege, { x = 0, z = -130 }
+end
+
+-- U: links nach Norden, oben quer, rechts zurück nach Süden. Die Arena liegt nahe am Eingang,
+-- getrennt durch einen Felsrücken in der Mitte.
+function FORMEN.U(z)
+	local orte = {
+		S = { x = -110, z = 225, r = 20, art = "Start" },
+		A = { x = -120, z = 165, r = 24, art = "Lichtung" },
+		B = { x = -95, z = 100, r = 26, art = "Lichtung", kp = 1 },
+		C = { x = -110, z = 35, r = 24, art = "Lichtung" },
+		D = { x = -55, z = -25, r = 26, art = "Lichtung" },
+		E = { x = 15, z = -40, r = 28, art = "Lichtung", kp = 2 },
+		F = { x = 85, z = -15, r = 24, art = "Lichtung" },
+		G = { x = 110, z = 50, r = 24, art = "Lichtung" },
+		T = { x = 105, z = 90, r = 8, art = "Trichter" },
+		N1 = { x = -195, z = 175, r = 18, art = "Neben", belohnung = "Truhe" },
+		N2 = { x = 15, z = -115, r = 20, art = "Neben", belohnung = "Elite" },
+		N3 = { x = 185, z = 65, r = 16, art = "Neben", belohnung = "Schrein" },
+	}
+	local wege = {
+		{ "S", "A", "Haupt" }, { "A", "B", "Haupt" }, { "B", "C", "Haupt" }, { "C", "D", "Haupt" },
+		{ "D", "E", "Haupt" }, { "E", "F", "Haupt" }, { "F", "G", "Haupt" }, { "G", "T", "Trichter" },
+		{ "A", "N1", "Neben" }, { "E", "N2", "Neben" }, { "G", "N3", "Neben" },
+	}
+	return orte, wege, { x = 105, z = 135 }
 end
 
 ---------------------------------------------------------------------
@@ -565,427 +489,501 @@ function GebietBau.bauen(nummer, L)
 	local deko = Instance.new("Folder")
 	deko.Name = "Deko"
 	deko.Parent = ordner
-	local stil = { wand = a.Wand or Color3.fromRGB(100, 95, 88), wandMaterial = a.WandMaterial or Enum.Material.Cobblestone }
+	local stil = {
+		wand = a.Wand or Color3.fromRGB(100, 95, 88), wandMaterial = a.WandMaterial or Enum.Material.Cobblestone,
+		pflanze = a.Boden:Lerp(Color3.fromRGB(60, 80, 40), 0.4), -- Büsche passend zum Boden
+		hoehle = a.Decke == true, -- Pilze leuchten in der Höhle
+		banner = (L.PortalFarbe or Color3.fromRGB(110, 22, 20)):Lerp(Color3.new(0, 0, 0), 0.45),
+	}
 	local terrain = workspace.Terrain
 	terrain:SetMaterialColor(a.BodenMaterial, a.Boden)
 	terrain:SetMaterialColor(a.WegMaterial, a.Weg)
-	local NORD = Vector3.new(0, 0, -1)
+	local fels = a.Berg or Enum.Material.Rock
+	local hoehle = a.Decke == true
+	local felsHoehe = if hoehle then 40 else FELS_HOEHE
+	local freiHoehe = if hoehle then 22 else 44 -- so hoch wird herausgeschnitten (Höhle: darüber bleibt die Decke)
 
 	-----------------------------------------------------------------
-	-- 1) PLAN: wo liegt welcher Raum? (alles läuft nach Norden, also Richtung -Z)
+	-- 1) PLAN: Orte der Grundform in Weltpositionen umrechnen (manchmal gespiegelt)
 	-----------------------------------------------------------------
-	local plan = {}
-	local z0 = o.Z + 250
-	local vorhof = { art = "Vorhof", form = "rechteck", hb = 18, ht = 16, mitte = Vector3.new(o.X, o.Y, z0 - 16) }
-	vorhof.ausgang = Vector3.new(o.X, o.Y, z0 - 32)
-	table.insert(plan, vorhof)
-
-	local tuer = vorhof.ausgang
-	local arten = { "Halle", "Achteck", "Hof" }
-	local letzteArt = nil
-	local wellenRaeume = {}
-	for i = 1, L.Raeume or 3 do
-		-- Raumformen gemischt, aber nie zweimal dieselbe hintereinander
-		local art
-		repeat
-			art = arten[z:NextInteger(1, #arten)]
-		until art ~= letzteArt
-		letzteArt = art
-		local eingang = tuer + NORD * GANG_LAENGE
-		local raum = { art = art, nummer = i, eingang = eingang, gangVon = tuer }
-		if art == "Achteck" then
-			raum.form = "vieleck"
-			raum.n = 8
-			raum.apothem = z:NextInteger(30, 34)
-			raum.mitte = eingang + NORD * raum.apothem
-			raum.ausgang = raum.mitte + NORD * raum.apothem
-		else
-			raum.form = "rechteck"
-			raum.hb = if art == "Hof" then z:NextInteger(31, 36) else z:NextInteger(27, 32)
-			raum.ht = if art == "Hof" then z:NextInteger(22, 26) else z:NextInteger(24, 29)
-			-- Türen sitzen nicht immer in der Mitte: Der Raum ist mal links, mal rechts vom Gang.
-			local spiel = raum.hb - 12
-			local versatz = z:NextNumber(-spiel, spiel)
-			local mx = math.clamp(eingang.X - versatz, o.X - 150, o.X + 150)
-			mx = eingang.X - math.clamp(eingang.X - mx, -spiel, spiel)
-			raum.mitte = Vector3.new(mx, o.Y, eingang.Z - raum.ht)
-			raum.ausgang = Vector3.new(mx + z:NextNumber(-spiel, spiel), o.Y, eingang.Z - 2 * raum.ht)
-		end
-		table.insert(plan, raum)
-		table.insert(wellenRaeume, raum)
-		tuer = raum.ausgang
+	local orte, wege, arenaXZ = FORMEN[L.Form or "Pfad"](z)
+	local spiegel = if z:NextNumber() < 0.5 then -1 else 1
+	for id, ort in orte do
+		ort.id = id
+		local wackeln = if ort.art == "Start" or ort.art == "Trichter" then 0 else 6
+		ort.pos = o + Vector3.new((ort.x + z:NextNumber(-wackeln, wackeln)) * spiegel, 0, ort.z + z:NextNumber(-wackeln, wackeln))
 	end
-	local eingangV = tuer + NORD * GANG_LAENGE
-	local vorraum = { art = "Vorraum", form = "rechteck", hb = 17, ht = 14, eingang = eingangV, gangVon = tuer, mitte = eingangV + NORD * 14 }
-	vorraum.ausgang = vorraum.mitte + NORD * 14
-	table.insert(plan, vorraum)
-	local eingangB = vorraum.ausgang + NORD * GANG_LAENGE
-	local bossraum = {
-		art = "Boss", form = "vieleck", n = 16, apothem = BOSS_RADIUS,
-		eingang = eingangB, gangVon = vorraum.ausgang, mitte = eingangB + NORD * BOSS_RADIUS,
-	}
-	table.insert(plan, bossraum)
+	local arenaMitte = o + Vector3.new(arenaXZ.x * spiegel, 0, arenaXZ.z)
+	local trichter = orte.T
+	local arenaRichtung = ((arenaMitte - trichter.pos) * Vector3.new(1, 0, 1)).Unit
+	local arenaEingang = arenaMitte - arenaRichtung * ARENA_RADIUS
+	for _, w in wege do
+		w.a, w.b = orte[w[1]], orte[w[2]]
+		w.art = w[3]
+		w.breite = if w.art == "Neben" then NEBEN_BREITE elseif w.art == "Trichter" then TRICHTER_BREITE else WEG_BREITE
+	end
+	-- Der letzte Trichter-Teil führt vom Trichter-Ort in die Arena
+	table.insert(wege, { a = trichter, b = { pos = arenaEingang + arenaRichtung * 3, r = 0 }, art = "Trichter", breite = TRICHTER_BREITE })
 
-	-- Grundrisse sammeln (Räume UND Gänge), daraus die Größe des ganzen Gebiets
-	local flaechen = {}
+	-- Größe des Gebiets
 	local minX, maxX, minZ, maxZ = math.huge, -math.huge, math.huge, -math.huge
-	for _, r in plan do
-		local f = if r.form == "vieleck"
-			then { mitte = r.mitte, radius = r.apothem / math.cos(math.pi / r.n) }
-			else { mitte = r.mitte, hb = r.hb, ht = r.ht }
-		table.insert(flaechen, f)
-		local ex = f.radius or f.hb
-		local ez = f.radius or f.ht
-		minX, maxX = math.min(minX, r.mitte.X - ex), math.max(maxX, r.mitte.X + ex)
-		minZ, maxZ = math.min(minZ, r.mitte.Z - ez), math.max(maxZ, r.mitte.Z + ez)
-		if r.gangVon then
-			table.insert(flaechen, { mitte = (r.gangVon + r.eingang) / 2, hb = GANG_BREITE / 2 + 2, ht = GANG_LAENGE / 2 })
-		end
+	local function ausdehnen(p, r)
+		minX, maxX = math.min(minX, p.X - r), math.max(maxX, p.X + r)
+		minZ, maxZ = math.min(minZ, p.Z - r), math.max(maxZ, p.Z + r)
 	end
-	local function abstandZumPlan(p)
-		local best = math.huge
-		for _, f in flaechen do
-			best = math.min(best, abstandZu(f, p))
-		end
-		return best
+	for _, ort in orte do
+		ausdehnen(ort.pos, ort.r)
 	end
-	local RAND = 230 -- Boden reicht bis unter den Bergring
+	ausdehnen(arenaMitte, ARENA_RADIUS)
 	local mitteGebiet = Vector3.new((minX + maxX) / 2, o.Y, (minZ + maxZ) / 2)
-	local groesse = Vector3.new(maxX - minX + RAND * 2, 12, maxZ - minZ + RAND * 2)
-	local streuung = Vector3.new(maxX - minX + 220, 0, maxZ - minZ + 220) -- Bereich für Hügel und Deko
+	local breiteX, breiteZ = maxX - minX, maxZ - minZ
 
-	-----------------------------------------------------------------
-	-- 2) BODEN aus Terrain, Räume und Gänge bekommen das Weg-Material (sieht ausgetreten aus)
-	-----------------------------------------------------------------
-	terrain:FillBlock(CFrame.new(mitteGebiet - Vector3.new(0, 6, 0)), groesse, a.BodenMaterial)
-	for _, r in plan do
-		if r.form == "vieleck" then
-			terrain:FillCylinder(CFrame.new(r.mitte - Vector3.new(0, 2, 0)), 4, r.apothem / math.cos(math.pi / r.n) + 1, a.WegMaterial)
-		else
-			terrain:FillBlock(CFrame.new(r.mitte - Vector3.new(0, 2, 0)), Vector3.new(r.hb * 2 + 2, 4, r.ht * 2 + 2), a.WegMaterial)
-		end
-		if r.gangVon then
-			terrain:FillBlock(CFrame.lookAt((r.gangVon + r.eingang) / 2, r.eingang) - Vector3.new(0, 2, 0), Vector3.new(GANG_BREITE, 4, GANG_LAENGE + 2), a.WegMaterial)
-		end
-	end
-	if a.Decke then
-		block({
-			Name = "Decke", Size = Vector3.new(groesse.X, 4, groesse.Z), Position = mitteGebiet + Vector3.new(0, 34, 0),
-			Color = Color3.fromRGB(40, 36, 44), Material = Enum.Material.Rock,
-		}, ordner)
-	end
-
-	-----------------------------------------------------------------
-	-- 3) MAUERN, GÄNGE, TORE
-	-----------------------------------------------------------------
-	local tore = {} -- alle Fallgitter mit ihrem Grundzustand (zum Zurücksetzen)
-	local function rechteckMauern(r)
-		local m = r.mitte
-		local nw = m + Vector3.new(-r.hb, 0, -r.ht)
-		local ne = m + Vector3.new(r.hb, 0, -r.ht)
-		local sw = m + Vector3.new(-r.hb, 0, r.ht)
-		local se = m + Vector3.new(r.hb, 0, r.ht)
-		mauer(deko, nw, ne, if r.ausgang then { r.ausgang } else {}, stil, z)
-		mauer(deko, sw, se, if r.eingang then { r.eingang } else {}, stil, z)
-		mauer(deko, nw, sw, {}, stil, z)
-		mauer(deko, ne, se, {}, stil, z)
-	end
-	for _, r in plan do
-		if r.form == "vieleck" then
-			vieleckMauer(deko, r.mitte, r.apothem, r.n, { [0] = r.eingang ~= nil, [r.n / 2] = r.ausgang ~= nil }, stil, z)
-		else
-			rechteckMauern(r)
-		end
-		-- Gang vom vorigen Raum hierher: zwei Mauern und je eine Fackel
-		if r.gangVon then
-			local mitteGang = (r.gangVon + r.eingang) / 2
-			for _, v in { -1, 1 } do
-				local seite = Vector3.new(v * (GANG_BREITE / 2 + 1.5), 0, 0)
-				mauer(deko, r.gangVon + seite, r.eingang + seite, {}, stil, z)
-				fackel(deko, mitteGang + Vector3.new(v * GANG_BREITE / 2, 0, 0), Vector3.new(-v, 0, 0))
+	-- Ist ein Punkt im begehbaren Bereich (Lichtung, Weg, Arena)? rand = zusätzlicher Abstand
+	local function begehbar(p, rand)
+		local flach = p * Vector3.new(1, 0, 1)
+		for _, ort in orte do
+			if (flach - ort.pos * Vector3.new(1, 0, 1)).Magnitude < ort.r + rand then
+				return true
 			end
 		end
-	end
-
-	-- Fallgitter: Wellenräume haben zwei (Eingang offen, Ausgang zu), der Bossraum eins.
-	-- Vorhof und Vorraum haben offene Torbögen (Gitter dauerhaft oben).
-	local function torBauen(pos, offen, text, merken)
-		local t = fallgitter(deko, pos, NORD, stil, offen, text)
-		if merken then
-			table.insert(tore, { tor = t, offen = offen })
+		if (flach - arenaMitte * Vector3.new(1, 0, 1)).Magnitude < ARENA_RADIUS + 2 + rand then
+			return true
 		end
-		return t
-	end
-	torBauen(vorhof.ausgang, true, nil, false)
-	for _, r in wellenRaeume do
-		r.eingangTor = torBauen(r.eingang, true, "Raum " .. r.nummer, true)
-		r.ausgangTor = torBauen(r.ausgang, false, nil, true)
-	end
-	torBauen(vorraum.eingang, true, "Vorraum", false)
-	torBauen(vorraum.ausgang, true, nil, false)
-	bossraum.tor = torBauen(bossraum.eingang, true, L.Boss.Name, true)
-
-	-----------------------------------------------------------------
-	-- 4) EINRICHTUNG DER RÄUME
-	-----------------------------------------------------------------
-	-- Deko des Gebiets, die in Räume passt
-	local kleineDeko = {}
-	for _, art in a.Deko do
-		if KLEINE_DEKO[art] then
-			table.insert(kleineDeko, art)
-		end
-	end
-	if #kleineDeko == 0 then
-		kleineDeko = { "Kerze" }
-	end
-	local function nahAnTuer(r, p, abstand)
-		for _, t in { r.eingang, r.ausgang } do
-			if t and ((p - t) * Vector3.new(1, 0, 1)).Magnitude < abstand then
+		for _, w in wege do
+			local s, e = w.a.pos * Vector3.new(1, 0, 1), w.b.pos * Vector3.new(1, 0, 1)
+			local d = e - s
+			local t = math.clamp((flach - s):Dot(d) / d:Dot(d), 0, 1)
+			if (flach - (s + d * t)).Magnitude < w.breite / 2 + rand then
 				return true
 			end
 		end
 		return false
 	end
-	-- Fackeln innen neben jeder Tür (Raumseite)
-	local function tuerFackeln(r)
-		for _, t in { r.eingang, r.ausgang } do
-			if t then
-				local innen = if t == r.eingang then NORD else -NORD -- Blickrichtung in den Raum
-				for _, v in { -1, 1 } do
-					fackel(deko, t + Vector3.new(v * (TUER_BREITE / 2 + 4), 0, 0) + innen * 1.5, innen)
+
+	-----------------------------------------------------------------
+	-- 2) GELÄNDE: Boden, Felsmasse, dann Wege und Lichtungen herausschneiden
+	-----------------------------------------------------------------
+	local RAND = 200
+	terrain:FillBlock(CFrame.new(mitteGebiet - Vector3.new(0, 6, 0)), Vector3.new(breiteX + RAND * 2, 12, breiteZ + RAND * 2), a.BodenMaterial)
+	terrain:FillBlock(CFrame.new(mitteGebiet + Vector3.new(0, felsHoehe / 2, 0)), Vector3.new(breiteX + 120, felsHoehe, breiteZ + 120), fels)
+
+	local LUFT = Enum.Material.Air
+	local function kreisFrei(p, r)
+		terrain:FillCylinder(CFrame.new(p + Vector3.new(0, freiHoehe / 2, 0)), freiHoehe, r, LUFT)
+	end
+	local function wegFrei(p1, p2, b)
+		local m = (p1 + p2) / 2
+		terrain:FillBlock(CFrame.lookAt(m, p2) + Vector3.new(0, freiHoehe / 2, 0), Vector3.new(b, freiHoehe, (p2 - p1).Magnitude + 2), LUFT)
+	end
+	-- Lichtungen: 2–3 überlappende Kreise ergeben eine unregelmäßige, natürliche Form
+	for _, ort in orte do
+		kreisFrei(ort.pos, ort.r)
+		if ort.art ~= "Trichter" then
+			for _ = 1, 2 do
+				local w = z:NextNumber(0, math.pi * 2)
+				kreisFrei(ort.pos + Vector3.new(math.cos(w), 0, math.sin(w)) * ort.r * 0.45, ort.r * z:NextNumber(0.6, 0.8))
+			end
+		end
+	end
+	for _, w in wege do
+		wegFrei(w.a.pos, w.b.pos, w.breite)
+	end
+	kreisFrei(arenaMitte, ARENA_RADIUS + 2)
+
+	-- Boden bemalen: Wege und Lichtungsmitten bekommen das Weg-Material (ausgetretene Pfade)
+	for _, w in wege do
+		local m = (w.a.pos + w.b.pos) / 2
+		terrain:FillBlock(CFrame.lookAt(m, w.b.pos) - Vector3.new(0, 2, 0), Vector3.new(w.breite * 0.65, 4, (w.b.pos - w.a.pos).Magnitude), a.WegMaterial)
+	end
+	for _, ort in orte do
+		terrain:FillCylinder(CFrame.new(ort.pos - Vector3.new(0, 2, 0)), 4, ort.r * 0.6, a.WegMaterial)
+	end
+
+	-- FELSVORSPRÜNGE in die Lichtungen: brechen die runden Kanten auf
+	local function vorsprung(p)
+		local b = z:NextNumber(6, 10)
+		local h = z:NextNumber(8, if hoehle then 22 else 18)
+		terrain:FillBlock(CFrame.new(p + Vector3.new(0, h / 2 - 1, 0)) * CFrame.Angles(z:NextNumber(-0.3, 0.3), z:NextNumber(0, 6.28), z:NextNumber(-0.3, 0.3)), Vector3.new(b, h, b * z:NextNumber(0.6, 1)), fels)
+	end
+	for _, ort in orte do
+		if ort.art ~= "Trichter" then
+			for _ = 1, math.floor(ort.r / 5) do
+				local w = z:NextNumber(0, math.pi * 2)
+				local p = ort.pos + Vector3.new(math.cos(w), 0, math.sin(w)) * (ort.r + 1.5)
+				-- nicht in einen Weg hinein bauen
+				local imWeg = false
+				for _, weg in wege do
+					if (weg.a == ort or weg.b == ort) then
+						local anderer = if weg.a == ort then weg.b else weg.a
+						local richtung = ((anderer.pos - ort.pos) * Vector3.new(1, 0, 1)).Unit
+						if richtung:Dot(Vector3.new(math.cos(w), 0, math.sin(w))) > 0.75 then
+							imWeg = true
+						end
+					end
+				end
+				if not imWeg then
+					vorsprung(p)
 				end
 			end
 		end
 	end
-	-- Ein Punkt am Rand (innen) eines Raums: für Spawns und Deko
-	local function randPunkte(r, abstand, schritt)
-		local liste = {}
-		if r.form == "vieleck" then
-			local anzahl = math.floor(2 * math.pi * (r.apothem - abstand) / schritt)
-			for k = 0, anzahl - 1 do
-				local w = k / anzahl * math.pi * 2
-				table.insert(liste, r.mitte + Vector3.new(math.cos(w), 0, math.sin(w)) * (r.apothem - abstand))
-			end
-		else
-			for x = -r.hb + abstand, r.hb - abstand, schritt do
-				table.insert(liste, r.mitte + Vector3.new(x, 0, -r.ht + abstand))
-				table.insert(liste, r.mitte + Vector3.new(x, 0, r.ht - abstand))
-			end
-			for zz = -r.ht + abstand + schritt, r.ht - abstand - schritt, schritt do
-				table.insert(liste, r.mitte + Vector3.new(-r.hb + abstand, 0, zz))
-				table.insert(liste, r.mitte + Vector3.new(r.hb - abstand, 0, zz))
+	-- Felszacken oben auf den Klippen (zackige Silhouette statt glatter Kante)
+	if not hoehle then
+		for _ = 1, 140 do
+			local p = mitteGebiet + Vector3.new(z:NextNumber(-breiteX / 2 - 50, breiteX / 2 + 50), felsHoehe, z:NextNumber(-breiteZ / 2 - 50, breiteZ / 2 + 50))
+			if not begehbar(p, 6) then
+				local b = z:NextNumber(5, 12)
+				terrain:FillBlock(CFrame.new(p + Vector3.new(0, b * 0.3, 0)) * CFrame.Angles(z:NextNumber(-0.5, 0.5), z:NextNumber(0, 6.28), z:NextNumber(-0.5, 0.5)), Vector3.new(b, b * z:NextNumber(1, 1.8), b), fels)
 			end
 		end
-		return liste
 	end
 
-	for _, r in wellenRaeume do
-		local m = r.mitte
-		-- Feuerschalen in den vier Ecken (eine davon wirft Schatten, das sieht toll aus)
-		local ecken = {}
-		if r.form == "vieleck" then
-			for k = 0, 3 do
-				local w = math.rad(45 + 90 * k)
-				table.insert(ecken, m + Vector3.new(math.cos(w), 0, math.sin(w)) * (r.apothem - 5))
-			end
-		else
-			for _, e in { { -1, -1 }, { 1, -1 }, { -1, 1 }, { 1, 1 } } do
-				table.insert(ecken, m + Vector3.new(e[1] * (r.hb - 4.5), 0, e[2] * (r.ht - 4.5)))
+	-- WASSER im Moor: flache Tümpel am Rand der Lichtungen (spiegeln das Laternenlicht)
+	if a.Wasser then
+		for _, ort in orte do
+			if ort.art == "Lichtung" then
+				local w = z:NextNumber(0, math.pi * 2)
+				terrain:FillCylinder(CFrame.new(ort.pos + Vector3.new(math.cos(w), 0, math.sin(w)) * ort.r * 0.7 - Vector3.new(0, 1.5, 0)), 3, z:NextNumber(4, 6), Enum.Material.Water)
 			end
 		end
-		for i, p in ecken do
-			raumFeuer(deko, p, stil, i == 1)
-		end
-		tuerFackeln(r)
+	end
 
-		-- Einrichtung je nach Raumform
-		if r.art == "Halle" then
-			-- Säulenhalle: vier hohe Säulen, dazwischen freie Kampffläche
-			for _, e in { { -1, -1 }, { 1, -1 }, { -1, 1 }, { 1, 1 } } do
-				saeule(deko, m + Vector3.new(e[1] * r.hb * 0.45, 0, e[2] * r.ht * 0.42), 17, stil, z)
+	-- BERGE rund um alles (hinter den Klippen)
+	Bauhelfer.bergring(mitteGebiet - Vector3.new(0, 1, 0), breiteX / 2 + 60, breiteZ / 2 + 60, 30, z, fels, if hoehle then 0.6 else 1.1, false)
+
+	-----------------------------------------------------------------
+	-- 3) PLÄTZE VERGEBEN: Wo stehen Monsterlager, Kontrollpunkte, Start und Schätze?
+	--    Die Deko weicht diesen Plätzen aus, damit nichts im Weg steht.
+	-----------------------------------------------------------------
+	-- MONSTER-PACKS: auf den Lichtungen und den längeren Wegstücken (nicht am Start)
+	local lager = {}
+	for _, ort in orte do
+		if ort.art == "Lichtung" then
+			for _ = 1, if ort.r >= 26 then 2 else 1 do
+				local w = z:NextNumber(0, math.pi * 2)
+				table.insert(lager, { pos = ort.pos + Vector3.new(math.cos(w), 0.5, math.sin(w)) * ort.r * 0.35 })
 			end
-			r.runen = raumRune(deko, m, 6)
-		elseif r.art == "Achteck" then
-			-- Achteck-Saal: ein Denkmal in der Mitte, der Runenkreis liegt darum
-			if not Modelle.dekoAufstellen("Statue", deko, m, 12, z:NextNumber(0, math.pi * 2)) then
-				local farbe = stil.wand:Lerp(Color3.new(1, 1, 1), 0.1)
-				block({ Name = "Sockel", Size = Vector3.new(6, 2, 6), Position = m + Vector3.new(0, 1, 0), Color = farbe, Material = stil.wandMaterial }, deko)
-				block({ Name = "Obelisk", Size = Vector3.new(2.6, 10, 2.6), Position = m + Vector3.new(0, 7, 0), Color = farbe, Material = stil.wandMaterial }, deko)
-				local spitze = block({ Name = "Spitze", Size = Vector3.new(1.6, 1.6, 1.6), CFrame = CFrame.new(m + Vector3.new(0, 12.6, 0)) * CFrame.Angles(math.rad(45), 0, math.rad(45)), Color = RUNE_OFFEN, Material = Enum.Material.Neon, CanCollide = false }, deko)
-				licht(spitze, RUNE_OFFEN, 22, 0.8, false)
+		elseif ort.art == "Neben" and ort.belohnung == "Elite" then
+			table.insert(lager, { pos = ort.pos + Vector3.new(0, 0.5, 0), elite = true })
+		end
+	end
+	for _, w in wege do
+		local laenge = (w.b.pos - w.a.pos).Magnitude
+		if w.art ~= "Trichter" and laenge > 55 then
+			table.insert(lager, { pos = (w.a.pos + w.b.pos) / 2 + Vector3.new(0, 0.5, 0) })
+		end
+	end
+
+	local belegt = {} -- { pos, r }
+	local function belegen(p, r)
+		table.insert(belegt, { pos = p * Vector3.new(1, 0, 1), r = r })
+	end
+	local function platzFrei(p, r)
+		local flach = p * Vector3.new(1, 0, 1)
+		for _, b in belegt do
+			if (flach - b.pos).Magnitude < b.r + r then
+				return false
 			end
-			r.runen = raumRune(deko, m, 8)
-		else
-			-- Ruinenhof: niedrige, halb eingestürzte Mauerreste als Deckung
-			local versuche = 0
-			local gebaut = 0
-			while gebaut < 4 and versuche < 40 do
-				versuche += 1
-				local p = m + Vector3.new(z:NextNumber(-r.hb + 12, r.hb - 12), 0, z:NextNumber(-r.ht + 10, r.ht - 10))
-				if (p - m).Magnitude > 13 and not nahAnTuer(r, p, 16) then
-					gebaut += 1
-					local l = z:NextNumber(7, 12)
-					local h = z:NextNumber(3, 5.5)
-					block({
-						Name = "Mauerrest", Size = Vector3.new(2.2, h, l),
-						CFrame = CFrame.new(p + Vector3.new(0, h / 2, 0)) * CFrame.Angles(0, z:NextNumber(0, math.pi), 0),
-						Color = stil.wand:Lerp(Color3.new(0, 0, 0), z:NextNumber(0.05, 0.25)), Material = stil.wandMaterial,
-					}, deko)
+		end
+		return true
+	end
+	for _, l in lager do
+		belegen(l.pos, 11)
+	end
+	for _, ort in orte do
+		if ort.kp then
+			belegen(ort.pos + Vector3.new(ort.r * 0.5, 0, 0), 7)
+		end
+		if ort.art == "Start" then
+			belegen(ort.pos, 13)
+		elseif ort.art == "Neben" then
+			belegen(ort.pos, 9)
+		end
+	end
+	-- Richtung eines Punkts am Lichtungsrand: zeigt sie in einen abgehenden Weg?
+	local function richtungImWeg(ort, richtung)
+		for _, weg in wege do
+			if weg.a == ort or weg.b == ort then
+				local anderer = if weg.a == ort then weg.b else weg.a
+				local r = ((anderer.pos - ort.pos) * Vector3.new(1, 0, 1)).Unit
+				if r:Dot(richtung) > 0.7 then
+					return true
 				end
 			end
-			r.runen = raumRune(deko, m, 6)
 		end
-
-		-- Kleine Deko an den Wänden und Knochen auf dem Boden
-		for _, p in randPunkte(r, 3.5, 9) do
-			if z:NextNumber() < 0.35 and not nahAnTuer(r, p, 11) then
-				Deko[kleineDeko[z:NextInteger(1, #kleineDeko)]](deko, p, z)
-			end
-		end
-		for _ = 1, 4 do
-			local p = m + Vector3.new(z:NextNumber(-14, 14), 0, z:NextNumber(-14, 14))
-			if (p - m).Magnitude > 9 then
-				knochen(deko, p, z)
-			end
-		end
-		if table.find(a.Deko, "Lavariss") then
-			for _ = 1, 3 do
-				Deko.Lavariss(deko, m + Vector3.new(z:NextNumber(-16, 16), 0, z:NextNumber(-16, 16)), z)
-			end
-		end
-
-		-- SPAWN-PUNKTE: hier brechen die Wellen aus dem Boden (nicht direkt an den Türen)
-		r.spawns = {}
-		for _, p in randPunkte(r, 7, 11) do
-			if not nahAnTuer(r, p, 15) then
-				table.insert(r.spawns, p + Vector3.new(0, 0.5, 0))
-			end
-		end
-		-- Kontrollpunkt: kurz vor dem Ausgang (dort geht es nach einem Tod weiter)
-		r.kontrollpunkt = r.ausgang + Vector3.new(0, 3.5, 7)
+		return false
 	end
 
-	-- VORHOF (Start): zwei Feuerschalen, ein Runenstein, Kontrollpunkt des Starts
-	for _, x in { -1, 1 } do
-		raumFeuer(deko, vorhof.mitte + Vector3.new(x * 12, 0, -10), stil, x == 1)
+	-- MONSTERLAGER: Lagerfeuer mit Kisten, Fässern … je nach Gebiet (die Monster "wohnen" hier)
+	for _, l in lager do
+		GebietDeko.lager(deko, l.pos - Vector3.new(0, 0.5, 0), z, a.Lager or "Bauern", Deko, stil)
 	end
-	tuerFackeln(vorhof)
-	local startStein = block({ Name = "Runenstein", Size = Vector3.new(2, 6, 2), Position = vorhof.mitte + Vector3.new(-10, 3, 6), Color = Color3.fromRGB(70, 66, 64), Material = Enum.Material.Slate }, deko)
-	block({ Name = "Rune", Size = Vector3.new(0.3, 2.5, 1), CFrame = startStein.CFrame * CFrame.new(1.05, 0.5, 0), Color = Color3.fromRGB(120, 220, 255), Material = Enum.Material.Neon, CanCollide = false }, deko)
 
-	-- VORRAUM: Brunnen (füllt die Tränke auf) und ein Runenstein als Kontrollpunkt
-	for _, x in { -1, 1 } do
-		raumFeuer(deko, vorraum.mitte + Vector3.new(x * 13, 0, -10), stil, false)
+	-- WAHRZEICHEN: an den größten Lichtungen ein großes Bauwerk am Rand (Mühle, Gruft, Kristall …)
+	local lichtungen = {}
+	for _, ort in orte do
+		if ort.art == "Lichtung" then
+			table.insert(lichtungen, ort)
+		end
 	end
-	tuerFackeln(vorraum)
-	local brunnenPos = vorraum.mitte + Vector3.new(9, 0, 1)
-	local brunnenAnker -- unsichtbarer Punkt für Licht und Schild
-	if Modelle.dekoAufstellen("Brunnen", deko, brunnenPos, 5, 0) then
-		brunnenAnker = block({ Name = "BrunnenAnker", Size = Vector3.new(1, 1, 1), Position = brunnenPos + Vector3.new(0, 4, 0), Transparency = 1, CanCollide = false, CanQuery = false }, deko)
-	else
-		block({ Name = "Brunnenrand", Shape = Enum.PartType.Cylinder, Size = Vector3.new(2.2, 7, 7), CFrame = CFrame.new(brunnenPos + Vector3.new(0, 1.1, 0)) * CFrame.Angles(0, 0, math.rad(90)), Color = stil.wand:Lerp(Color3.new(1, 1, 1), 0.1), Material = stil.wandMaterial }, deko)
-		block({ Name = "Saeulchen", Size = Vector3.new(1.2, 4, 1.2), Position = brunnenPos + Vector3.new(0, 2.6, 0), Color = stil.wand, Material = stil.wandMaterial }, deko)
-		brunnenAnker = block({
-			Name = "Brunnenwasser", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.3, 5.8, 5.8),
-			CFrame = CFrame.new(brunnenPos + Vector3.new(0, 2.1, 0)) * CFrame.Angles(0, 0, math.rad(90)),
-			Color = Color3.fromRGB(90, 200, 255), Material = Enum.Material.Neon, Transparency = 0.25, CanCollide = false,
-		}, deko)
+	table.sort(lichtungen, function(x, y)
+		return x.r > y.r
+	end)
+	local wahrzeichen = a.Wahrzeichen or {}
+	for i, name in wahrzeichen do
+		local ort = lichtungen[i]
+		if not ort then
+			break
+		end
+		for _ = 1, 10 do
+			local w = z:NextNumber(0, math.pi * 2)
+			local richtung = Vector3.new(math.cos(w), 0, math.sin(w))
+			local p = ort.pos + richtung * ort.r * 0.78
+			if not richtungImWeg(ort, richtung) and platzFrei(p, 9) then
+				GebietDeko.wahrzeichen(name, deko, p, z, stil)
+				belegen(p, 10)
+				break
+			end
+		end
 	end
-	local brunnenLicht = licht(brunnenAnker, Color3.fromRGB(110, 200, 255), 22, 1.4, false)
-	Bauhelfer.schild(brunnenAnker, "Brunnen", 4)
-	local brunnen = { position = brunnenPos, anker = brunnenAnker, licht = brunnenLicht }
-	local vorStein = block({ Name = "Runenstein", Size = Vector3.new(2, 6, 2), Position = vorraum.mitte + Vector3.new(-9, 3, 1), Color = Color3.fromRGB(70, 66, 64), Material = Enum.Material.Slate }, deko)
-	local vorRune = block({ Name = "Rune", Size = Vector3.new(0.3, 2.5, 1), CFrame = vorStein.CFrame * CFrame.new(1.05, 0.5, 0), Color = RUNE_RUHE, Material = Enum.Material.Neon, CanCollide = false }, deko)
 
-	-- BOSSRAUM: großer Saal, Pflasterboden, erhöhter Mittelkreis, Säulenring mit Feuer obendrauf
-	local bm = bossraum.mitte
+	-----------------------------------------------------------------
+	-- 4) DEKO: oben auf den Klippen große Dinge (Bäume, Galgen …), in den Lichtungen und an den
+	--    Wegrändern kleine (Felsen, Büsche, Fässer …). Dichter = glaubwürdiger.
+	-----------------------------------------------------------------
+	local KLEIN = {
+		Grabstein = true, Leiche = true, Schaedelpfahl = true, Kerze = true, Kristall = true, Zaun = true, Karren = true,
+		Heuballen = true, Fass = true, Kiste = true, Busch = true, Pilz = true, Baumstumpf = true, Knochenhaufen = true,
+		Ambos = true, Netz = true, Lore = true, Vogelscheuche = true, Stuetzbalken = true, Kette = true, Banner = true,
+	}
+	local kleineDeko, grosseDeko = {}, {}
+	for _, art in a.Deko do
+		if Deko[art] and art ~= "Lavariss" then
+			table.insert(if KLEIN[art] then kleineDeko else grosseDeko, art)
+		end
+	end
+	if #kleineDeko == 0 then
+		kleineDeko = { "Fels" }
+	end
+	if #grosseDeko == 0 then
+		grosseDeko = { "Fels" }
+	end
+	for _, ort in orte do
+		if ort.art ~= "Trichter" then
+			-- am Rand der Lichtung (innen), nicht vor den Wegen und nicht auf belegten Plätzen
+			for _ = 1, math.floor(ort.r / 3.5) do
+				local w = z:NextNumber(0, math.pi * 2)
+				local richtung = Vector3.new(math.cos(w), 0, math.sin(w))
+				local p = ort.pos + richtung * ort.r * z:NextNumber(0.72, 0.92)
+				if not richtungImWeg(ort, richtung) and platzFrei(p, 2) then
+					Deko[kleineDeko[z:NextInteger(1, #kleineDeko)]](deko, p, z, stil)
+				end
+			end
+			knochen(deko, ort.pos + Vector3.new(z:NextNumber(-6, 6), 0, z:NextNumber(-6, 6)), z)
+			-- oben auf der Klippe
+			if not hoehle then
+				for _ = 1, 6 do
+					local w = z:NextNumber(0, math.pi * 2)
+					local p = ort.pos + Vector3.new(math.cos(w), 0, math.sin(w)) * (ort.r + z:NextNumber(8, 22))
+					if not begehbar(p, 4) then
+						Deko[grosseDeko[z:NextInteger(1, #grosseDeko)]](deko, p + Vector3.new(0, felsHoehe, 0), z)
+					end
+				end
+			end
+		end
+	end
+
+	-- WEGRÄNDER: alle paar Schritte etwas am Fuß der Klippe (Felsbrocken, Büsche, Deko des Gebiets)
+	local randDeko = table.clone(kleineDeko)
+	table.insert(randDeko, "Fels")
+	if not hoehle then
+		table.insert(randDeko, "Busch")
+	end
+	for _, w in wege do
+		local s, e = w.a.pos, w.b.pos
+		local d = (e - s) * Vector3.new(1, 0, 1)
+		local laenge = d.Magnitude
+		local r = d.Unit
+		local seite = Vector3.new(-r.Z, 0, r.X)
+		local t = 0
+		while t < laenge do
+			t += z:NextNumber(6, 11)
+			local p = s + r * t + seite * (w.breite / 2 - z:NextNumber(0.5, 2)) * (if z:NextNumber() < 0.5 then 1 else -1)
+			-- nur auf dem Wegstück, nicht schon in einer Lichtung
+			local inLichtung = false
+			for _, ort in orte do
+				if ((p - ort.pos) * Vector3.new(1, 0, 1)).Magnitude < ort.r then
+					inLichtung = true
+					break
+				end
+			end
+			if not inLichtung and platzFrei(p, 2) and z:NextNumber() < 0.75 then
+				local name = randDeko[z:NextInteger(1, #randDeko)]
+				Deko[name](deko, p, z, if name == "Fels" then nil else stil)
+			end
+		end
+	end
+
+	-----------------------------------------------------------------
+	-- 5) LICHT ENTLANG DES HAUPTWEGS: zeigt die Richtung zum Boss
+	-----------------------------------------------------------------
+	for i, w in wege do
+		if w.art == "Haupt" then
+			local s, e = w.a.pos, w.b.pos
+			local r = ((e - s) * Vector3.new(1, 0, 1)).Unit
+			local seite = Vector3.new(-r.Z, 0, r.X) * (if i % 2 == 0 then 1 else -1)
+			local p = (s + e) / 2 + seite * (w.breite / 2 - 2)
+			if hoehle then
+				Deko.Kristall(deko, p, z)
+				Deko.Kristall(deko, p + r * 3, z)
+			else
+				Deko.Laterne(deko, p, z, a.Wasser)
+			end
+			if table.find(a.Deko, "Lavariss") then
+				Deko.Lavariss(deko, (s + e) / 2 + seite * -2, z)
+			end
+		end
+	end
+
+	-----------------------------------------------------------------
+	-- 6) START, KONTROLLPUNKTE, NEBENZIELE
+	-----------------------------------------------------------------
+	local start = orte.S
+	-- Wegpunkt: grüner Stein (wie die grünen Punkte auf der Weltkarte)
+	local wp = block({ Name = "Wegpunkt", Size = Vector3.new(3, 7, 3), Position = start.pos + Vector3.new(-8, 3.5, 4), Color = Color3.fromRGB(60, 64, 60), Material = Enum.Material.Slate }, deko)
+	local wpLicht = block({ Name = "WegpunktRune", Size = Vector3.new(1.6, 1.6, 1.6), CFrame = CFrame.new(wp.Position + Vector3.new(0, 4.6, 0)) * CFrame.Angles(math.rad(45), 0, math.rad(45)), Color = Color3.fromRGB(110, 255, 150), Material = Enum.Material.Neon, CanCollide = false }, deko)
+	licht(wpLicht, Color3.fromRGB(110, 255, 150), 22, 1.4, false)
+	Bauhelfer.schild(wp, "Wegpunkt", 6)
+	feuerschale(deko, start.pos + Vector3.new(9, 0, -6), stil, true)
+
+	local kontrollpunkte = {}
+	local kpGesamt = 0
+	for _, ort in orte do
+		if ort.kp then
+			kpGesamt = math.max(kpGesamt, ort.kp)
+			local pos = ort.pos + Vector3.new(ort.r * 0.5, 0, 0)
+			local stein = block({ Name = "Kontrollpunkt", Size = Vector3.new(2, 6, 2), Position = pos + Vector3.new(0, 3, 0), Color = Color3.fromRGB(70, 66, 64), Material = Enum.Material.Slate }, deko)
+			local rune = block({ Name = "Rune", Size = Vector3.new(0.3, 2.5, 1), CFrame = stein.CFrame * CFrame.new(-1.05, 0.5, 0), Color = RUNE_RUHE, Material = Enum.Material.Neon, CanCollide = false }, deko)
+			feuerschale(deko, pos + Vector3.new(0, 0, 5), stil, false)
+			table.insert(kontrollpunkte, { nr = ort.kp, zone = pos, rune = rune, position = ort.pos + Vector3.new(0, 3.5, 0) })
+		end
+	end
+
+	-- NEBENZIELE am Ende der Nebenpfade
+	local schaetze = {}
+	for _, ort in orte do
+		if ort.art == "Neben" then
+			local p = ort.pos
+			if ort.belohnung == "Schrein" then
+				-- Schrein: Steinaltar mit leuchtender Kugel. F = volle Heilung und Tränke
+				block({ Name = "Altar", Size = Vector3.new(5, 3, 3), Position = p + Vector3.new(0, 1.5, 0), Color = stil.wand, Material = stil.wandMaterial }, deko)
+				for _, x in { -3.5, 3.5 } do
+					block({ Name = "Schreinsaeule", Size = Vector3.new(1.4, 9, 1.4), Position = p + Vector3.new(x, 4.5, 0), Color = stil.wand, Material = stil.wandMaterial }, deko)
+				end
+				local kugel = block({ Name = "Schreinkugel", Shape = Enum.PartType.Ball, Size = Vector3.new(2.2, 2.2, 2.2), Position = p + Vector3.new(0, 4.6, 0), Color = Color3.fromRGB(120, 230, 255), Material = Enum.Material.Neon, CanCollide = false }, deko)
+				local l = licht(kugel, Color3.fromRGB(120, 230, 255), 26, 1.6, false)
+				local pr = prompt(kugel, "SchreinPrompt", "Beten", "Schrein")
+				table.insert(schaetze, { art = "Schrein", pos = p, prompt = pr, kugel = kugel, licht = l })
+			else
+				-- Schatztruhe (beim Elite-Lager größer, mit Bannern und Fackeln)
+				local elite = ort.belohnung == "Elite"
+				local holz = Color3.fromRGB(80, 54, 34)
+				local kiste = block({ Name = "Schatztruhe", Size = Vector3.new(4, 2.4, 2.6) * (if elite then 1.2 else 1), Position = p + Vector3.new(0, 1.2, -ort.r * 0.4), Color = holz, Material = Enum.Material.WoodPlanks }, deko)
+				local deckel = block({ Name = "Deckel", Size = Vector3.new(kiste.Size.X + 0.2, 0.6, kiste.Size.Z + 0.2), Position = kiste.Position + Vector3.new(0, kiste.Size.Y / 2 + 0.3, 0), Color = holz:Lerp(Color3.new(0, 0, 0), 0.2), Material = Enum.Material.WoodPlanks }, deko)
+				for _, x in { -1, 1 } do
+					block({ Name = "Beschlag", Size = Vector3.new(0.3, kiste.Size.Y + 0.7, kiste.Size.Z + 0.3), Position = kiste.Position + Vector3.new(x * (kiste.Size.X / 2 - 0.5), 0.3, 0), Color = Color3.fromRGB(190, 150, 60), Material = Enum.Material.Metal }, deko)
+				end
+				local glanz = licht(deckel, Color3.fromRGB(255, 210, 120), 14, 1, false)
+				local pr = prompt(kiste, "SchatzPrompt", "Öffnen", if elite then "Elite-Truhe" else "Schatztruhe")
+				if elite then
+					for _, x in { -6, 6 } do
+						local stange = block({ Name = "Bannerstange", Size = Vector3.new(0.5, 10, 0.5), Position = kiste.Position + Vector3.new(x, 4, 0), Color = Color3.fromRGB(45, 40, 36), Material = Enum.Material.CorrodedMetal }, deko)
+						block({ Name = "Banner", Size = Vector3.new(2.6, 5, 0.15), Position = stange.Position + Vector3.new(0, 2, 0.4), Color = Color3.fromRGB(110, 20, 20), Material = Enum.Material.Fabric, CanCollide = false }, deko)
+						feuerAn(block({ Name = "Fackel", Size = Vector3.new(0.6, 0.6, 0.6), Position = stange.Position + Vector3.new(0, 5.3, 0), Color = Color3.fromRGB(255, 140, 50), Material = Enum.Material.Neon, CanCollide = false }, deko), 2)
+					end
+				end
+				table.insert(schaetze, { art = "Truhe", elite = elite, pos = kiste.Position, prompt = pr, deckel = deckel, deckelCF = deckel.CFrame, licht = glanz })
+			end
+		end
+	end
+
+	-----------------------------------------------------------------
+	-- 7) BOSS-ARENA: runder Platz, Säulenring mit Feuer, Runenkreis, Nebeltor am Trichter
+	-----------------------------------------------------------------
 	block({
-		Name = "ArenaBoden", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.5, BOSS_RADIUS * 2 + 2, BOSS_RADIUS * 2 + 2),
-		CFrame = CFrame.new(bm + Vector3.new(0, 0.25, 0)) * CFrame.Angles(0, 0, math.rad(90)),
+		Name = "ArenaBoden", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.5, ARENA_RADIUS * 2 + 3, ARENA_RADIUS * 2 + 3),
+		CFrame = CFrame.new(arenaMitte + Vector3.new(0, 0.25, 0)) * CFrame.Angles(0, 0, math.rad(90)),
 		Color = a.Weg:Lerp(Color3.new(0, 0, 0), 0.15), Material = Enum.Material.Cobblestone,
 	}, ordner)
-	block({
-		Name = "Mittelkreis", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.5, 30, 30),
-		CFrame = CFrame.new(bm + Vector3.new(0, 0.6, 0)) * CFrame.Angles(0, 0, math.rad(90)),
-		Color = stil.wand:Lerp(Color3.new(0, 0, 0), 0.1), Material = Enum.Material.Slate,
-	}, ordner)
-	local bossRunen = raumRune(deko, bm + Vector3.new(0, 0.6, 0), 13)
+	local arenaRunen = runenkreis(deko, arenaMitte + Vector3.new(0, 0.5, 0), 13)
 	for k = 0, 7 do
 		local w = math.rad(22.5 + 45 * k)
-		local p = bm + Vector3.new(math.cos(w), 0, math.sin(w)) * (BOSS_RADIUS - 9)
-		saeule(deko, p, 18, stil, z)
-		local schale = block({
-			Name = "Saeulenfeuer", Size = Vector3.new(2.4, 1.2, 2.4), Position = p + Vector3.new(0, 19.8, 0),
-			Color = Color3.fromRGB(45, 40, 36), Material = Enum.Material.CorrodedMetal,
-		}, deko)
-		feuerAn(schale, 4)
-		licht(schale, Color3.fromRGB(255, 160, 80), 44, 1.8, k % 4 == 0)
+		local p = arenaMitte + Vector3.new(math.cos(w), 0, math.sin(w)) * (ARENA_RADIUS - 6)
+		if (p - arenaEingang).Magnitude > 14 then
+			saeule(deko, p, 16, stil, z)
+			local schale = block({ Name = "Saeulenfeuer", Size = Vector3.new(2.4, 1.2, 2.4), Position = p + Vector3.new(0, 17.8, 0), Color = Color3.fromRGB(45, 40, 36), Material = Enum.Material.CorrodedMetal }, deko)
+			feuerAn(schale, 4)
+			licht(schale, Color3.fromRGB(255, 160, 80), 42, 1.7, k % 4 == 0)
+		end
 	end
-	for k = 0, 3 do
-		local w = math.rad(45 + 90 * k)
-		raumFeuer(deko, bm + Vector3.new(math.cos(w), 0, math.sin(w)) * (BOSS_RADIUS - 4), stil, false)
-	end
+	local tor = {}
+	local torCF = CFrame.lookAt(arenaEingang, arenaEingang + arenaRichtung) + Vector3.new(0, 6, 0)
+	table.insert(tor, block({ Name = "Nebeltor", Size = Vector3.new(TRICHTER_BREITE + 4, 12, 1.5), CFrame = torCF, Color = Color3.fromRGB(190, 190, 210), Material = Enum.Material.ForceField, Transparency = 1, CanCollide = false }, ordner))
+	Bauhelfer.schild(tor[1], L.Boss.Name, 8)
 
-	-----------------------------------------------------------------
-	-- 5) AUSSEN HERUM: Hügel, Deko des Gebiets, Wasserlöcher (nie in Räumen oder Gängen)
-	-----------------------------------------------------------------
-	for _ = 1, 140 do
-		local p = mitteGebiet + Vector3.new(z:NextNumber(-streuung.X / 2 + 20, streuung.X / 2 - 20), 0, z:NextNumber(-streuung.Z / 2 + 20, streuung.Z / 2 - 20))
-		local r = z:NextNumber(8, 24)
-		if abstandZumPlan(p) > r + 6 then
-			terrain:FillBall(p - Vector3.new(0, r * z:NextNumber(0.4, 0.7), 0), r, a.Huegel or a.BodenMaterial)
-		end
+	-- KARTE für die Kartenansicht (Tab): nur Grundriss in Weltkoordinaten (x/z), siehe Gebietskarte.client.luau
+	local karte = { orte = {}, wege = {}, punkte = {}, arena = { x = arenaMitte.X, z = arenaMitte.Z, r = ARENA_RADIUS } }
+	for _, ort in orte do
+		table.insert(karte.orte, { x = ort.pos.X, z = ort.pos.Z, r = ort.r, art = ort.art })
 	end
-	for _ = 1, 160 do
-		local p = mitteGebiet + Vector3.new(z:NextNumber(-streuung.X / 2 + 10, streuung.X / 2 - 10), 0, z:NextNumber(-streuung.Z / 2 + 10, streuung.Z / 2 - 10))
-		local d = abstandZumPlan(p)
-		if d > 5 and d < 45 then
-			local art = a.Deko[z:NextInteger(1, #a.Deko)]
-			if art ~= "Lavariss" and art ~= "Kerze" and Deko[art] then
-				Deko[art](deko, p, z)
-			else
-				Deko.Fels(deko, p, z, if a.Decke then Color3.fromRGB(70, 66, 78) else nil)
-			end
-		end
+	for _, w in wege do
+		table.insert(karte.wege, { ax = w.a.pos.X, az = w.a.pos.Z, bx = w.b.pos.X, bz = w.b.pos.Z, b = w.breite, art = w.art })
 	end
-	-- BERGE rundherum (Marek: "außen drumherum Berge, sonst sieht es leer aus")
-	Bauhelfer.bergring(mitteGebiet - Vector3.new(0, 1, 0), (maxX - minX) / 2, (maxZ - minZ) / 2, 70, z,
-		a.Berg or Enum.Material.Rock, if a.Decke then 0.6 else 1.1, false)
-	if a.Wasser then
-		for _ = 1, 40 do
-			local p = mitteGebiet + Vector3.new(z:NextNumber(-streuung.X / 2 + 20, streuung.X / 2 - 20), 0, z:NextNumber(-streuung.Z / 2 + 20, streuung.Z / 2 - 20))
-			local r = z:NextNumber(5, 10)
-			if abstandZumPlan(p) > r + 4 then
-				terrain:FillCylinder(CFrame.new(p - Vector3.new(0, 1.5, 0)), 3, r, Enum.Material.Water)
-			end
-		end
+	table.insert(karte.punkte, { x = start.pos.X, z = start.pos.Z, art = "Wegpunkt" })
+	for _, k in kontrollpunkte do
+		table.insert(karte.punkte, { x = k.zone.X, z = k.zone.Z, art = "Kontrollpunkt", nr = k.nr })
+	end
+	for _, sz in schaetze do
+		table.insert(karte.punkte, { x = sz.pos.X, z = sz.pos.Z, art = sz.art })
 	end
 
 	return {
+		karte = karte,
 		ordner = ordner,
-		start = vorhof.mitte + Vector3.new(0, 3.5, 8),
-		startRichtung = NORD,
-		raeume = wellenRaeume,
-		vorraum = { mitte = vorraum.mitte, brunnen = brunnen, kontrollpunkt = vorraum.mitte + Vector3.new(0, 3.5, 0), rune = vorRune },
+		start = start.pos + Vector3.new(0, 3.5, 0),
+		startRichtung = ((wege[1].b.pos - start.pos) * Vector3.new(1, 0, 1)).Unit,
+		lager = lager,
+		kontrollpunkte = kontrollpunkte,
+		kontrollpunkteGesamt = kpGesamt,
+		schaetze = schaetze,
 		arena = {
-			mitte = bm + Vector3.new(0, 0.5, 0), radius = BOSS_RADIUS - 4, tor = bossraum.tor,
-			eingang = -NORD, runen = bossRunen,
+			mitte = arenaMitte + Vector3.new(0, 0.5, 0), radius = ARENA_RADIUS - 4, tor = tor,
+			eingang = -arenaRichtung, runen = arenaRunen,
 		},
-		tore = tore,
 	}
 end
 
--- Setzt alle Tore und Runen eines Gebiets in den Anfangszustand (bei Laufbeginn und -ende)
+-- Setzt Truhen, Schreine, Runen und das Nebeltor eines Gebiets zurück (bei Laufbeginn und -ende)
 function GebietBau.zuruecksetzen(gebiet)
-	for _, eintrag in gebiet.tore do
-		GebietBau.torSetzen(eintrag.tor, not eintrag.offen, true)
+	for _, s in gebiet.schaetze do
+		s.prompt.Enabled = true
+		if s.deckel then
+			s.deckel.CFrame = s.deckelCF
+		end
+		if s.licht then
+			s.licht:SetAttribute("Basis", if s.art == "Schrein" then 1.6 else 1)
+		end
+		if s.kugel then
+			s.kugel.Transparency = 0
+		end
 	end
-	for _, r in gebiet.raeume do
-		GebietBau.runenSetzen(r.runen, "Ruhe")
+	for _, k in gebiet.kontrollpunkte do
+		k.rune.Color = RUNE_RUHE
 	end
 	GebietBau.runenSetzen(gebiet.arena.runen, "Ruhe")
-	gebiet.vorraum.rune.Color = RUNE_RUHE
-	gebiet.vorraum.brunnen.licht:SetAttribute("Basis", 1.4) -- Brunnen leuchtet wieder voll
+	GebietBau.torSetzen(gebiet.arena.tor, false)
 end
+
+GebietBau.RUNE_AKTIV = RUNE_AKTIV
 
 return GebietBau

@@ -1,0 +1,21 @@
+# Tests ohne Studio
+
+Baut alle Gebiete mit einer Attrappe der Roblox-API (Vector3, CFrame, Terrain, Instance …) und meldet
+Fehler, Teile-, Licht- und Terrain-Zahlen. Studio ersetzt das nicht, findet aber Tippfehler und
+nil-Fehler beim Bauen der Level.
+
+```
+python3 tests/buendeln.py . tests/test_gebiete.luau > /tmp/lauf.luau
+luau /tmp/lauf.luau
+```
+`luau` gibt es unter github.com/luau-lang/luau (Releases, luau-ubuntu.zip bzw. luau-windows.zip).
+
+## Währung und Handwerk
+
+Würfelt tausende Items, wendet alle Währungen zufällig an und prüft die Regeln
+(Vorsilben/Nachsilben, Stufen passend zum Item-Level, Werte in ihrer Spanne, Splitter, Beutefilter).
+
+```
+python3 tests/handwerk_buendeln.py . > /tmp/handwerk.luau
+luau /tmp/handwerk.luau
+```

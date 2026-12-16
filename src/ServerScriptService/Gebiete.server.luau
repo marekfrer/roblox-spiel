@@ -1,19 +1,19 @@
 -- Gebiete.server.luau
--- Baut beim Spielstart die Lobby-Portale und alle Gebiete, und steuert die LÄUFE:
---   * Portal in der Stadt betreten → im Vorhof des Gebiets erscheinen
---   * RÄUME: Wer einen Raum betritt, dem schließt sich das Fallgitter hinter ihm. Die Gegner
---     kommen in WELLEN aus roten Rissen. Letzte Welle besiegt → beide Gitter gehen hoch,
---     es gibt eine Belohnung, die Tränke füllen sich, und der Raum wird zum Kontrollpunkt.
---   * Vorraum mit Brunnen (füllt die Tränke einmal auf), dann der BOSSRAUM:
---     betreten → Gitter zu, der Boss erscheint
+-- Baut beim Spielstart die Lobby-Portale und alle Gebiete, und steuert die LÄUFE
+-- (Plan: ideen/level-masterprompt-2.md):
+--   * Portal in der Stadt oder Weltkarte → am Wegpunkt des Gebiets erscheinen
+--   * Die Gebiete sind Landschaften: Monster-PACKS stehen in der Welt und erscheinen, wenn man näher kommt
+--   * Kontrollpunkte (Runensteine) merken sich den Fortschritt und füllen die Tränke auf
+--   * Nebenpfade: Schatztruhen und Schreine (F drücken), Elite-Lager mit besserer Truhe
+--   * Boss-Arena betreten → das Nebeltor schließt sich, der Boss erscheint
 --   * Boss besiegt → Bonus-Gold, nächstes Gebiet frei, Portal zurück in die Stadt
---   * Tod → zurück zum letzten geschafften Raum, der angefangene Raum setzt sich zurück
+--   * Tod → zurück zum letzten Kontrollpunkt, der Boss setzt sich zurück
 --   * Taste T (Stadtportal) → jederzeit zurück in die Stadt (der Lauf endet)
 --   * Weltkarte (Taste N, Remote "Reisen") → direkt zu jedem freigeschalteten Gebiet reisen
 -- Gold, Beute und Erfahrung bleiben immer erhalten.
 -- Für die Anzeige oben rechts (Raumleiste.client.luau) setzt der Server Attribute am Spieler:
---   RaeumeGesamt, RaeumeGeschafft, RaumStatus ("Bereit", "Kampf", "Boss", "Geschafft"),
---   Welle, WellenGesamt, Gegner
+--   RaeumeGesamt/RaeumeGeschafft (Kontrollpunkte), RaumStatus ("Bereit", "Boss", "Geschafft"),
+--   NebenGesamt/NebenGefunden (Nebenpfade)
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -30,7 +30,6 @@ local MonsterBauer = require(script.Parent.MonsterBauer)
 
 local nachricht = ReplicatedStorage.Remotes.Nachricht
 local block = Bauhelfer.block
-local R = Einstellungen.Raeume
 
 Players.RespawnTime = 3
 
@@ -68,18 +67,45 @@ end
 -- GEBIETE BAUEN
 ---------------------------------------------------------------------
 local gebiete = {}
+-- LEISTUNG: Die Bauteile eines Gebiets (Deko, Lichter, Arena) liegen nur in der Welt, solange
+-- jemand darin spielt. Sonst warten sie im ServerStorage: So muss kein Gerät 4 volle Gebiete
+-- gleichzeitig darstellen. (Das Terrain bleibt immer, es kostet kaum etwas.)
+local ServerStorage = game:GetService("ServerStorage")
+local lager = Instance.new("Folder")
+lager.Name = "GebieteLager"
+lager.Parent = ServerStorage
+local besucher = {} -- besucher[nummer] = Anzahl Spieler im Gebiet
 for nummer, L in Einstellungen.Level do
 	gebiete[nummer] = GebietBau.bauen(nummer, L)
+	gebiete[nummer].ordner.Parent = lager
+	besucher[nummer] = 0
+end
+
+-- Grundrisse für die Kartenansicht (Tab) an alle Geräte geben: ReplicatedStorage > Gebietskarten > "1", "2" …
+local HttpService = game:GetService("HttpService")
+local karten = Instance.new("Folder")
+karten.Name = "Gebietskarten"
+for nummer, gebiet in gebiete do
+	local wert = Instance.new("StringValue")
+	wert.Name = tostring(nummer)
+	wert.Value = HttpService:JSONEncode(gebiet.karte)
+	wert.Parent = karten
+end
+karten.Parent = ReplicatedStorage
+
+local function gebietZeigen(nummer, an)
+	besucher[nummer] = math.max(0, besucher[nummer] + (if an then 1 else -1))
+	gebiete[nummer].ordner.Parent = if besucher[nummer] > 0 then workspace else lager
 end
 
 ---------------------------------------------------------------------
 -- LÄUFE
 ---------------------------------------------------------------------
--- laeufe[player] = { nummer, aktiv, ordner, raumNr (geschaffte Räume), kampf, kontrollpunkt,
---                    kontrollpunktNr, brunnen, boss, geschafft }
+-- laeufe[player] = { nummer, aktiv, ordner, lager = { {pos, elite, erwacht} }, kontrollpunkt,
+--                    kontrollpunktNr, geoeffnet = { [schatz] = true }, boss, geschafft }
 local laeufe = {}
 
-local LAUF_ATTRIBUTE = { "RaeumeGesamt", "RaeumeGeschafft", "RaumStatus", "Welle", "WellenGesamt", "Gegner", "Checkpoint" }
+local LAUF_ATTRIBUTE = { "RaeumeGesamt", "RaeumeGeschafft", "RaumStatus", "NebenGesamt", "NebenGefunden", "Checkpoint" }
 
 local function zurLobby(player)
 	local figur = player.Character
@@ -101,9 +127,9 @@ local function laufBeenden(player)
 	end
 	laeufe[player] = nil
 	lauf.aktiv = false
-	lauf.kampf = nil
 	lauf.ordner:Destroy()
 	GebietBau.zuruecksetzen(gebiete[lauf.nummer])
+	gebietZeigen(lauf.nummer, false)
 	player:SetAttribute("ImLevel", false)
 	player:SetAttribute("Gebiet", 0)
 	for _, name in LAUF_ATTRIBUTE do
@@ -111,18 +137,15 @@ local function laufBeenden(player)
 	end
 end
 
--- Alle lebenden Monster in einem Ordner (auch die, die ein Rufer herbeigeholt hat)
-local function lebendeMonster(ordner)
-	local liste = {}
+-- Monster eines Laufs zählen
+local function monsterImLauf(lauf)
+	local anzahl = 0
 	for _, m in CollectionService:GetTagged("Monster") do
-		if m:IsDescendantOf(ordner) then
-			local humanoid = m:FindFirstChildOfClass("Humanoid")
-			if humanoid and humanoid.Health > 0 then
-				table.insert(liste, m)
-			end
+		if m:IsDescendantOf(lauf.ordner) then
+			anzahl += 1
 		end
 	end
-	return liste
+	return anzahl
 end
 
 -- Würfelt eine Monster-Art aus der Liste des Gebiets (nach Anteilen)
@@ -141,158 +164,195 @@ local function artWuerfeln(L)
 	return L.Monster[1]
 end
 
-local function monsterDef(L, m)
+-- Aktuelle Schwierigkeit (Leicht/Normal/Schwer aus den Einstellungen)
+local function schwierigkeit()
+	return Einstellungen.SchwierigkeitStufen[Einstellungen.Schwierigkeit] or Einstellungen.SchwierigkeitStufen.Normal
+end
+
+-- Gefahr eines Laufs: steigt mit jedem erreichten Kontrollpunkt (tiefer im Gebiet = stärkere Monster)
+local function gefahr(lauf)
+	return 1 + (lauf and lauf.kontrollpunktNr or 0) * Einstellungen.GefahrProKontrollpunkt
+end
+
+local function monsterDef(L, m, lauf)
+	local sw = schwierigkeit()
+	local g = gefahr(lauf)
 	return {
 		Name = m.Name, Rolle = m.Rolle, Farbe = m.Farbe, Augen = m.Augen,
-		Leben = math.floor(L.MonsterLeben * (m.LebenFaktor or 1)),
-		Schaden = L.MonsterSchaden * (m.SchadenFaktor or 1),
+		Leben = math.floor(L.MonsterLeben * (m.LebenFaktor or 1) * sw.Leben * g),
+		Schaden = L.MonsterSchaden * (m.SchadenFaktor or 1) * sw.Schaden * g,
 		Tempo = m.Tempo or L.MonsterTempo,
 		Element = m.Element or "Koerper",
-		Stufe = L.Stufe, Gold = L.GoldProMonster,
+		Stufe = L.Stufe, Gold = math.max(1, math.floor(L.GoldProMonster * sw.Beute)),
 		Res = table.clone(L.Widerstand or {}),
 		Staerkt = m.Staerkt,
 	}
 end
 
----------------------------------------------------------------------
--- WELLEN IN EINEM RAUM
----------------------------------------------------------------------
--- Eine Welle: Monster brechen nacheinander aus roten Rissen am Raumrand hervor.
--- Erst erscheint ein roter Warnkreis, kurz danach das Monster. So sieht man, woher sie kommen.
-local function welleStarten(lauf, raum, kampf, welle, wellen)
-	local L = Einstellungen.Level[lauf.nummer]
-	local gebiet = gebiete[lauf.nummer]
-	local anzahl = math.random(L.WellenGroesse[1], L.WellenGroesse[2])
-		+ (welle - 1) * R.MehrProWelle + (raum.nummer - 1) * R.MehrProRaum
-	anzahl = math.min(anzahl, Einstellungen.MaxAktiveMonster)
-	local extra = (L.Stufe - 1) * Einstellungen.EliteBonusProLevel
-	-- Die letzte Welle führt oft ein seltener Anführer an (im letzten Raum immer)
-	local anfuehrer = welle == wellen and (raum.nummer == #gebiet.raeume or math.random() < R.AnfuehrerChance)
-
-	-- Risse mischen, damit die Monster von verschiedenen Seiten kommen
-	local risse = table.clone(raum.spawns)
-	for i = #risse, 2, -1 do
-		local j = math.random(1, i)
-		risse[i], risse[j] = risse[j], risse[i]
-	end
-	local gruppe = math.max(1, math.ceil(anzahl / 3)) -- je ein Riss für ungefähr 3 Monster
-
-	for i = 1, anzahl do
-		local def = monsterDef(L, artWuerfeln(L))
-		if anfuehrer and i == 1 then
-			def = MonsterBauer.eliteMachen(monsterDef(L, L.Monster[1]), 3)
-		elseif math.random() < Einstellungen.MagischChance + extra then
-			def = MonsterBauer.eliteMachen(def, 2)
+-- Sucht die erste Monster-Art mit dieser Rolle (oder nil)
+local function artMitRolle(L, rolle)
+	local passend = {}
+	for _, m in L.Monster do
+		if m.Rolle == rolle then
+			table.insert(passend, m)
 		end
-		local riss = risse[((i - 1) % gruppe) % #risse + 1]
-		local pos = riss + Vector3.new(math.random(-25, 25) / 10, 0, math.random(-25, 25) / 10)
-		kampf.ausstehend += 1
-		task.delay((i - 1) * 0.15, function()
-			Effekte.warnung(CFrame.new(pos), "Kreis", 2.2, R.SpawnWarnung)
-			task.wait(R.SpawnWarnung)
-			if lauf.aktiv and lauf.kampf == kampf then
-				MonsterBauer.erstellen(pos, def, kampf.ordner)
-			end
-			kampf.ausstehend -= 1
-		end)
 	end
+	return if #passend > 0 then passend[math.random(#passend)] else nil
 end
 
--- Der ganze Kampf in einem Raum: Tor zu, alle Wellen, Tor auf, Belohnung
-local function raumKampf(player, lauf, raum)
+-- Würfelt die Pack-Art nach den Anteilen des Gebiets (L.Packs)
+local function packArtWuerfeln(L)
+	local anteile = L.Packs or { Gemischt = 1 }
+	local summe = 0
+	for _, art in Einstellungen.PackArten do
+		summe += anteile[art] or 0
+	end
+	local wurf = math.random() * summe
+	for _, art in Einstellungen.PackArten do
+		wurf -= anteile[art] or 0
+		if wurf <= 0 then
+			return art
+		end
+	end
+	return "Gemischt"
+end
+
+---------------------------------------------------------------------
+-- MONSTER-PACKS: Eine Gruppe erscheint, wenn man nah genug herankommt.
+-- Jede Gruppe hat eine ART (siehe Einstellungen.PackArten): Horde, Gemischt, Magisch, Selten, Rufer.
+-- Aufstellung wie ein echtes Lager: Nahkämpfer vorne (zum Spieler hin), Schützen und Rufer hinten.
+-- Elite-Lager (am Ende mancher Nebenpfade) sind immer "Selten" mit magischer Leibwache.
+---------------------------------------------------------------------
+local function lagerErwecken(lauf, lager, spielerPos)
 	local L = Einstellungen.Level[lauf.nummer]
-	local gebiet = gebiete[lauf.nummer]
-	local kampf = { raum = raum, ausstehend = 0, ordner = Instance.new("Folder") }
-	kampf.ordner.Name = "Raum" .. raum.nummer
-	kampf.ordner.Parent = lauf.ordner
-	lauf.kampf = kampf
-	local function laeuft()
-		return lauf.aktiv and lauf.kampf == kampf
+	local sw = schwierigkeit()
+	local art = if lager.elite then "Selten" else packArtWuerfeln(L)
+	local anzahl = math.random(L.PackGroesse[1], L.PackGroesse[2]) + (if lager.elite then 2 else 0)
+	local eliteMal = sw.Elite
+	local magischChance = ((L.MagischChance or Einstellungen.MagischChance) + lauf.kontrollpunktNr * Einstellungen.EliteProKontrollpunkt) * eliteMal
+	local seltenChance = (L.SeltenChance or Einstellungen.SeltenChance) * eliteMal
+
+	-- Liste der Monster dieses Packs: { def, hinten }
+	local liste = {}
+	local nahkampf = artMitRolle(L, "Stuermer") or L.Monster[1]
+	if art == "Horde" then
+		anzahl += 3 -- Horden sind groß, aber jedes Monster ist etwas schwächer
+		for _ = 1, anzahl do
+			local d = monsterDef(L, nahkampf, lauf)
+			d.Leben = math.floor(d.Leben * 0.75)
+			table.insert(liste, { def = d })
+		end
+	elseif art == "Magisch" then
+		anzahl = math.max(2, anzahl - 2) -- kleiner, aber alle magisch
+		for _ = 1, anzahl do
+			local m = artWuerfeln(L)
+			table.insert(liste, { def = MonsterBauer.eliteMachen(monsterDef(L, m, lauf), 2), hinten = m.Rolle == "Schuetze" })
+		end
+	elseif art == "Selten" then
+		local anfuehrerArt = artMitRolle(L, "Schildtraeger") or nahkampf
+		table.insert(liste, { def = MonsterBauer.eliteMachen(monsterDef(L, anfuehrerArt, lauf), 3) })
+		for _ = 2, anzahl do
+			local m = artWuerfeln(L)
+			local d = monsterDef(L, m, lauf)
+			if lager.elite and math.random() < 0.5 then
+				d = MonsterBauer.eliteMachen(d, 2)
+			end
+			table.insert(liste, { def = d, hinten = m.Rolle == "Schuetze" })
+		end
+	elseif art == "Rufer" then
+		local rufer = artMitRolle(L, "Rufer") or nahkampf
+		table.insert(liste, { def = monsterDef(L, rufer, lauf), hinten = true })
+		for _ = 2, anzahl do
+			table.insert(liste, { def = monsterDef(L, nahkampf, lauf) })
+		end
+	else -- Gemischt
+		local schuetze = artMitRolle(L, "Schuetze")
+		for i = 1, anzahl do
+			local m = if schuetze and i > anzahl - 2 then schuetze else artWuerfeln(L)
+			table.insert(liste, { def = monsterDef(L, m, lauf), hinten = m.Rolle == "Schuetze" or m.Rolle == "Rufer" })
+		end
+	end
+	-- Normale Monster können zusätzlich magisch oder (selten) zum Anführer werden
+	if art ~= "Magisch" and art ~= "Selten" then
+		for i, eintrag in liste do
+			if i == 1 and math.random() < seltenChance then
+				eintrag.def = MonsterBauer.eliteMachen(eintrag.def, 3)
+			elseif math.random() < magischChance then
+				eintrag.def = MonsterBauer.eliteMachen(eintrag.def, 2)
+			end
+		end
 	end
 
-	GebietBau.torSetzen(raum.eingangTor, true)
-	GebietBau.runenSetzen(raum.runen, "Kampf")
-	local wellen = L.Wellen or 2
-	player:SetAttribute("RaumStatus", "Kampf")
-	player:SetAttribute("WellenGesamt", wellen)
-
-	for welle = 1, wellen do
-		player:SetAttribute("Welle", welle)
-		nachricht:FireClient(player, if welle == wellen then "Letzte Welle!" else "Welle " .. welle .. " von " .. wellen)
-		welleStarten(lauf, raum, kampf, welle, wellen)
-		local beginn = os.clock()
-		task.wait(R.SpawnWarnung + 0.3)
-		while laeuft() do
-			local lebend = lebendeMonster(kampf.ordner)
-			player:SetAttribute("Gegner", #lebend + kampf.ausstehend)
-			if #lebend == 0 and kampf.ausstehend <= 0 then
-				break
-			end
-			-- Ausreißer (aus dem Raum geschoben oder gefallen) zurück an einen Riss holen
-			for _, m in lebend do
-				local wurzel = m:FindFirstChild("HumanoidRootPart")
-				if wurzel and not GebietBau.imRaum(raum, wurzel.Position, 0) then
-					m:PivotTo(CFrame.new(raum.spawns[math.random(1, #raum.spawns)] + Vector3.new(0, 3, 0)))
-				end
-			end
-			-- Notbremse: Eine Welle dauert nie ewig (z. B. wenn ein Monster irgendwo feststeckt)
-			if os.clock() - beginn > R.WellenZeitlimit then
-				for _, m in lebend do
-					m:Destroy()
-				end
-			end
-			task.wait(0.3)
-		end
-		if not laeuft() then
+	-- Aufstellung: "vorne" = Richtung Spieler
+	local zumSpieler = (spielerPos - lager.pos) * Vector3.new(1, 0, 1)
+	zumSpieler = if zumSpieler.Magnitude > 0.1 then zumSpieler.Unit else Vector3.new(0, 0, 1)
+	local seite = Vector3.new(-zumSpieler.Z, 0, zumSpieler.X)
+	for i, eintrag in liste do
+		if not lauf.aktiv then
 			return
 		end
-		if welle < wellen then
-			task.wait(R.WellenPause)
+		local tiefe = if eintrag.hinten then -math.random(6, 9) else math.random(0, 5)
+		local p = lager.pos + zumSpieler * tiefe + seite * math.random(-8, 8)
+		if i == 1 and (art == "Selten" or art == "Rufer") then
+			p = lager.pos + zumSpieler * (if eintrag.hinten then -7 else 0)
 		end
+		-- kleiner Staubring: das Monster steigt aus dem Boden statt einfach aufzutauchen
+		Effekte.ring(p, if eintrag.def.Elite then 5 else 3, if eintrag.def.Elite == 3 then Color3.fromRGB(255, 210, 90)
+			elseif eintrag.def.Elite == 2 then Color3.fromRGB(110, 150, 255) else Color3.fromRGB(120, 105, 90))
+		MonsterBauer.erstellen(p, eintrag.def, lauf.ordner)
+		task.wait(0.08)
 	end
-	if not laeuft() then
-		return
-	end
-
-	-- RAUM GESCHAFFT
-	lauf.kampf = nil
-	lauf.raumNr = raum.nummer
-	lauf.kontrollpunkt = raum.kontrollpunkt
-	lauf.kontrollpunktNr = raum.nummer
-	GebietBau.torSetzen(raum.eingangTor, false)
-	GebietBau.torSetzen(raum.ausgangTor, false)
-	GebietBau.runenSetzen(raum.runen, "Frei")
-	player:SetAttribute("RaeumeGeschafft", raum.nummer)
-	player:SetAttribute("RaumStatus", "Bereit")
-	player:SetAttribute("Welle", 0)
-	player:SetAttribute("Gegner", 0)
-	player:SetAttribute("Checkpoint", raum.nummer)
-	traenkeAuffuellen(player)
-	Effekte.ring(raum.mitte + Vector3.new(0, 0.5, 0), 12, Color3.fromRGB(255, 200, 90))
-	-- Belohnung in der Raummitte: Gold und mindestens ein magisches Item
-	Beute.monsterBeute(raum.mitte + Vector3.new(0, 1, 0), player, {
-		Gold = L.GoldProMonster * R.BelohnungGoldFaktor, Stufe = L.Stufe,
-		BeuteChance = 1, Anzahl = R.BelohnungItems, MindestSeltenheit = 2,
-	})
-	local letzter = raum.nummer == #gebiet.raeume
-	nachricht:FireClient(player, if letzter
-		then "Alle Räume gesäubert!\nDer Weg zum Boss ist frei"
-		else "Raum " .. raum.nummer .. " gesäubert!\nDas Tor öffnet sich")
 end
 
--- Spieler gestorben: Der angefangene Raum setzt sich zurück (Monster weg, Eingang wieder offen)
-local function raumZuruecksetzen(player, lauf)
-	local kampf = lauf.kampf
-	if not kampf then
+---------------------------------------------------------------------
+-- NEBENZIELE: Schatztruhen und Schreine (F drücken)
+---------------------------------------------------------------------
+local function nebenzielBenutzen(player, nummer, schatz)
+	local lauf = laeufe[player]
+	if not lauf or lauf.nummer ~= nummer or lauf.geoeffnet[schatz] then
 		return
 	end
-	lauf.kampf = nil
-	kampf.ordner:Destroy()
-	GebietBau.torSetzen(kampf.raum.eingangTor, false)
-	GebietBau.runenSetzen(kampf.raum.runen, "Ruhe")
-	player:SetAttribute("RaumStatus", "Bereit")
-	player:SetAttribute("Welle", 0)
-	player:SetAttribute("Gegner", 0)
+	local figur = player.Character
+	local humanoid = figur and figur:FindFirstChildOfClass("Humanoid")
+	if not humanoid or humanoid.Health <= 0 then
+		return
+	end
+	lauf.geoeffnet[schatz] = true
+	schatz.prompt.Enabled = false
+	local L = Einstellungen.Level[nummer]
+	if schatz.art == "Schrein" then
+		humanoid.Health = humanoid.MaxHealth
+		player:SetAttribute("Mana", player:GetAttribute("W_Mana") or Einstellungen.StartMana)
+		traenkeAuffuellen(player)
+		schatz.kugel.Transparency = 0.7
+		schatz.licht:SetAttribute("Basis", 0.2)
+		Effekte.ring(schatz.pos + Vector3.new(0, 0.5, 0), 8, Color3.fromRGB(120, 230, 255))
+		nachricht:FireClient(player, "Der Schrein heilt dich\nLeben, Mana und Tränke voll")
+	else
+		-- Deckel klappt auf, die Beute springt heraus
+		schatz.deckel.CFrame = schatz.deckelCF * CFrame.new(0, 0.8, 1.2) * CFrame.Angles(math.rad(-70), 0, 0)
+		schatz.licht:SetAttribute("Basis", 0.2)
+		Beute.monsterBeute(schatz.pos + Vector3.new(0, 2, 0), player, {
+			Gold = L.GoldProMonster * Einstellungen.NebenpfadGoldFaktor * (if schatz.elite then 2 else 1),
+			Stufe = L.Stufe, BeuteChance = 1, MindestSeltenheit = if schatz.elite then 3 else 2,
+			Anzahl = Einstellungen.NebenpfadItems + (if schatz.elite then 1 else 0),
+		})
+		Effekte.ring(schatz.pos, 6, Color3.fromRGB(255, 200, 90))
+		nachricht:FireClient(player, if schatz.elite then "Elite-Truhe geöffnet!" else "Schatztruhe geöffnet!")
+	end
+	local gefunden = 0
+	for _ in lauf.geoeffnet do
+		gefunden += 1
+	end
+	player:SetAttribute("NebenGefunden", gefunden)
+end
+
+for nummer, gebiet in gebiete do
+	for _, schatz in gebiet.schaetze do
+		schatz.prompt.Triggered:Connect(function(player)
+			nebenzielBenutzen(player, nummer, schatz)
+		end)
+	end
 end
 
 ---------------------------------------------------------------------
@@ -305,15 +365,19 @@ local function bossStarten(player, lauf)
 	GebietBau.torSetzen(gebiet.arena.tor, true)
 	GebietBau.runenSetzen(gebiet.arena.runen, "Kampf")
 	player:SetAttribute("RaumStatus", "Boss")
-	nachricht:FireClient(player, L.Boss.Name)
+	-- (Name und Titel des Bosses zeigt jetzt das Boss-Intro, siehe Bosse.luau / Bosskampf.client.luau)
 	task.wait(1.5)
 	if not lauf.aktiv or not lauf.boss then
 		return
 	end
+	-- Jeder Boss hat eigene Stärke-Faktoren (Einstellungen.Level[...].Boss), sonst die Grundwerte
+	local bossLeben = L.Boss.LebenFaktor or Einstellungen.BossLebenFaktor
+	local bossSchaden = L.Boss.SchadenFaktor or Einstellungen.BossSchadenFaktor
 	local def = {
 		Name = L.Boss.Name, Rolle = "Stuermer", Farbe = L.Boss.Farbe, Augen = L.Boss.Augen,
-		Leben = L.MonsterLeben * Einstellungen.BossLebenFaktor,
-		Schaden = L.MonsterSchaden * Einstellungen.BossSchadenFaktor,
+		Leben = math.floor(L.MonsterLeben * bossLeben * schwierigkeit().Leben),
+		Schaden = L.MonsterSchaden * bossSchaden * schwierigkeit().Schaden,
+		BossLebenFaktor = bossLeben, BossSchadenFaktor = bossSchaden, -- damit die Diener des Bosses passend schwach sind
 		Tempo = L.MonsterTempo - 1, Groesse = Einstellungen.BossGroesse,
 		Element = L.Boss.Element or "Koerper", Stufe = L.Stufe,
 		Gold = L.GoldProMonster * Einstellungen.BossGoldFaktor,
@@ -347,7 +411,7 @@ local function bossStarten(player, lauf)
 		player:SetAttribute("RaumStatus", "Geschafft")
 		GebietBau.torSetzen(arena.tor, false)
 		GebietBau.runenSetzen(arena.runen, "Frei")
-		-- Portal zurück in die Stadt in der Mitte des Bossraums
+		-- Portal zurück in die Stadt in der Mitte der Arena
 		local portal = block({
 			Name = "Heimportal", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.4, 8, 8),
 			CFrame = CFrame.new(arena.mitte + Vector3.new(0, 4.5, 0)) * CFrame.Angles(0, math.rad(90), 0),
@@ -387,44 +451,36 @@ local function bossZuruecksetzen(player, lauf)
 end
 
 ---------------------------------------------------------------------
--- ABLAUF: prüft immer wieder, wo der Spieler ist (Raum betreten? Brunnen? Bossraum?)
+-- ABLAUF: prüft immer wieder, ob Packs erwachen, Kontrollpunkte erreicht sind, die Arena betreten wird
 ---------------------------------------------------------------------
 local function laufSteuern(player, lauf)
 	local gebiet = gebiete[lauf.nummer]
-	local anzahlRaeume = #gebiet.raeume
 	while lauf.aktiv do
-		task.wait(0.25)
+		task.wait(0.3)
 		local figur = player.Character
 		local wurzel = figur and figur:FindFirstChild("HumanoidRootPart")
 		local humanoid = figur and figur:FindFirstChildOfClass("Humanoid")
 		if wurzel and humanoid and humanoid.Health > 0 then
 			local p = wurzel.Position
-			-- Den nächsten Raum betreten (ein paar Schritte hinein, damit das Gitter nicht auf dich fällt)
-			if not lauf.kampf then
-				local raum = gebiet.raeume[lauf.raumNr + 1]
-				if raum and GebietBau.imRaum(raum, p, 7) then
-					task.spawn(raumKampf, player, lauf, raum)
+			for _, lager in lauf.lager do
+				if not lager.erwacht and (lager.pos - p).Magnitude < Einstellungen.PackAktivierung
+					and monsterImLauf(lauf) < Einstellungen.MaxAktiveMonster then
+					lager.erwacht = true
+					task.spawn(lagerErwecken, lauf, lager, p)
 				end
 			end
-			-- Vorraum: Kontrollpunkt
-			local vorraum = gebiet.vorraum
-			if lauf.kontrollpunktNr <= anzahlRaeume and lauf.raumNr >= anzahlRaeume
-				and ((p - vorraum.mitte) * Vector3.new(1, 0, 1)).Magnitude < 13 then
-				lauf.kontrollpunktNr = anzahlRaeume + 1
-				lauf.kontrollpunkt = vorraum.kontrollpunkt
-				vorraum.rune.Color = Color3.fromRGB(120, 220, 255)
-				player:SetAttribute("Checkpoint", lauf.kontrollpunktNr)
-				nachricht:FireClient(player, "Kontrollpunkt erreicht")
+			for _, k in gebiet.kontrollpunkte do
+				if lauf.kontrollpunktNr < k.nr and ((k.zone - p) * Vector3.new(1, 0, 1)).Magnitude < 10 then
+					lauf.kontrollpunktNr = k.nr
+					lauf.kontrollpunkt = k.position
+					k.rune.Color = GebietBau.RUNE_AKTIV
+					player:SetAttribute("Checkpoint", k.nr)
+					player:SetAttribute("RaeumeGeschafft", k.nr)
+					traenkeAuffuellen(player)
+					nachricht:FireClient(player, "Kontrollpunkt erreicht\nTränke aufgefüllt")
+				end
 			end
-			-- Brunnen: füllt die Tränke einmal pro Lauf auf
-			if not lauf.brunnen and (p - vorraum.brunnen.position).Magnitude < 9 then
-				lauf.brunnen = true
-				traenkeAuffuellen(player)
-				vorraum.brunnen.licht:SetAttribute("Basis", 0.25)
-				nachricht:FireClient(player, "Der Brunnen füllt deine Tränke auf")
-			end
-			-- Bossraum betreten
-			if lauf.raumNr >= anzahlRaeume and not lauf.boss and not lauf.geschafft then
+			if not lauf.boss and not lauf.geschafft then
 				local d = (p - gebiet.arena.mitte) * Vector3.new(1, 0, 1)
 				if d.Magnitude < gebiet.arena.radius - 8 and math.abs(p.Y - gebiet.arena.mitte.Y) < 20 then
 					task.spawn(bossStarten, player, lauf)
@@ -441,22 +497,25 @@ local function levelStarten(player, nummer)
 	end
 	local gebiet = gebiete[nummer]
 	GebietBau.zuruecksetzen(gebiet)
+	gebietZeigen(nummer, true)
 	local ordner = Instance.new("Folder")
 	ordner.Name = "Lauf_" .. player.Name
 	ordner.Parent = workspace
 	local lauf = {
-		nummer = nummer, aktiv = true, ordner = ordner, raumNr = 0, kampf = nil,
-		kontrollpunkt = gebiet.start, kontrollpunktNr = 0, brunnen = false, boss = false, geschafft = false,
+		nummer = nummer, aktiv = true, ordner = ordner, lager = {}, geoeffnet = {},
+		kontrollpunkt = gebiet.start, kontrollpunktNr = 0, boss = false, geschafft = false,
 	}
+	for _, l in gebiet.lager do
+		table.insert(lauf.lager, { pos = l.pos, elite = l.elite, erwacht = false })
+	end
 	laeufe[player] = lauf
 	player:SetAttribute("ImLevel", true)
 	player:SetAttribute("Gebiet", nummer)
-	player:SetAttribute("RaeumeGesamt", #gebiet.raeume)
+	player:SetAttribute("RaeumeGesamt", gebiet.kontrollpunkteGesamt)
 	player:SetAttribute("RaeumeGeschafft", 0)
 	player:SetAttribute("RaumStatus", "Bereit")
-	player:SetAttribute("Welle", 0)
-	player:SetAttribute("WellenGesamt", Einstellungen.Level[nummer].Wellen or 2)
-	player:SetAttribute("Gegner", 0)
+	player:SetAttribute("NebenGesamt", #gebiet.schaetze)
+	player:SetAttribute("NebenGefunden", 0)
 	player:SetAttribute("Checkpoint", 0)
 	traenkeAuffuellen(player)
 	player:SetAttribute("Mana", player:GetAttribute("W_Mana") or Einstellungen.StartMana)
@@ -464,7 +523,6 @@ local function levelStarten(player, nummer)
 	nachricht:FireClient(player, Einstellungen.Level[nummer].Name .. "\nGebietsstufe " .. Einstellungen.Level[nummer].Stufe)
 	task.spawn(laufSteuern, player, lauf)
 end
-
 ---------------------------------------------------------------------
 -- PORTALE BAUEN (Marmortore mit Gold, die Animation macht Lobby.client.luau)
 ---------------------------------------------------------------------
@@ -621,7 +679,6 @@ local function spielerVorbereiten(player)
 			local l = laeufe[player]
 			if l then
 				nachricht:FireClient(player, "Besiegt!\nDu kehrst zum letzten Kontrollpunkt zurück.")
-				raumZuruecksetzen(player, l)
 				bossZuruecksetzen(player, l)
 			end
 		end)

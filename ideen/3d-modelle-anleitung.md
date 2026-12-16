@@ -133,3 +133,15 @@ Regeln:
 - Gefällt ein Modell nicht: Zeile in `ModellListe.luau` löschen oder andere ID eintragen.
   Steht es schief oder rückwärts: `Drehung = Vector3.new(0, 180, 0)` in die Zeile schreiben,
   zu klein/groß: `Groesse = 1.3`.
+
+## Echte Gegner je Gebiet (16.12. abends)
+
+Jedes Monster und jeder Boss hat jetzt einen eigenen Eintrag in `ModellListe.luau` (Abschnitt `Monster`,
+Schlüssel = Monstername aus `Einstellungen.luau`). Fehlt einer, gilt die Rolle (`Schuetze`, `Rufer`, …).
+
+- **Bewegung:** Hat ein Modell Roblox-Glieder (R15: `LeftUpperArm` …, R6: `Left Arm` …), werden Arme,
+  Beine und Kopf an die Glieder des Monsters geklebt. Waffen und Helme folgen dem Glied, an dem sie hängen.
+  So laufen, schlagen und zaubern die Modelle mit (MonsterAnimation). Modelle ohne Glieder (Spinne, Golem)
+  wippen und beugen sich nur mit dem Rumpf.
+- **Elite:** Elite-Monster bekommen einen leuchtenden Umriss in ihrer Namensfarbe (blau = magisch, gold = selten).
+- In der Ausgabe zeigt jedes geladene Modell `[Modelle] "…" aus dem Creator Store geladen`.

@@ -56,7 +56,7 @@ Wo was steckt:
 
 | Datei | Was sie macht |
 |---|---|
-| `src/ReplicatedStorage/Einstellungen.luau` | Alle Zahlen: Klassen, Zustände, Tränke, Rolle, Drop-Chancen, Räume und Wellen, die 4 Gebiete (Räume, Monster, Boss, Aussehen, Licht). Hier wird feingetunt. |
+| `src/ReplicatedStorage/Einstellungen.luau` | Alle Zahlen: Klassen, Zustände, Tränke, Rolle, Drop-Chancen, Monstergruppen und Nebenpfade, die 4 Gebiete (Form, Monster, Boss, Aussehen, Licht). Hier wird feingetunt. |
 | `src/ReplicatedStorage/Skills.luau` | Alle Skills (Runensteine) und Verstärkungen, Skill-Werte je Stufe. |
 | `src/ReplicatedStorage/Items.luau` | Ausrüstungsplätze, Grundtypen, Eigenschaften (Vorsilben/Nachsilben), Handwerks-Materialien. |
 | `src/ReplicatedStorage/Werte.luau` | Rechnet alle Charakterwerte zusammen (Klasse, Attribute, Items, Passivbaum, Regelknoten). |
@@ -64,11 +64,14 @@ Wo was steckt:
 | `src/ReplicatedStorage/Weltkarte.luau` | Plätze der Gebiete auf der Weltkarte, Akte (Reiter). |
 | `src/ReplicatedStorage/Inventar.luau`, `UiStil.luau`, `Upgrades.luau` | Spielerdaten lesen/schreiben, gemeinsamer Fensterstil, Preise der Ausbildung. |
 | `src/ServerScriptService/Spielerdaten.server.luau` | Laden/Speichern (mit Sitzungssperre und Autosave), Regeneration von Mana, Schild und Leben. |
-| `src/ServerScriptService/Gebiete.server.luau` + `GebietBau.luau` | Portale der Stadt, baut die 4 Gebiete als Raumfolge (Vorhof → Wellenräume mit Fallgittern → Vorraum mit Brunnen → Bossraum), steuert Wellen, Kontrollpunkte und Boss. Plan: `ideen/level-masterprompt.md`. |
+| `src/ServerScriptService/Gebiete.server.luau` + `GebietBau.luau` | Portale der Stadt, baut die 4 Gebiete als offene Landschaft mit eigener Form (Pfad, Ring, Raute, U): Hauptweg mit Monstergruppen, Nebenpfade mit Truhe/Schrein/Elite-Lager, Kontrollpunkte (Runenkreise), Trichter zur Boss-Arena mit Nebeltor. Plan: `ideen/level-masterprompt-2.md`. |
+| `src/ServerScriptService/GebietDeko.luau` | Zusätzliche Deko (Fass, Busch, Banner …), Wahrzeichen (Mühle, Gruft, Kristallherz, Stollen, Esse) und Monsterlager mit Lagerfeuer. |
 | `src/ServerScriptService/SkillDienst.server.luau` | Führt Skills aus, Rolle, Tränke, Leiste belegen, Verstärkungen einsetzen. |
 | `src/ServerScriptService/Kampf.luau` + `Zustaende.luau` | Schadensformel, Widerstände, Rüstung, Schild, Brand/Kälte/Schock/Wucht/Gebrochen. |
 | `src/ServerScriptService/MonsterBauer.luau`, `Bosse.luau`, `Gefahren.luau` | Monster mit Rollen und Seltenheit, Boss-Phasen, Geschosse und rote Bodenwarnungen. |
-| `src/ServerScriptService/Beute.luau` + `ItemWuerfel.luau` | Beute würfeln und fallen lassen (Items, Runensteine, Verstärkungen, Materialien, Gold). |
+| `src/ServerScriptService/Beute.luau` + `ItemWuerfel.luau` | Beute würfeln und fallen lassen (Items mit Item-Level, Runensteine, Verstärkungen, Währung, Gold). |
+| `src/ReplicatedStorage/Waehrung.luau`, `HandwerkRegeln.luau`, `ServerScriptService/Handwerkskunst.luau` | Währung (22 Sorten, Symbole, Drops, Splitter), Regeln und Wirkung am Amboss, Beutefilter-Einstellungen. Anleitung: [`ideen/waehrung-handwerk.md`](waehrung-handwerk.md). |
+| `.../Beutefilter.client.luau`, `ServerScriptService/Beutefilter.server.luau` | Beutefilter-Fenster (Taste O), wird mitgespeichert. |
 | `src/ServerScriptService/Shop.server.luau`, `Handwerk.server.luau` | Anlegen, Verkaufen, Klasse, Passivbaum, Händler, Amboss, Truhe (alles vom Server geprüft). |
 | `src/ServerScriptService/Charakter.luau`, `Schwert.server.luau`, `Effekte.luau` | Werte anwenden und Stufenaufstieg, Schwert in der Hand, Funken/Ringe/Warnungen. |
 | `src/ServerScriptService/Stimmung.server.luau`, `LobbyDeko.server.luau`, `Bauhelfer.luau` | Licht der Stadt, „Goldene Halle“ aus Marmor, Teppichen und Gold mit Händler, Truhe, Amboss und Portalhalle. |
@@ -79,7 +82,8 @@ Wo was steckt:
 | `.../Weltkarte.client.luau`, `ServerScriptService/Wegpunkt.server.luau` | Weltkarte (N oder Wegpunkt-Stein in der Stadt): Wegpunkte anklicken und reisen. |
 | `.../Kamera.client.luau`, `Stimmung.client.luau` | Schulterkamera mit Treffer-Wackeln, Licht je Gebiet und Laterne an der Figur. |
 | `.../MonsterAnimation.client.luau`, `Lobby.client.luau`, `Beute.client.luau`, `Oberflaeche.client.luau` | Monster-Animationen und Zustände, Portale, schwebende Beute (Alt = alle Namen), Nachrichten und Menü. |
-| `.../Raumleiste.client.luau` | Raumleiste oben rechts: geschaffte Räume, aktuelle Welle, verbleibende Gegner, Bossraum. |
+| `.../Gebietskarte.client.luau` | Kartenansicht im Gebiet (Tab): durchsichtiger Grundriss, deckt sich beim Erkunden auf, zeigt Wegpunkt, Kontrollpunkte, Truhen, Schreine, Boss-Arena und dich. |
+| `.../Raumleiste.client.luau` | Leiste oben rechts: erreichte Kontrollpunkte, gefundene Nebenpfade, Boss-Arena. |
 | `.../Aktionshinweise.client.luau`, `Namensschilder.client.luau` | Eigene „[F] Handeln“-Plaketten statt der Roblox-Anzeige, umgestaltete Monster-Namensschilder. |
 
 > **UI-Überarbeitung „Eisen & Bronze“** (PR nach #11): Plan und Stilregeln stehen in
@@ -98,7 +102,8 @@ Wo was steckt:
 | I / G / P | Inventar / Fertigkeiten / Passivbaum |
 | N | Weltkarte (Klick auf grünen Wegpunkt = reisen) |
 | F (in der Lobby) | Händler, Truhe, Amboss benutzen |
-| Alt (gedrückt) | Namen aller Beute am Boden zeigen |
+| Alt (gedrückt) | Namen aller Beute am Boden zeigen (auch ausgeblendete) |
+| O | Beutefilter (welche Beute angezeigt wird) |
 | Esc | Alle Fenster schließen |
 
 ## Kleinste spielbare Version (MVP)
@@ -254,3 +259,7 @@ Nach Mareks Referenzvideo (rote Glühbögen, Bodenbruch in X-Form), komplett sel
 Nach Mareks Wunsch enger an der Genre-Vorlage (eigene Namen und Grafik, nichts übernommen):
 - **Weltkarte (N, Wegpunkt-Stein in der Stadt):** gemalte Landschaft aus Frames, Reiter für Akte (Akt II/III/Endspiel noch verschlossen), grüne Wegpunkt-Medaillons, rote Boss-Zeichen, gestrichelte Goldwege, Nebel über gesperrten Gebieten, Raute „Du bist hier“. Klick reist (Remote `Reisen`), die Portale bleiben zusätzlich.
 - **Passivbaum als Netz:** Herzkreis mit Startpunkten, 12 Speichen, 2 runde Querwege, 36 Knotengruppen (Kreis aus kleinen Knoten, innen 1–3 bedeutende Knoten), Regelknoten außen. Alte Spielstände bekommen ihre Punkte zurück.
+
+## Bosskämpfe (16.12.)
+Plan und Ablauf: `ideen/boss-masterprompt.md`. Daten je Boss: `ReplicatedStorage/BossDaten.luau`, Steuerung: `Bosse.luau`,
+Anzeige (Intro, Boss-Leiste oben): `Bosskampf.client.luau`, einzigartige Beute: `BossBeute.luau`.

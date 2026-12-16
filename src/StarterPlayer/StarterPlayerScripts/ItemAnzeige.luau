@@ -46,7 +46,8 @@ function ItemAnzeige.text(item, zusatz, ohneName, erweitert)
 		table.insert(zeilen, string.format('<font size="17" color="%s"><b>%s</b></font>', UiStil.hex(ItemAnzeige.farbe(item)), item.Name or "?"))
 	end
 	local basis = item.Basis or Items.PlatzNamen[item.Typ] or item.Typ
-	table.insert(zeilen, string.format('<font color="%s">%s · %s · Item-Level %d</font>', GRAU, basis, (s and s.Name) or "", Items.il(item)))
+	local seltenName = if item.Einzigartig then "Einzigartig" else (s and s.Name) or ""
+	table.insert(zeilen, string.format('<font color="%s">%s · %s · Item-Level %d</font>', GRAU, basis, seltenName, Items.il(item)))
 	local grund = Items.grundText(item)
 	if grund ~= "" then
 		local q = item.Qualitaet or 0
@@ -65,7 +66,7 @@ function ItemAnzeige.text(item, zusatz, ohneName, erweitert)
 					if mod.F then
 						zeile ..= string.format('  <font size="11" color="%s">◆ gebannt</font>', BANN)
 					end
-					if erweitert then
+					if erweitert and not item.Einzigartig then
 						local klein, gross = Items.tierSpanne(mod.A, mod.T or 1, item.Seltenheit == 4)
 						zeile ..= string.format('  <font size="11" color="%s">[%d–%d] %s</font>', GRAU, klein, gross,
 							if mod.K then "verderbt" elseif mod.P then "Vorsilbe" else "Nachsilbe")
@@ -83,6 +84,10 @@ function ItemAnzeige.text(item, zusatz, ohneName, erweitert)
 		local s2 = item.Seltenheit
 		table.insert(zeilen, string.format('<font size="12" color="%s">Vorsilben %d/%d · Nachsilben %d/%d</font>',
 			GRAU, vor, Items.MaxVorsilben[s2], nach, Items.MaxNachsilben[s2]))
+	end
+	-- Einzigartige Boss-Items haben einen kleinen Spruch (schräg, in Bronze)
+	if item.Spruch then
+		table.insert(zeilen, string.format('<font color="#b07a3c"><i>„%s“</i></font>', item.Spruch))
 	end
 	table.insert(zeilen, string.format('<font size="12" color="%s">Wert: %d Gold</font>', GRAU, Items.wert(item)))
 	if zusatz then

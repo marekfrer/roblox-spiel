@@ -185,14 +185,19 @@ local FORMEN = {
 
 -- Ein Item fallen lassen. il = Item-Level (optional, sonst aus der Gebietsstufe)
 function Beute.itemFallenLassen(position, stufe, besitzer, mindestSeltenheit, il)
-	local item = ItemWuerfel.item(stufe, mindestSeltenheit, nil, il)
+	Beute.itemObjektFallenLassen(position, ItemWuerfel.item(stufe, mindestSeltenheit, nil, il), besitzer)
+end
+
+-- Lässt ein fertiges Item fallen (z. B. ein einzigartiges Boss-Item aus BossBeute.luau)
+function Beute.itemObjektFallenLassen(position, item, besitzer)
 	local s = Einstellungen.Seltenheiten[item.Seltenheit]
 	local wichtig = if item.Seltenheit >= 3 then "sehr" elseif item.Seltenheit == 2 then "ja" else nil
 	local zone, modell = dropBauen(position, "Item", item.Name, s.Farbe, wichtig, FORMEN[item.Typ] or FORMEN.Waffe,
 		{ Seltenheit = item.Seltenheit, IL = item.IL })
 	aufhebbarMachen(zone, modell, besitzer, function(player)
 		if Beute.insInventar(player, item) then
-			nachricht:FireClient(player, "Gefunden: " .. item.Name .. " (" .. s.Name .. ")")
+			local art = if item.Einzigartig then "Einzigartig" else s.Name
+			nachricht:FireClient(player, "Gefunden: " .. item.Name .. " (" .. art .. ")")
 			return true
 		end
 		return false

@@ -47,6 +47,10 @@ function HandwerkRegeln.pruefen(item, id)
 	if item.V then
 		return "Verderbte Items lassen sich nicht mehr verändern."
 	end
+	-- Einzigartige Boss-Items (BossBeute.luau) haben feste Eigenschaften: nur die Qualität lässt sich verbessern
+	if item.Einzigartig and id ~= "Haerteoel" and id ~= "Nietblech" then
+		return "Einzigartige Items lassen sich nicht umwandeln (nur Härteöl und Nietblech wirken)."
+	end
 	local s = item.Seltenheit or 1
 	local vor, nach = Items.zaehlen(item)
 

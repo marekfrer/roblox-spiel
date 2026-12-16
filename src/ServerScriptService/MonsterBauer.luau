@@ -173,8 +173,8 @@ local function koerperBauen(def)
 	-- Rumpf: dreht sich an der Hüfte (Gelenk unten in der Mitte)
 	local rumpf = koerperteil("Rumpf", Vector3.new(3, 4, 2), Vector3.new(0, -1.4, 0), Vector3.new(0, -1.4, 0), farbe)
 	-- Beine hängen an der Wurzel (nicht am Rumpf), damit sie stehen bleiben, wenn sich der Rumpf beugt
-	koerperteil("LegL", Vector3.new(1.1, 2, 1.1), Vector3.new(-0.75, -1.4, 0), Vector3.new(0, 1, 0), dunkler)
-	koerperteil("LegR", Vector3.new(1.1, 2, 1.1), Vector3.new(0.75, -1.4, 0), Vector3.new(0, 1, 0), dunkler)
+	local beinL = koerperteil("LegL", Vector3.new(1.1, 2, 1.1), Vector3.new(-0.75, -1.4, 0), Vector3.new(0, 1, 0), dunkler)
+	local beinR = koerperteil("LegR", Vector3.new(1.1, 2, 1.1), Vector3.new(0.75, -1.4, 0), Vector3.new(0, 1, 0), dunkler)
 	local kopf = koerperteil("Head", Vector3.new(2, 2, 2), Vector3.new(0, 2, 0), Vector3.new(0, -1, 0), dunkler, nil, rumpf)
 	local armL = koerperteil("ArmL", Vector3.new(1, 3.5, 1), Vector3.new(-2, 1.5, 0), Vector3.new(0, 1.5, 0), dunkler, nil, rumpf)
 	local armR = koerperteil("ArmR", Vector3.new(1, 3.5, 1), Vector3.new(2, 1.5, 0), Vector3.new(0, 1.5, 0), dunkler, nil, rumpf)
@@ -229,11 +229,16 @@ local function koerperBauen(def)
 	-- Gibt es keins, bleibt der Körper aus Teilen sichtbar (siehe Modelle.luau).
 	local hoehe = 7.4 * g -- Füße bis Kopf: Beine 1.4 + Rumpf 4 + Kopf 2
 	local fuesse = koerper.CFrame * CFrame.new(0, -(2 + 1.4) * g, 0)
-	if def.Boss then
-		Modelle.monsterEinbauen(monster, rumpf, fuesse, hoehe, def.Name, "Boss")
-	else
-		Modelle.monsterEinbauen(monster, rumpf, fuesse, hoehe, def.Art or def.Name, def.Rolle or "Stuermer")
-	end
+	-- Arme, Beine und Kopf des Modells hängen an unseren Gliedern, damit sie sich mitbewegen.
+	-- Elite-Monster bekommen einen leuchtenden Umriss in ihrer Namensfarbe (blau / gold).
+	Modelle.monsterEinbauen(monster, {
+		rumpf = rumpf,
+		glieder = { Head = kopf, ArmL = armL, ArmR = armR, LegL = beinL, LegR = beinR },
+		fuesse = fuesse,
+		hoehe = hoehe,
+		namen = if def.Boss then { def.Name, "Boss" } else { def.Art or def.Name, def.Rolle or "Stuermer" },
+		umriss = if def.Elite and not def.Boss then NAMENSFARBE[def.Elite] else nil,
+	})
 	return monster, koerper, kopf
 end
 
