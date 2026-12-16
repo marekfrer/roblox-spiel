@@ -260,27 +260,126 @@ end
 -- fussCFrame = Mitte zwischen den Füßen, Blickrichtung nach vorne
 -- hoehe = so hoch soll das Modell werden
 -- Gibt true zurück, wenn ein Modell eingebaut wurde.
-function Modelle.monsterEinbauen(monster, rumpf, fussCFrame, hoehe, ...)
-	local model = Modelle.holen("Monster", ...)
+-- Welcher Teil eines fertigen Figuren-Modells gehört zu welchem Glied unseres Monsters?
+-- (Namen von Roblox-Figuren: R15 und das ältere R6)
+local GLIED_VON = {
+	Head = "Head",
+	LeftUpperArm = "ArmL", LeftLowerArm = "ArmL", LeftHand = "ArmL", ["Left Arm"] = "ArmL",
+	RightUpperArm = "ArmR", RightLowerArm = "ArmR", RightHand = "ArmR", ["Right Arm"] = "ArmR",
+	LeftUpperLeg = "LegL", LeftLowerLeg = "LegL", LeftFoot = "LegL", ["Left Leg"] = "LegL",
+	RightUpperLeg = "LegR", RightLowerLeg = "LegR", RightFoot = "LegR", ["Right Leg"] = "LegR",
+}
+-- Diese Teile sind der Körper selbst: über sie wird nichts weitergereicht
+local KOERPER_TEILE = { UpperTorso = true, LowerTorso = true, Torso = true, HumanoidRootPart = true }
+
+-- Ordnet jedem Teil des Modells ein Glied zu ("Head", "ArmL", … oder nil = Rumpf).
+-- Teile ohne bekannten Namen (Helm, Schwert in der Hand, Umhang …) bekommen das Glied,
+-- an dem sie im Modell festgeklebt sind. So schwingt ein Schwert mit dem Arm mit.
+local function gliederZuordnen(model)
+	local zuordnung = {}
+	local nachbarn = {}
+	local function verbinden(a, b)
+		if a and b and a:IsDescendantOf(model) and b:IsDescendantOf(model) then
+			nachbarn[a] = nachbarn[a] or {}
+			nachbarn[b] = nachbarn[b] or {}
+			table.insert(nachbarn[a], b)
+			table.insert(nachbarn[b], a)
+		end
+	end
+	local warteschlange = {}
+	for _, ding in model:GetDescendants() do
+		if ding:IsA("JointInstance") or ding:IsA("WeldConstraint") then
+			verbinden(ding.Part0, ding.Part1)
+		elseif ding:IsA("BasePart") and GLIED_VON[ding.Name] then
+			zuordnung[ding] = GLIED_VON[ding.Name]
+			table.insert(warteschlange, ding)
+		end
+	end
+	-- Von den bekannten Gliedern aus über die Klebestellen weitergehen
+	local i = 1
+	while i <= #warteschlange do
+		local teil = warteschlange[i]
+		i += 1
+		for _, nachbar in nachbarn[teil] or {} do
+			if not zuordnung[nachbar] and not KOERPER_TEILE[nachbar.Name] then
+				zuordnung[nachbar] = zuordnung[teil]
+				table.insert(warteschlange, nachbar)
+			end
+		end
+	end
+	return zuordnung
+end
+
+-- Baut ein echtes 3D-Modell in ein Monster ein.
+-- daten = {
+--   rumpf   = Rumpf-Teil des Monsters,
+--   glieder = { Head = kopf, ArmL = …, ArmR = …, LegL = …, LegR = … } (optional),
+--   fuesse  = CFrame der Füße, hoehe = Höhe in Studs,
+--   namen   = { "Moderling", "Stuermer" } (der erste vorhandene gewinnt),
+--   umriss  = Color3 oder nil (leuchtender Umriss, z. B. für Elite-Monster),
+-- }
+-- Hat das Modell Arme und Beine mit Roblox-Namen (R15/R6), werden sie an die Arme und Beine
+-- des Monsters geklebt. Dann bewegt MonsterAnimation sie mit: Schritte, Schwünge, Zauber.
+function Modelle.monsterEinbauen(monster, daten)
+	local model = Modelle.holen("Monster", table.unpack(daten.namen))
 	if not model then
 		return false
 	end
-	aufHoeheBringen(model, hoehe)
+	aufHoeheBringen(model, daten.hoehe)
 	-- Unterkante des Modells auf die Füße stellen, Vorderseite (-Z) nach vorne
 	local box, groesse = model:GetBoundingBox()
 	local pivotZuBox = model:GetPivot():ToObjectSpace(box)
-	local zielBox = fussCFrame * drehungVon(model) * CFrame.new(0, groesse.Y / 2, 0)
+	local zielBox = daten.fuesse * drehungVon(model) * CFrame.new(0, groesse.Y / 2, 0)
 	model:PivotTo(zielBox * pivotZuBox:Inverse())
 	nurAussehen(model, "Monster")
-	ankleben(model, rumpf)
+
+	-- Glieder zuordnen, dann alle alten Verbindungen im Modell lösen und neu ankleben
+	local zuordnung = gliederZuordnen(model)
+	for _, ding in model:GetDescendants() do
+		if ding:IsA("JointInstance") or ding:IsA("WeldConstraint") then
+			ding:Destroy()
+		end
+	end
+	local glieder = daten.glieder or {}
+	local bewegt = 0
+	for _, teil in teileVon(model) do
+		local glied = glieder[zuordnung[teil] or ""]
+		if glied then
+			bewegt += 1
+		end
+		local an = glied or daten.rumpf
+		local kleber = Instance.new("Weld")
+		kleber.Name = "ModellKleber"
+		kleber.Part0 = an
+		kleber.Part1 = teil
+		kleber.C0 = an.CFrame:ToObjectSpace(teil.CFrame)
+		kleber.Parent = teil
+		if teil.Name == "HumanoidRootPart" then
+			teil.Transparency = 1
+		end
+	end
+	model:SetAttribute("BewegteTeile", bewegt) -- 0 = steifes Modell (z. B. Spinne), nur der Rumpf wippt
 
 	-- Alte Teile verstecken (außer der Wurzel, die ist schon unsichtbar)
 	for _, teil in monster:GetDescendants() do
-		if teil:IsA("BasePart") and teil.Name ~= "HumanoidRootPart" then
+		if teil:IsA("BasePart") and teil.Name ~= "HumanoidRootPart" and not teil:IsDescendantOf(model) then
 			teil.Transparency = 1
 			teil.CastShadow = false
 		end
 	end
+
+	-- Leuchtender Umriss (Elite-Monster sind so von weitem erkennbar)
+	if daten.umriss then
+		local umriss = Instance.new("Highlight")
+		umriss.Name = "EliteUmriss"
+		umriss.FillTransparency = 0.85
+		umriss.FillColor = daten.umriss
+		umriss.OutlineColor = daten.umriss
+		umriss.OutlineTransparency = 0.1
+		umriss.DepthMode = Enum.HighlightDepthMode.Occluded
+		umriss.Parent = model
+	end
+
 	model.Name = "Aussehen"
 	model.Parent = monster
 	monster:SetAttribute("HatModell", true)
