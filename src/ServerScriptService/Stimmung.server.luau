@@ -1,7 +1,6 @@
 -- Stimmung.server.luau
--- Stellt Licht, Nebel und Farben für die düstere Fantasy-Stimmung ein:
--- Abenddämmerung, kühles Umgebungslicht, warme Feuer, leichter Dunst.
--- Das sind die Werte für die Lobby. In den Gebieten stellt das Gerät eigene Werte ein
+-- Stellt Licht, Nebel und Farben ein. Das sind die Werte für die STADT (Lobby):
+-- warme, helle Abendsonne auf Marmor und Gold, leichter Dunst. Prächtig und gut lesbar. In den Gebieten stellt das Gerät eigene Werte ein
 -- (Stimmung.client.luau, Werte in Einstellungen.Level[...].Licht).
 -- WICHTIG (einmal in Studio einstellen, per Skript geht es nicht überall):
 --   Lighting → LightingStyle = Realistic und PrioritizeLightingQuality = an
@@ -11,13 +10,14 @@
 local Lighting = game:GetService("Lighting")
 
 -- Tageszeit: kurz nach Sonnenuntergang (18.5 = 18:30 Uhr)
-Lighting.ClockTime = 18.3
-Lighting.Brightness = 1.2
+Lighting.ClockTime = 16.8 -- später Nachmittag: goldenes, schräges Licht
+Lighting.Brightness = 2.6
+Lighting.ExposureCompensation = 0.15
 Lighting.GlobalShadows = true
-Lighting.Ambient = Color3.fromRGB(40, 38, 36) -- Licht im Schatten: dunkel
-Lighting.OutdoorAmbient = Color3.fromRGB(70, 66, 60)
-Lighting.ColorShift_Top = Color3.fromRGB(255, 180, 130) -- warmer Schimmer der tiefen Sonne
-Lighting.EnvironmentDiffuseScale = 0.5
+Lighting.Ambient = Color3.fromRGB(92, 82, 72) -- Licht im Schatten: warm, nicht schwarz
+Lighting.OutdoorAmbient = Color3.fromRGB(138, 124, 108)
+Lighting.ColorShift_Top = Color3.fromRGB(255, 196, 140) -- warmer Schimmer der tiefen Sonne
+Lighting.EnvironmentDiffuseScale = 0.6
 Lighting.EnvironmentSpecularScale = 1
 -- Neuere Lichteinstellungen von Roblox. pcall = "versuch es", falls die Studio-Version sie
 -- (noch) nicht kennt oder Skripte sie nicht ändern dürfen. Dann bitte von Hand einstellen.
@@ -45,12 +45,12 @@ end
 
 -- Dunst in der Luft: macht Entferntes blasser und bräunlich
 local dunst = effekt("Atmosphere", "Dunst")
-dunst.Density = 0.4
+dunst.Density = 0.28
 dunst.Offset = 0.15
 dunst.Color = Color3.fromRGB(190, 180, 160)
 dunst.Decay = Color3.fromRGB(90, 80, 70)
 dunst.Glare = 0
-dunst.Haze = 2
+dunst.Haze = 1.2
 
 -- Leuchten: helle Dinge (Feuer, Portale, Neon) strahlen weich
 local leuchten = effekt("BloomEffect", "Leuchten")
@@ -60,14 +60,14 @@ leuchten.Threshold = 1.5 -- nur helle Effekte leuchten
 
 -- Farben: etwas weniger bunt, mehr Kontrast, leicht warm getönt
 local farben = effekt("ColorCorrectionEffect", "Farben")
-farben.Saturation = -0.25
-farben.Contrast = 0.15
-farben.Brightness = -0.02
+farben.Saturation = -0.05 -- in der Stadt dürfen Rot und Gold leuchten
+farben.Contrast = 0.12
+farben.Brightness = 0
 farben.TintColor = Color3.fromRGB(255, 240, 225)
 
 -- Sonnenstrahlen: ganz schwach
 local strahlen = effekt("SunRaysEffect", "Strahlen")
-strahlen.Intensity = 0.05
+strahlen.Intensity = 0.08
 strahlen.Spread = 0.6
 
 -- Tiefenunschärfe: ganz weit Entferntes wird minimal weich, das wirkt wie ein gemaltes Bild
@@ -80,7 +80,7 @@ tiefe.NearIntensity = 0
 -- Wolkendecke: tief hängend und grau (Wolken gehören zum Terrain)
 pcall(function()
 	local wolken = workspace.Terrain:FindFirstChildOfClass("Clouds") or Instance.new("Clouds")
-	wolken.Cover = 0.78
+	wolken.Cover = 0.6
 	wolken.Density = 0.55
 	wolken.Color = Color3.fromRGB(70, 64, 62)
 	wolken.Parent = workspace.Terrain
