@@ -34,6 +34,8 @@ return {
 		Zelt = { Id = 834305317 }, -- "Medieval Pelt Tent" von UndoneBuilder
 		Galgen = { Id = 98518613582138 }, -- "Gallows" von Pedrosa_Return
 		Kristall = { Id = 132757970707421 }, -- "Ice Crystal" von cube3D
+		Statue = { Id = 4894007428 }, -- "Knight statue" (Steinritter auf Sockel), Mitte des Achteck-Saals
+		Brunnen = { Id = 5173083107 }, -- "Medieval Fountain", Vorraum vor dem Boss
 	},
 	Waffen = {
 		-- Das Schwert liegt schon als Datei in assets/modelle/Waffen/Schwert.rbxm

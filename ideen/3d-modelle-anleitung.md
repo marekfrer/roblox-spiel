@@ -123,6 +123,8 @@ Die Liste steht in `src/ServerScriptService/ModellListe.luau` (Name → Asset-ID
 | `Zelt` | Medieval Pelt Tent | 834305317 |
 | `Galgen` | Gallows | 98518613582138 |
 | `Kristall` | Ice Crystal (cube3D) | 132757970707421 |
+| `Statue` | Knight statue | 4894007428 |
+| `Brunnen` | Medieval Fountain | 5173083107 |
 
 Regeln:
 - Eine eigene `.rbxm`-Datei mit demselben Namen in `assets/modelle` gewinnt immer.
