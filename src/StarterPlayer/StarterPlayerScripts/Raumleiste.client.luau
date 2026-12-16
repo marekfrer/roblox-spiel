@@ -1,11 +1,12 @@
 -- Raumleiste.client.luau
--- Die RAUMLEISTE oben rechts (unter der Gebietstafel): Zeigt auf einen Blick, wie weit du im Gebiet bist.
+-- Die FORTSCHRITTSLEISTE oben rechts (unter der Gebietstafel): Zeigt auf einen Blick, wie weit du im Gebiet bist.
 --
---   ◆ ◆ ◈ ◇ ◇  ☠        ◆ = Raum geschafft (gold)   ◈ = aktueller Raum (rot im Kampf)
---   WELLE 2 / 3 · 4 GEGNER                ◇ = noch offen             ☠ = Bossraum
+--   ◆ ◆ ◈ ◇  ☠        ◆ = Kontrollpunkt erreicht (gold)   ◈ = nächster Kontrollpunkt
+--   NEBENPFADE 1 / 2                   ◇ = noch offen                     ☠ = Boss-Arena
 --
 -- Die Werte setzt der Server als Attribute am Spieler (Gebiete.server.luau):
---   RaeumeGesamt, RaeumeGeschafft, RaumStatus, Welle, WellenGesamt, Gegner
+--   RaeumeGesamt/RaeumeGeschafft (= Kontrollpunkte), RaumStatus ("Bereit"/"Boss"/"Geschafft"),
+--   NebenGesamt/NebenGefunden (Truhen, Schreine und Elite-Lager abseits vom Hauptweg)
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -112,13 +113,11 @@ local function aktualisieren()
 		if i <= geschafft then
 			r.BackgroundColor3 = GOLD
 		elseif i == geschafft + 1 then
-			-- Der nächste/aktuelle Raum: rot und pulsierend im Kampf, sonst hell umrandet
-			r.BackgroundColor3 = if status == "Kampf" then ROT else F.GoldHell:Lerp(LEER, 0.55)
-			r.Size = UDim2.fromOffset(17, 17)
-			if status == "Kampf" then
-				puls = TweenService:Create(r, TweenInfo.new(0.6, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { Size = UDim2.fromOffset(20, 20) })
-				puls:Play()
-			end
+			-- Der nächste Kontrollpunkt: hell und sanft pulsierend
+			r.BackgroundColor3 = F.GoldHell:Lerp(LEER, 0.55)
+			r.Size = UDim2.fromOffset(15, 15)
+			puls = TweenService:Create(r, TweenInfo.new(0.9, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { Size = UDim2.fromOffset(18, 18) })
+			puls:Play()
 		else
 			r.BackgroundColor3 = LEER
 		end
@@ -130,29 +129,26 @@ local function aktualisieren()
 			else LEER
 	end
 
-	-- Textzeile darunter
-	if status == "Kampf" then
-		local welle = spieler:GetAttribute("Welle") or 1
-		local wellen = spieler:GetAttribute("WellenGesamt") or 1
-		local gegner = spieler:GetAttribute("Gegner") or 0
-		zeile.Text = UiStil.gross("Raum " .. (geschafft + 1) .. "  ·  Welle " .. welle .. " / " .. wellen .. "  ·  " .. gegner .. " Gegner")
-		zeile.TextColor3 = Color3.fromRGB(235, 140, 120)
-	elseif status == "Boss" then
+	-- Textzeile darunter: Ziel + gefundene Nebenpfade
+	local neben = spieler:GetAttribute("NebenGesamt") or 0
+	local gefunden = spieler:GetAttribute("NebenGefunden") or 0
+	local nebenText = if neben > 0 then "  ·  Nebenpfade " .. gefunden .. " / " .. neben else ""
+	if status == "Boss" then
 		zeile.Text = UiStil.gross("Bosskampf!")
 		zeile.TextColor3 = Color3.fromRGB(235, 140, 120)
 	elseif status == "Geschafft" then
-		zeile.Text = UiStil.gross("Gebiet geschafft  ·  Portal in der Mitte")
+		zeile.Text = UiStil.gross("Gebiet geschafft  ·  Portal in der Arena")
 		zeile.TextColor3 = F.GoldHell
 	elseif geschafft >= gesamt then
-		zeile.Text = UiStil.gross("Weiter zum Bossraum")
+		zeile.Text = UiStil.gross("Weiter zur Boss-Arena" .. nebenText)
 		zeile.TextColor3 = F.GoldHell
 	else
-		zeile.Text = UiStil.gross("Betritt Raum " .. (geschafft + 1) .. " (goldenes Tor)")
+		zeile.Text = UiStil.gross("Kontrollpunkt " .. geschafft .. " / " .. gesamt .. nebenText)
 		zeile.TextColor3 = F.Pergament
 	end
 end
 
-for _, name in { "ImLevel", "RaeumeGesamt", "RaeumeGeschafft", "RaumStatus", "Welle", "WellenGesamt", "Gegner" } do
+for _, name in { "ImLevel", "RaeumeGesamt", "RaeumeGeschafft", "RaumStatus", "NebenGesamt", "NebenGefunden" } do
 	spieler:GetAttributeChangedSignal(name):Connect(aktualisieren)
 end
 aktualisieren()

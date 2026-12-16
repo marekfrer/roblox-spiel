@@ -168,7 +168,7 @@ local Einstellungen = {
 	MonsterSichtweite = 60, -- ab dieser Entfernung bemerkt es dich
 	MonsterAusholZeit = 0.55, -- Zeit zum Ausweichen vor einem normalen Schlag
 	MonsterErholung = 0.6, -- nach einem Schlag kurz verwundbar
-	MaxAktiveMonster = 40, -- höchstens so viele Monster in einer Welle
+	MaxAktiveMonster = 40, -- höchstens so viele Monster gleichzeitig
 	MagischChance = 0.14,
 	SeltenChance = 0.05,
 	EliteBonusProLevel = 0.03,
@@ -181,23 +181,16 @@ local Einstellungen = {
 	BossErschoepft = 1.6, -- nach großen Angriffen so lange verwundbar (+30 % Schaden)
 
 	---------------------------------------------------------------------
-	-- RÄUME UND WELLEN (Plan: ideen/level-masterprompt.md)
-	-- Jedes Gebiet: Vorhof → mehrere Wellenräume → Vorraum mit Brunnen → Bossraum.
-	-- Wie viele Räume und Wellen es gibt, steht unten bei jedem Gebiet (Raeume, Wellen, WellenGroesse).
+	-- GEBIETE ALS LANDSCHAFT (Plan: ideen/level-masterprompt-2.md)
+	-- Monster stehen in Gruppen ("Packs") in der Welt und werden aktiv, wenn man näher kommt.
 	---------------------------------------------------------------------
-	Raeume = {
-		SpawnWarnung = 1.0, -- so lange leuchtet der rote Riss, bevor ein Monster herauskommt
-		WellenPause = 2.5, -- Sekunden Pause zwischen zwei Wellen
-		WellenZeitlimit = 150, -- Notbremse: spätestens dann endet eine Welle
-		MehrProWelle = 1, -- jede weitere Welle bringt so viele Monster mehr
-		MehrProRaum = 1, -- jeder weitere Raum bringt so viele Monster mehr pro Welle
-		AnfuehrerChance = 0.5, -- Chance auf einen seltenen Anführer in der letzten Welle
-		BelohnungGoldFaktor = 6, -- Gold für einen geschafften Raum = GoldProMonster × Faktor
-		BelohnungItems = 1, -- so viele Items (mindestens magisch) liegen danach in der Raummitte
-	},
+	PackAktivierung = 70, -- so nah muss man an ein Pack kommen, damit es erscheint
+	NebenpfadGoldFaktor = 8, -- Gold in einer Schatztruhe = GoldProMonster × Faktor
+	NebenpfadItems = 2, -- so viele Items (mindestens magisch) liegen in einer Truhe (Elite: +1)
 
 	---------------------------------------------------------------------
-	-- GEBIETE ("Level"). Jedes Gebiet ist eine Folge von Räumen mit einem Bossraum am Ende.
+	-- GEBIETE ("Level"). Jedes Gebiet ist eine Landschaft mit einer Grundform und einer Boss-Arena am Ende.
+	-- Form: "Pfad" (gewunden), "Ring" (zwei Wege um einen Felsen), "Raute" (Haupthöhle mit Abzweigen), "U"
 	-- Rollen der Monster: Stuermer (Nahkampf), Schuetze (Fernkampf), Rufer (holt Verstärkung
 	-- oder stärkt andere), Schildtraeger (blockt Treffer von vorne).
 	---------------------------------------------------------------------
@@ -207,7 +200,7 @@ local Einstellungen = {
 			Stufe = 1,
 			PortalFarbe = Color3.fromRGB(255, 140, 50),
 			MonsterLeben = 90, MonsterSchaden = 9, MonsterTempo = 10, GoldProMonster = 4, BonusGold = 25,
-			Raeume = 3, Wellen = 2, WellenGroesse = { 4, 5 }, -- 3 Räume mit je 2 Wellen
+			Form = "Pfad", PackGroesse = { 3, 5 },
 			Widerstand = {}, -- Monster-Widerstände (z. B. { Glut = 30 })
 			Monster = {
 				{ Name = "Moderling", Rolle = "Stuermer", Farbe = Color3.fromRGB(110, 75, 55), Augen = Color3.fromRGB(255, 90, 30), Anteil = 6 },
@@ -238,7 +231,7 @@ local Einstellungen = {
 			Stufe = 2,
 			PortalFarbe = Color3.fromRGB(120, 200, 160),
 			MonsterLeben = 220, MonsterSchaden = 16, MonsterTempo = 10, GoldProMonster = 9, BonusGold = 70,
-			Raeume = 3, Wellen = 3, WellenGroesse = { 4, 6 },
+			Form = "Ring", PackGroesse = { 3, 6 },
 			Widerstand = { Frost = 20 },
 			Monster = {
 				{ Name = "Moorleiche", Rolle = "Stuermer", Farbe = Color3.fromRGB(70, 85, 65), Augen = Color3.fromRGB(160, 255, 140), Anteil = 5, LebenFaktor = 1.2 },
@@ -267,7 +260,7 @@ local Einstellungen = {
 			Stufe = 3,
 			PortalFarbe = Color3.fromRGB(110, 90, 255),
 			MonsterLeben = 450, MonsterSchaden = 26, MonsterTempo = 12, GoldProMonster = 18, BonusGold = 150,
-			Raeume = 4, Wellen = 2, WellenGroesse = { 5, 6 },
+			Form = "Raute", PackGroesse = { 4, 6 },
 			Widerstand = { Frost = 30 },
 			Monster = {
 				{ Name = "Höhlengeist", Rolle = "Stuermer", Farbe = Color3.fromRGB(75, 55, 95), Augen = Color3.fromRGB(80, 220, 255), Anteil = 5, Tempo = 13 },
@@ -297,7 +290,7 @@ local Einstellungen = {
 			Stufe = 4,
 			PortalFarbe = Color3.fromRGB(255, 50, 30),
 			MonsterLeben = 900, MonsterSchaden = 40, MonsterTempo = 13, GoldProMonster = 35, BonusGold = 300,
-			Raeume = 4, Wellen = 3, WellenGroesse = { 5, 7 },
+			Form = "U", PackGroesse = { 4, 7 },
 			Widerstand = { Glut = 40 },
 			Monster = {
 				{ Name = "Glutdämon", Rolle = "Stuermer", Farbe = Color3.fromRGB(90, 30, 25), Augen = Color3.fromRGB(255, 200, 50), Anteil = 5, Element = "Glut" },
