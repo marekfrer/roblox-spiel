@@ -4,6 +4,9 @@
 local Einstellungen = {
 	StartLeben = 100,
 	SpielName = "Mein erstes Spiel",
+
+	-- Gold, mit dem jeder Spieler startet
+	StartGold = 0,
 }
 
 return Einstellungen
