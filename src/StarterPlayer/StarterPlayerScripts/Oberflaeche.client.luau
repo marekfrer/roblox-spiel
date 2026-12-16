@@ -8,7 +8,6 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local SoundService = game:GetService("SoundService")
 local TweenService = game:GetService("TweenService")
 
 local UserInputService = game:GetService("UserInputService")
@@ -93,10 +92,7 @@ Remotes.Nachricht.OnClientEvent:Connect(zeigeNachricht)
 ---------------------------------------------------------------------
 local jubel, jubelText, jubelSkala = bannerBauen(0.4, 86, 50, Color3.fromRGB(255, 215, 110))
 
-local jubelTon = Instance.new("Sound")
-jubelTon.SoundId = "rbxasset://sounds/electronicpingshort.wav" -- ein Ton, der in Roblox eingebaut ist
-jubelTon.Volume = 0.6
-jubelTon.Parent = gui
+local Klaenge = require(game:GetService("ReplicatedStorage"):WaitForChild("Klaenge"))
 
 local jubelNummer = 0
 local function jubeln(text)
@@ -107,7 +103,7 @@ local function jubeln(text)
 	-- Erst klein, dann "ploppt" das Banner groß auf
 	jubelSkala.Scale = 0.6
 	TweenService:Create(jubelSkala, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
-	SoundService:PlayLocalSound(jubelTon)
+	Klaenge.spielen("Jubel", { lautstaerke = 0.6 }) -- Ton aus ReplicatedStorage/Klaenge.luau
 	task.wait(1.3)
 	if meine == jubelNummer then
 		TweenService:Create(jubel, TweenInfo.new(0.5), { GroupTransparency = 1 }):Play()

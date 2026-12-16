@@ -8,8 +8,6 @@
 local CollectionService = game:GetService("CollectionService")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
-local SoundService = game:GetService("SoundService")
-local Debris = game:GetService("Debris")
 
 local schweben = {} -- schweben[teil] = { start = Position, ab = Zeitpunkt }
 local altGedrueckt = false
@@ -32,14 +30,13 @@ local function alleSchilder()
 end
 
 -- Klang, wenn wertvolle Beute fällt (je wertvoller, desto heller)
+-- (Töne "Beute" und "BeuteSelten" in ReplicatedStorage/Klaenge.luau)
+local Klaenge = require(game:GetService("ReplicatedStorage"):WaitForChild("Klaenge"))
 local function lootKlang(wichtig)
-	local ton = Instance.new("Sound")
-	ton.SoundId = "rbxasset://sounds/electronicpingshort.wav"
-	ton.Volume = if wichtig == "sehr" then 0.7 else 0.35
-	ton.PlaybackSpeed = if wichtig == "sehr" then 1.5 else 1.15
-	ton.Parent = SoundService
-	SoundService:PlayLocalSound(ton)
-	Debris:AddItem(ton, 2)
+	if wichtig == "sehr" then
+		Klaenge.spielen("BeuteSelten", { lautstaerke = 0.8 })
+	end
+	Klaenge.spielen("Beute", { lautstaerke = if wichtig == "sehr" then 0.6 else 0.45 })
 end
 
 local function neu(teil, beimStart)
