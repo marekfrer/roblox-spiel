@@ -259,7 +259,7 @@ local function leisteAktualisieren()
 		local id = liste[platz] or ""
 		local daten = skills[id]
 		f.skillId = id
-		f.werte = if daten then Skills.werte(id, daten.S, daten.V) else nil
+		f.werte = if daten then Skills.werte(id, daten.S, daten.V, daten.Q) else nil
 		if f.werte then
 			local element = next(f.werte.Elemente) or "Koerper"
 			-- Das Element mit dem größten Anteil bestimmt die Farbe

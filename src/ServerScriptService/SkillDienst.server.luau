@@ -18,6 +18,7 @@ local RunService = game:GetService("RunService")
 local Einstellungen = require(ReplicatedStorage.Einstellungen)
 local Inventar = require(ReplicatedStorage.Inventar)
 local Skills = require(ReplicatedStorage.Skills)
+local Edelsteine = require(ReplicatedStorage.Edelsteine)
 local Kampf = require(script.Parent.Kampf)
 local Effekte = require(script.Parent.Effekte)
 
@@ -145,12 +146,13 @@ end)
 ---------------------------------------------------------------------
 local Arten = {}
 
--- Nachhall: Flächen wirken nach 0,5 Sekunden ein zweites Mal mit halbem Schaden
+-- Nachhall: Flächen wirken nach 0,5 Sekunden ein zweites Mal
+-- (Nachhall I mit halbem Schaden, Nachhall III mit 80 %, siehe Skills.luau)
 local function mitNachhall(w, wirkung)
 	wirkung(1)
 	if w.Nachhall then
 		task.delay(0.5, function()
-			wirkung(0.5)
+			wirkung(w.NachhallFaktor or 0.5)
 		end)
 	end
 end
@@ -286,7 +288,7 @@ local function geschossFliegen(player, w, figur, start, richtung, art, faktor, g
 		if w.Nachhall then
 			task.delay(0.5, function()
 				for _, monster in monsterImUmkreis(punkt, radius) do
-					Kampf.treffen(player, monster, w, { Faktor = faktor * 0.5, Von = punkt, ZusatzGlut = zusatzGlut })
+					Kampf.treffen(player, monster, w, { Faktor = faktor * (w.NachhallFaktor or 0.5), Von = punkt, ZusatzGlut = zusatzGlut })
 				end
 				Effekte.explosion(punkt, radius * 0.8, farbe, next(w.Elemente))
 			end)
@@ -388,7 +390,8 @@ function Arten.Kegel(player, w, figur, wurzel)
 				Kampf.treffen(player, monster, w, { Faktor = faktor, Von = mitte, Rueckstoss = 12 })
 			end
 		end
-		-- Eiszacken, die sich im Kegel ausbreiten
+		-- Eiszacken (bei Glut: Flammenzungen), die sich im Kegel ausbreiten
+		local glut = (w.Elemente.Glut or 0) > (w.Elemente.Frost or 0)
 		local boden = bodenUnter(mitte, ausschlussListe(figur))
 		for i = 1, 14 do
 			local winkel = (math.random() - 0.5) * math.rad(w.Winkel)
@@ -399,9 +402,9 @@ function Arten.Kegel(player, w, figur, wurzel)
 			zacke.Anchored = true
 			zacke.CanCollide = false
 			zacke.CanQuery = false
-			zacke.Material = Enum.Material.Ice
-			zacke.Color = Color3.fromRGB(160, 230, 255)
-			zacke.Transparency = 0.2
+			zacke.Material = if glut then Enum.Material.Neon else Enum.Material.Ice
+			zacke.Color = if glut then Color3.fromRGB(255, 120 + math.random(0, 60), 30) else Color3.fromRGB(160, 230, 255)
+			zacke.Transparency = if glut then 0.35 else 0.2
 			zacke.Size = Vector3.new(0.8, 1.5 + math.random() * 2.5, 0.8)
 			zacke.CFrame = CFrame.new(pos + Vector3.new(0, zacke.Size.Y / 2 - 0.3, 0))
 				* CFrame.Angles((math.random() - 0.5) * 0.6, math.random() * 3, (math.random() - 0.5) * 0.6)
@@ -457,7 +460,7 @@ Remotes.Skill.OnServerEvent:Connect(function(player, platz, richtung)
 	if not daten or not Skills.Liste[skillId] then
 		return
 	end
-	local w = Skills.werte(skillId, daten.S, daten.V)
+	local w = Skills.werte(skillId, daten.S, daten.V, daten.Q)
 
 	-- Tempo: Angriffe werden durch Angriffstempo schneller, alle durch "Schnelle Hand"
 	local tempo = w.TempoFaktor * (if Skills.hatTag(w, "Angriff") then (player:GetAttribute("W_Angriffstempo") or 1) else 1)
@@ -591,47 +594,19 @@ Remotes.SkillLegen.OnServerEvent:Connect(function(player, platz, skillId)
 	Inventar.jsonSchreiben(player, "Leiste", leiste)
 end)
 
+-- Verstärkung in eine Fassung eines Skills stecken (verstId = "" leert die Fassung).
+-- Geht überall, auch im Gebiet. Regeln stehen in Edelsteine.verstEinsetzen.
 Remotes.Verstaerkung.OnServerEvent:Connect(function(player, skillId, platz, verstId)
 	if typeof(skillId) ~= "string" or typeof(platz) ~= "number" or typeof(verstId) ~= "string" then
 		return
 	end
-	if player:GetAttribute("ImLevel") then
-		return -- nur in der Lobby
-	end
 	local skills = Inventar.skills(player)
-	local s = skills[skillId]
-	if not s then
-		return
+	local ok, grund = Edelsteine.verstEinsetzen(skills, Inventar.verstaerkungen(player), skillId, math.floor(platz), verstId)
+	if ok then
+		Inventar.jsonSchreiben(player, "Skills", skills)
+	elseif grund then
+		Remotes.Nachricht:FireClient(player, grund)
 	end
-	platz = math.floor(platz)
-	s.V = s.V or {}
-	if platz < 1 or platz > Skills.verstPlaetze(s.S or 1) then
-		return
-	end
-	if verstId ~= "" then
-		if not table.find(Inventar.verstaerkungen(player), verstId) or not Skills.passt(skillId, verstId) then
-			return
-		end
-		-- Jede Verstärkung nur einmal pro Charakter: aus anderen Skills herausnehmen
-		for andererId, anderer in skills do
-			if anderer.V then
-				local i = table.find(anderer.V, verstId)
-				if i and not (andererId == skillId and i == platz) then
-					table.remove(anderer.V, i)
-				end
-			end
-		end
-	end
-	-- Lücken vermeiden: Liste neu aufbauen
-	local neu = {}
-	for i = 1, Skills.verstPlaetze(s.S or 1) do
-		local v = if i == platz then verstId else s.V[i]
-		if v and v ~= "" then
-			table.insert(neu, v)
-		end
-	end
-	s.V = neu
-	Inventar.jsonSchreiben(player, "Skills", skills)
 end)
 
 Players.PlayerRemoving:Connect(function(player)

@@ -8,9 +8,11 @@
 --                    (_Set = welches Waffen-Set gerade aktiv ist: 1 oder 2, siehe Inventar.waffenSet)
 --   "Truhe"        = Liste von Items in der Truhe (Lobby)
 --   "Material"     = { Funkenstaub = 3, ... }  (die Währung; Name blieb wegen alter Spielstände)
---   "Skills"       = { Klingenhieb = { S = 2, E = 40, V = { "Blutdurst" } }, ... }
+--   "Skills"       = { Klingenhieb = { S = 2, V = { "Blutdurst" }, F = 3, Q = 5 }, ... }
+--                    (S = Stufe, V = Verstärkungen in den Fassungen, F = Anzahl Fassungen, Q = Qualität)
 --   "Leiste"       = { "Klingenhieb", "Glutgeschoss", "", ... }  (6 Plätze)
---   "Verstaerkungen" = { "Blutdurst", "Nachhall", ... } (alle gefundenen)
+--   "Verstaerkungen" = { "Blutdurst", "Nachhall", ... } (alle geschliffenen)
+--   "Edelsteine"   = { R5 = 2, V1 = 1, Meissel1 = 1, Schleifstaub = 3 } (rohe Steine, siehe Edelsteine.luau)
 -- Attribute sieht auch das Gerät des Spielers, so kann die Oberfläche alles anzeigen.
 
 local HttpService = game:GetService("HttpService") -- wandelt Tabellen in Text (JSON) und zurück

@@ -3,7 +3,7 @@
 -- Drei Bereiche:
 --   * Ausbildung: dauerhafte Verbesserungen für Schaden und Leben (werden teurer)
 --   * Währung: die einfachen Sorten für den Amboss (Funkenstaub, Glimmsplitter, Härteöl, Nietblech)
---   * Runensteine: neue Skills, die man noch nicht hat
+--   * Rohe Steine: roher Runenstein (Stufe 1) und roher Verstärkungsstein (Rang I)
 
 local Players = game:GetService("Players")
 local ProximityPromptService = game:GetService("ProximityPromptService")
@@ -13,7 +13,7 @@ local Einstellungen = require(ReplicatedStorage.Einstellungen)
 local Inventar = require(ReplicatedStorage.Inventar)
 local Items = require(ReplicatedStorage.Items)
 local Waehrung = require(ReplicatedStorage.Waehrung)
-local Skills = require(ReplicatedStorage.Skills)
+local Edelsteine = require(ReplicatedStorage.Edelsteine)
 local UiStil = require(ReplicatedStorage.UiStil)
 local Upgrades = require(ReplicatedStorage.Upgrades)
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
@@ -21,7 +21,6 @@ local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local spieler = Players.LocalPlayer
 local gold = spieler:WaitForChild("leaderstats"):WaitForChild("Gold")
 local F = UiStil.Farben
-local RUNENSTEIN_PREIS = 150 -- muss zu Shop.server.luau passen
 
 local gui = Instance.new("ScreenGui")
 gui.Name = "HaendlerFenster"
@@ -63,7 +62,7 @@ end
 
 local ausbildung = spalte(0, 230, "Ausbildung")
 local materialien = spalte(244, 230, "Währung")
-local runen = spalte(488, 248, "Runensteine")
+local runen = spalte(488, 248, "Rohe Steine")
 
 local angebote = {} -- { knopf, preis = function() }
 
@@ -115,45 +114,24 @@ for i, name in Waehrung.Haendler do
 	end)
 end
 
--- RUNENSTEINE: alle Skills, die man noch nicht hat
-local function runenAufbauen()
-	for _, kind in runen:GetChildren() do
-		if kind:IsA("GuiButton") or kind:IsA("TextLabel") then
-			kind:Destroy()
-		end
-	end
-	for i = #angebote, 1, -1 do
-		if angebote[i].rune then
-			table.remove(angebote, i)
-		end
-	end
-	local hat = Inventar.skills(spieler)
-	local anzahl = 0
-	for i, id in Skills.Reihenfolge do
-		local def = Skills.Liste[id]
-		if def and not hat[id] then
-			anzahl += 1
-			local farbe = Skills.AttributFarben[def.Attribut] or F.Text
-			local k = angebot(runen, i, function()
-				return "Runenstein: " .. def.Name .. "\n" .. def.Typ .. " · " .. table.concat(def.Tags, ", ")
-			end, farbe, function()
-				return RUNENSTEIN_PREIS
-			end, function()
-				Remotes.HaendlerKaufen:FireServer("Runenstein", id)
-			end, function()
-				return "<b>" .. def.Name .. "</b>\n" .. def.Beschreibung .. "\n\n" .. Skills.werteText(Skills.werte(id, 1, {}))
-			end)
-			angebote[#angebote].rune = true
-			k.LayoutOrder = i
-		end
-	end
-	if anzahl == 0 then
-		UiStil.text(runen, {
-			Size = UDim2.new(1, -6, 0, 50), TextColor3 = F.TextLeise, TextSize = 13,
-			Text = "Du hast schon alle Runensteine. Gut gemacht!",
-		})
-	end
+-- ROHE STEINE: werden im Fenster "Fertigkeiten" (Taste G) zu Skills und Verstärkungen geschliffen
+local function edelsteinAngebot(reihenfolge, schluessel, preis, farbe, text)
+	angebot(runen, reihenfolge, function()
+		return Edelsteine.name(schluessel) .. "\n(hast " .. Edelsteine.anzahl(Inventar.json(spieler, "Edelsteine"), schluessel) .. ")"
+	end, farbe, function()
+		return preis
+	end, function()
+		Remotes.HaendlerKaufen:FireServer("Edelstein", schluessel)
+	end, function()
+		return "<b>" .. Edelsteine.name(schluessel) .. "</b>\n" .. text
+	end)
 end
+edelsteinAngebot(1, "R1", Edelsteine.PreisRune1, Edelsteine.FarbeRune,
+	"Mit Taste G zu einem neuen Skill schleifen (nur Skills ab Stufe 1) oder einen Skill auf Stufe 2 heben.\n"
+		.. "Bessere rohe Runensteine findest du in schwereren Gebieten.")
+edelsteinAngebot(2, "V1", Edelsteine.PreisVerst1, Edelsteine.FarbeVerst,
+	"Mit Taste G zu einer Verstärkung von Rang I schleifen. Rang II und III gibt es nur als Beute.")
+local function runenAufbauen() end -- früher: Liste aller Skills (jetzt feste Angebote)
 
 local function aktualisieren()
 	if not fenster.Visible then
@@ -192,7 +170,7 @@ end, true) -- true = nur in der Lobby sichtbar
 
 fenster:GetPropertyChangedSignal("Visible"):Connect(info.verstecken)
 gold.Changed:Connect(aktualisieren)
-for _, attribut in { "SchadenStufe", "LebenStufe", "Material" } do
+for _, attribut in { "SchadenStufe", "LebenStufe", "Material", "Edelsteine" } do
 	spieler:GetAttributeChangedSignal(attribut):Connect(aktualisieren)
 end
 spieler:GetAttributeChangedSignal("Skills"):Connect(function()
