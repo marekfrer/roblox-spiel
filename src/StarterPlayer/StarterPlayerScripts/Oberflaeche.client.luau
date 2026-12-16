@@ -3,7 +3,6 @@
 --   * den SHOP links (nur in der Lobby sichtbar)
 --   * NACHRICHTEN in der Mitte ("Welle 1 von 3", "Level geschafft!" …)
 --   * einen großen Jubel-Effekt mit Ton, wenn man ein Upgrade kauft
---   * gesperrte Portale werden grau angezeigt
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -39,7 +38,7 @@ nachrichtText.Size = UDim2.new(0.8, 0, 0.12, 0)
 nachrichtText.Position = UDim2.new(0.1, 0, 0.18, 0)
 nachrichtText.BackgroundTransparency = 1
 nachrichtText.TextScaled = true
-nachrichtText.Font = Enum.Font.FredokaOne
+nachrichtText.Font = Enum.Font.Fantasy
 nachrichtText.TextColor3 = Color3.new(1, 1, 1)
 nachrichtText.TextStrokeTransparency = 0
 nachrichtText.TextTransparency = 1 -- anfangs unsichtbar
@@ -70,18 +69,23 @@ Remotes.Nachricht.OnClientEvent:Connect(zeigeNachricht)
 local shop = Instance.new("Frame")
 shop.Size = UDim2.fromOffset(240, 190)
 shop.Position = UDim2.new(0, 16, 0.5, -95)
-shop.BackgroundColor3 = Color3.fromRGB(30, 30, 40)
+shop.BackgroundColor3 = Color3.fromRGB(20, 16, 14)
 shop.BackgroundTransparency = 0.15
 shop.Parent = gui
 rundeEcken(shop, 12)
+-- Bronzefarbener Rahmen
+local rahmen = Instance.new("UIStroke")
+rahmen.Color = Color3.fromRGB(150, 110, 50)
+rahmen.Thickness = 2
+rahmen.Parent = shop
 
 local titel = Instance.new("TextLabel")
 titel.Size = UDim2.new(1, 0, 0, 36)
 titel.BackgroundTransparency = 1
-titel.Text = "SHOP"
-titel.Font = Enum.Font.FredokaOne
+titel.Text = "HÄNDLER"
+titel.Font = Enum.Font.Fantasy
 titel.TextSize = 28
-titel.TextColor3 = Color3.fromRGB(255, 220, 60)
+titel.TextColor3 = Color3.fromRGB(210, 170, 90)
 titel.Parent = shop
 
 -- Baut einen Upgrade-Knopf. art = "Schaden" oder "Leben"
@@ -119,9 +123,9 @@ local function shopAktualisieren()
 	lebenKnopf.Text = "❤ Leben +" .. Einstellungen.LebenProStufe .. "  (" .. lebenPreis .. " Gold)\n"
 		.. "jetzt: " .. Upgrades.leben(lebenStufe) .. " · Stufe " .. lebenStufe
 
-	-- Grün = kaufbar, grau = zu wenig Gold
-	local kaufbar = Color3.fromRGB(60, 160, 70)
-	local zuTeuer = Color3.fromRGB(90, 90, 100)
+	-- Bronze = kaufbar, dunkelgrau = zu wenig Gold
+	local kaufbar = Color3.fromRGB(120, 80, 30)
+	local zuTeuer = Color3.fromRGB(50, 46, 44)
 	schadenKnopf.BackgroundColor3 = if gold.Value >= schadenPreis then kaufbar else zuTeuer
 	lebenKnopf.BackgroundColor3 = if gold.Value >= lebenPreis then kaufbar else zuTeuer
 
@@ -143,7 +147,7 @@ jubelText.Position = UDim2.fromScale(0.5, 0.42)
 jubelText.Size = UDim2.fromScale(0.5, 0.12)
 jubelText.BackgroundTransparency = 1
 jubelText.TextScaled = true
-jubelText.Font = Enum.Font.FredokaOne
+jubelText.Font = Enum.Font.Fantasy
 jubelText.TextColor3 = Color3.fromRGB(255, 220, 60)
 jubelText.TextStrokeTransparency = 0
 jubelText.Visible = false
@@ -181,37 +185,13 @@ for _, art in { "Schaden", "Leben" } do
 end
 
 ---------------------------------------------------------------------
--- GESPERRTE PORTALE GRAU ANZEIGEN
+-- JUBEL, WENN EIN NEUES LEVEL AUFGEHT
+-- (Das Aussehen der Portale steuert Lobby.client.luau.)
 ---------------------------------------------------------------------
 
-local portale = workspace:WaitForChild("Lobby"):WaitForChild("Portale")
-local originalFarbe = {} -- merkt sich die echte Farbe jedes Portals
-
-local function portaleAktualisieren()
-	local freigeschaltet = spieler:GetAttribute("Freigeschaltet") or 1
-	for _, portal in portale:GetChildren() do
-		local nummer = portal:GetAttribute("LevelNummer")
-		if nummer then
-			originalFarbe[portal] = originalFarbe[portal] or portal.Color
-			local offen = nummer <= freigeschaltet
-			-- Diese Änderung sieht nur dieser Spieler (sie passiert auf seinem Gerät)
-			portal.Color = if offen then originalFarbe[portal] else Color3.fromRGB(100, 100, 100)
-			portal.Material = if offen then Enum.Material.Neon else Enum.Material.SmoothPlastic
-			local label = portal:FindFirstChild("Schild") and portal.Schild:FindFirstChild("Text")
-			if label then
-				local titelText = portal:GetAttribute("Titel") or ""
-				label.Text = if offen then titelText else "🔒 " .. titelText
-			end
-		end
-	end
-end
-
-portale.ChildAdded:Connect(portaleAktualisieren)
 spieler:GetAttributeChangedSignal("Freigeschaltet"):Connect(function()
-	portaleAktualisieren()
-	-- Jubel, wenn ein neues Level aufgeht (nicht beim Laden)
+	-- Nicht beim Laden des Spielstands jubeln
 	if spieler:GetAttribute("DatenGeladen") and (spieler:GetAttribute("Freigeschaltet") or 1) > 1 then
 		jubeln("NEUES LEVEL OFFEN!")
 	end
 end)
-portaleAktualisieren()

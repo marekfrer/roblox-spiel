@@ -11,11 +11,11 @@ local Einstellungen = require(ReplicatedStorage.Einstellungen)
 local Upgrades = require(ReplicatedStorage.Upgrades)
 local Effekte = require(script.Parent.Effekte)
 
--- Griff-Position: Die Hand hält das Schwert unten an der Klinge, Spitze nach oben.
--- "kippen" = um wie viel Grad das Schwert nach vorne geneigt ist (für den Schwung).
-local function griffBerechnen(laenge, kippen)
-	return CFrame.new(0, -(laenge / 2 - 0.5), 0) * CFrame.Angles(math.rad(kippen), 0, 0)
-end
+-- Aufbau des Schwerts: Klinge ("Handle") + Parierstange + Griff + Knauf.
+-- Die Hand hält den Griff unterhalb der Klinge, die Spitze zeigt nach oben.
+-- Den Schwung (Arm-Bewegung) macht SchwertAnimation.client.luau.
+
+local GRIFF_LAENGE = 1.2
 
 -- Passt Länge, Farbe und Leuchten an die Schaden-Stufe an
 local function aussehenAnpassen(schwert, stufe)
@@ -24,18 +24,64 @@ local function aussehenAnpassen(schwert, stufe)
 		return
 	end
 	local laenge = math.min(4 + stufe * 0.6, 12) -- jede Stufe ein Stück länger, höchstens 12
-	klinge.Size = Vector3.new(0.4 + stufe * 0.03, laenge, 0.4 + stufe * 0.03)
-	-- Von Silber langsam zu Gold
+	local dicke = 0.35 + stufe * 0.03
+	klinge.Size = Vector3.new(dicke, laenge, dicke * 2.2) -- flach wie eine echte Klinge
+
+	-- Von dunklem Stahl langsam zu glühendem Gold
 	local anteil = math.min(stufe / 8, 1)
-	klinge.Color = Color3.fromRGB(200, 200, 210):Lerp(Color3.fromRGB(255, 200, 40), anteil)
-	-- Ab Stufe 3 leuchtet die Klinge
-	klinge.Material = if stufe >= 3 then Enum.Material.Neon else Enum.Material.Metal
+	klinge.Color = Color3.fromRGB(150, 150, 160):Lerp(Color3.fromRGB(255, 190, 60), anteil)
+	klinge.Material = if stufe >= 3 then Enum.Material.Neon else Enum.Material.Metal -- ab Stufe 3 leuchtet sie
 	local licht = klinge:FindFirstChildOfClass("PointLight")
 	if licht then
 		licht.Brightness = stufe * 0.4
 		licht.Color = klinge.Color
 	end
-	schwert.Grip = griffBerechnen(laenge, 0)
+
+	-- Parierstange, Griff und Knauf an das untere Ende der Klinge setzen
+	local unten = -laenge / 2
+	local function anbringen(name, abstand)
+		local teil = schwert:FindFirstChild(name)
+		local naht = teil and teil:FindFirstChild("Naht")
+		if naht then
+			naht.C0 = CFrame.new(0, unten - abstand, 0)
+		end
+	end
+	anbringen("Parierstange", 0.15)
+	anbringen("Griff", 0.3 + GRIFF_LAENGE / 2)
+	anbringen("Knauf", 0.3 + GRIFF_LAENGE + 0.2)
+
+	-- Leuchtspur: von der Spitze bis kurz über der Parierstange
+	local oben = klinge:FindFirstChild("SpurOben")
+	local spurUnten = klinge:FindFirstChild("SpurUnten")
+	if oben and spurUnten then
+		oben.Position = Vector3.new(0, laenge / 2, 0)
+		spurUnten.Position = Vector3.new(0, unten + 0.5, 0)
+	end
+	local spur = klinge:FindFirstChild("Spur")
+	if spur then
+		spur.Color = ColorSequence.new(klinge.Color:Lerp(Color3.new(1, 1, 1), 0.4))
+	end
+
+	-- Griff-Position: Die Hand sitzt in der Mitte des Griffs
+	schwert.Grip = CFrame.new(0, unten - 0.3 - GRIFF_LAENGE / 2, 0)
+end
+
+-- Baut ein Teil, das per "Naht" (Weld) an der Klinge hängt
+local function anbauen(schwert, name, groesse, farbe, material)
+	local teil = Instance.new("Part")
+	teil.Name = name
+	teil.Size = groesse
+	teil.Color = farbe
+	teil.Material = material
+	teil.CanCollide = false
+	teil.Massless = true
+	teil.Parent = schwert
+	local naht = Instance.new("Weld")
+	naht.Name = "Naht"
+	naht.Part0 = schwert.Handle
+	naht.Part1 = teil
+	naht.Parent = teil
+	return teil
 end
 
 -- Baut ein neues Schwert (ein "Tool", also ein Gegenstand, den man in der Hand hält)
@@ -44,7 +90,7 @@ local function schwertBauen(stufe)
 	schwert.Name = "Schwert"
 	schwert.CanBeDropped = false -- man soll es nicht aus Versehen fallen lassen
 
-	-- Der "Handle" ist das Teil, das die Figur in der Hand hält (muss so heißen!)
+	-- Der "Handle" ist das Teil, das die Figur hält (muss so heißen!). Bei uns ist es die Klinge.
 	local klinge = Instance.new("Part")
 	klinge.Name = "Handle"
 	klinge.CanCollide = false
@@ -54,6 +100,28 @@ local function schwertBauen(stufe)
 	local licht = Instance.new("PointLight")
 	licht.Range = 8
 	licht.Parent = klinge
+
+	anbauen(schwert, "Parierstange", Vector3.new(0.4, 0.3, 1.8), Color3.fromRGB(110, 85, 40), Enum.Material.Metal)
+	anbauen(schwert, "Griff", Vector3.new(0.35, GRIFF_LAENGE, 0.35), Color3.fromRGB(50, 30, 20), Enum.Material.Fabric)
+	anbauen(schwert, "Knauf", Vector3.new(0.45, 0.45, 0.45), Color3.fromRGB(110, 85, 40), Enum.Material.Metal)
+
+	-- Leuchtspur ("Trail") zwischen zwei Punkten der Klinge.
+	-- Sie ist aus und wird nur während des Schwungs eingeschaltet (vom Spieler-Gerät).
+	local oben = Instance.new("Attachment")
+	oben.Name = "SpurOben"
+	oben.Parent = klinge
+	local unten = Instance.new("Attachment")
+	unten.Name = "SpurUnten"
+	unten.Parent = klinge
+	local spur = Instance.new("Trail")
+	spur.Name = "Spur"
+	spur.Attachment0 = oben
+	spur.Attachment1 = unten
+	spur.Lifetime = 0.18
+	spur.LightEmission = 1
+	spur.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.2), NumberSequenceKeypoint.new(1, 1) })
+	spur.Enabled = false
+	spur.Parent = klinge
 
 	aussehenAnpassen(schwert, stufe)
 	return schwert
@@ -80,6 +148,11 @@ local function zuschlagen(player, figur)
 			if abstand <= Einstellungen.SchwertReichweite + monsterWurzel.Size.X / 2 and vorne then
 				monster:SetAttribute("LetzterAngreifer", player.UserId) -- merken, wer zugeschlagen hat (für das Gold)
 				humanoid:TakeDamage(schaden)
+				-- Rückstoß: Das Monster wird ein Stück weggeschubst
+				local weg = Vector3.new(richtung.X, 0, richtung.Z)
+				if weg.Magnitude > 0.01 then
+					monsterWurzel:ApplyImpulse((weg.Unit * 25 + Vector3.new(0, 8, 0)) * monsterWurzel.AssemblyMass)
+				end
 				local kopf = monster:FindFirstChild("Head") or monsterWurzel
 				Effekte.schadenszahl(kopf, schaden)
 			end
@@ -99,12 +172,10 @@ local function schwertGeben(player, figur)
 		end
 		bereit = false
 
-		-- Schwung: Schwert kurz nach vorne kippen, zuschlagen, wieder aufrichten
-		local laenge = schwert.Handle.Size.Y
-		schwert.Grip = griffBerechnen(laenge, 70)
+		-- Kurz warten, bis der Arm (Animation auf dem Spieler-Gerät) unten angekommen ist,
+		-- dann trifft der Schlag
+		task.wait(0.12)
 		zuschlagen(player, figur)
-		task.wait(0.15)
-		schwert.Grip = griffBerechnen(laenge, 0)
 
 		task.wait(Einstellungen.SchwertAbklingzeit)
 		bereit = true

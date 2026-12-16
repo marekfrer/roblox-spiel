@@ -67,31 +67,63 @@ function MonsterBauer.erstellen(position, levelWerte, ordner)
 	-- damit Roblox ihn als Mittelpunkt der Figur erkennt.
 	local koerper = Instance.new("Part")
 	koerper.Name = "HumanoidRootPart"
-	koerper.Size = Vector3.new(4, 5, 2)
+	koerper.Size = Vector3.new(3, 4, 2)
 	koerper.Color = farbe
+	koerper.Material = Enum.Material.Rock -- rau und düster
 	koerper.Position = position + Vector3.new(0, koerper.Size.Y / 2 + 0.1, 0)
 	koerper.Parent = monster
 
-	-- Kopf: ein kleinerer Block oben drauf. Er MUSS "Head" heißen,
-	-- denn über dem Kopf zeigt Roblox den Namen und den Lebensbalken an.
-	local kopf = Instance.new("Part")
-	kopf.Name = "Head"
-	kopf.Size = Vector3.new(2, 2, 2)
-	kopf.Color = farbe:Lerp(Color3.new(0, 0, 0), 0.3) -- etwas dunkler als der Körper
-	kopf.Position = koerper.Position + Vector3.new(0, koerper.Size.Y / 2 + kopf.Size.Y / 2, 0)
-	kopf.Parent = monster
+	-- Baut ein Körperteil, das mit einem "Gelenk" (Motor6D) am Körper hängt.
+	-- Gelenke kann das Spieler-Gerät bewegen: So entstehen die Animationen
+	-- (Arme schwingen, Kopf wackelt), siehe MonsterAnimation.client.luau.
+	-- gelenkPos = wo am Körper das Gelenk sitzt, teilPos = wo am Teil
+	local function koerperteil(name, groesse, gelenkPos, teilPos, teilFarbe)
+		local teil = Instance.new("Part")
+		teil.Name = name
+		teil.Size = groesse
+		teil.Color = teilFarbe
+		teil.Material = Enum.Material.Rock
+		teil.CanCollide = false
+		teil.Massless = true -- wiegt nichts, damit das Monster nicht umkippt
+		teil.CFrame = koerper.CFrame * CFrame.new(gelenkPos) * CFrame.new(teilPos):Inverse()
+		teil.Parent = monster
 
-	-- Ein Gesicht auf den Kopf kleben (Standard-Roblox-Gesicht)
-	local gesicht = Instance.new("Decal")
-	gesicht.Texture = "rbxasset://textures/face.png"
-	gesicht.Face = Enum.NormalId.Front
-	gesicht.Parent = kopf
+		local gelenk = Instance.new("Motor6D")
+		gelenk.Name = name .. "Gelenk"
+		gelenk.Part0 = koerper
+		gelenk.Part1 = teil
+		gelenk.C0 = CFrame.new(gelenkPos)
+		gelenk.C1 = CFrame.new(teilPos)
+		gelenk.Parent = koerper
+		return teil
+	end
 
-	-- Kopf am Körper festmachen, damit beide zusammenbleiben
-	local verbindung = Instance.new("WeldConstraint")
-	verbindung.Part0 = koerper
-	verbindung.Part1 = kopf
-	verbindung.Parent = koerper
+	local dunkler = farbe:Lerp(Color3.new(0, 0, 0), 0.35)
+
+	-- Kopf: Er MUSS "Head" heißen, denn darüber zeigt Roblox Namen und Lebensbalken.
+	-- Gelenk oben auf dem Körper, der Kopf sitzt mit seiner Unterseite darauf.
+	local kopf = koerperteil("Head", Vector3.new(2, 2, 2), Vector3.new(0, 2, 0), Vector3.new(0, -1, 0), dunkler)
+
+	-- Zwei Arme: Gelenk an der Schulter (oben seitlich), Arm hängt nach unten
+	koerperteil("ArmL", Vector3.new(1, 3.5, 1), Vector3.new(-2, 1.5, 0), Vector3.new(0, 1.5, 0), dunkler)
+	koerperteil("ArmR", Vector3.new(1, 3.5, 1), Vector3.new(2, 1.5, 0), Vector3.new(0, 1.5, 0), dunkler)
+
+	-- Glühende Augen statt Gesicht
+	for _, x in { -0.45, 0.45 } do
+		local auge = Instance.new("Part")
+		auge.Name = "Auge"
+		auge.Size = Vector3.new(0.45, 0.25, 0.1)
+		auge.Color = levelWerte.AugenFarbe or Color3.fromRGB(255, 60, 30)
+		auge.Material = Enum.Material.Neon
+		auge.CanCollide = false
+		auge.Massless = true
+		auge.CFrame = kopf.CFrame * CFrame.new(x, 0.2, -1.01)
+		auge.Parent = monster
+		local kleber = Instance.new("WeldConstraint")
+		kleber.Part0 = kopf
+		kleber.Part1 = auge
+		kleber.Parent = auge
+	end
 
 	-- Der "Humanoid" macht aus den Blöcken eine Figur mit Lebenspunkten,
 	-- die laufen kann (mit MoveTo)
@@ -104,6 +136,7 @@ function MonsterBauer.erstellen(position, levelWerte, ordner)
 	humanoid.DisplayName = levelWerte.MonsterName
 	-- Lebensbalken immer zeigen (normalerweise erst, wenn die Figur verletzt ist)
 	humanoid.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOn
+	humanoid.BreakJointsOnDeath = false -- beim Sterben nicht zerfallen, sondern sich auflösen (Animation)
 	humanoid.Parent = monster
 
 	monster.PrimaryPart = koerper
@@ -118,7 +151,7 @@ function MonsterBauer.erstellen(position, levelWerte, ordner)
 	-- (Das Schwert schreibt die UserId des Angreifers in das Attribut "LetzterAngreifer".)
 	humanoid.Died:Connect(function()
 		goldGeben(monster:GetAttribute("LetzterAngreifer"), goldBelohnung)
-		task.wait(1) -- kurz liegen lassen, damit man sieht, dass es besiegt ist
+		task.wait(1.2) -- Zeit für die Sterbe-Animation auf dem Spieler-Gerät
 		monster:Destroy()
 	end)
 
@@ -132,8 +165,10 @@ function MonsterBauer.erstellen(position, levelWerte, ordner)
 			if ziel then
 				humanoid:MoveTo(ziel.Position)
 				local abstand = (ziel.Position - koerper.Position).Magnitude
-				if abstand < 4.5 and os.clock() - letzterAngriff >= Einstellungen.MonsterAbklingzeit then
+				if abstand < 4 and os.clock() - letzterAngriff >= Einstellungen.MonsterAbklingzeit then
 					letzterAngriff = os.clock()
+					-- Für die Angriffs-Animation: Zeitpunkt merken (das Spieler-Gerät sieht die Änderung)
+					monster:SetAttribute("Angriff", workspace:GetServerTimeNow())
 					local spielerHumanoid = ziel.Parent:FindFirstChildOfClass("Humanoid")
 					if spielerHumanoid then
 						spielerHumanoid:TakeDamage(schaden)

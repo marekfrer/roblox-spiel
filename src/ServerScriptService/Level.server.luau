@@ -16,46 +16,11 @@ local nachricht = ReplicatedStorage.Remotes.Nachricht -- Text in der Bildschirmm
 
 -- Oberkante der Wiese (dort steht man in der Lobby)
 local LOBBY_BODEN = 0.5
-local LOBBY_START = Vector3.new(0, LOBBY_BODEN, 15)
+local LOBBY_START = Vector3.new(0, LOBBY_BODEN, 20)
 
----------------------------------------------------------------------
--- HILFSFUNKTIONEN ZUM BAUEN
----------------------------------------------------------------------
-
--- Baut einen festgeklebten Block. eigenschaften = Tabelle wie { Size = ..., Color = ... }
-local function block(eigenschaften, eltern)
-	local teil = Instance.new("Part")
-	teil.Anchored = true
-	teil.TopSurface = Enum.SurfaceType.Smooth
-	teil.BottomSurface = Enum.SurfaceType.Smooth
-	for name, wert in eigenschaften do
-		teil[name] = wert
-	end
-	teil.Parent = eltern
-	return teil
-end
-
--- Hängt ein Schild mit Text über ein Teil (immer zur Kamera gedreht)
-local function schild(teil, text, hoehe)
-	local gui = Instance.new("BillboardGui")
-	gui.Name = "Schild"
-	gui.Size = UDim2.fromOffset(260, 60)
-	gui.StudsOffset = Vector3.new(0, hoehe, 0)
-	gui.MaxDistance = 120
-	gui.Parent = teil
-
-	local label = Instance.new("TextLabel")
-	label.Name = "Text"
-	label.Size = UDim2.fromScale(1, 1)
-	label.BackgroundTransparency = 1
-	label.Text = text
-	label.TextScaled = true
-	label.Font = Enum.Font.FredokaOne
-	label.TextColor3 = Color3.new(1, 1, 1)
-	label.TextStrokeTransparency = 0
-	label.Parent = gui
-	return gui
-end
+local Bauhelfer = require(script.Parent.Bauhelfer)
+local block = Bauhelfer.block
+local schild = Bauhelfer.schild
 
 ---------------------------------------------------------------------
 -- LOBBY
@@ -71,20 +36,10 @@ startpunkt.Name = "LobbyStart"
 startpunkt.Anchored = true
 startpunkt.Size = Vector3.new(8, 1, 8)
 startpunkt.Position = LOBBY_START + Vector3.new(0, 0.5, 0)
-startpunkt.Color = Color3.fromRGB(240, 240, 240)
-startpunkt.Material = Enum.Material.SmoothPlastic
+startpunkt.Color = Color3.fromRGB(60, 58, 62)
+startpunkt.Material = Enum.Material.Slate
 startpunkt.Duration = 0 -- kein Schutzschild nach dem Erscheinen
 startpunkt.Parent = lobby
-
--- Großes Schild mitten in der Lobby
-local schildPfosten = block({
-	Name = "LobbySchild",
-	Size = Vector3.new(1, 6, 1),
-	Position = Vector3.new(0, LOBBY_BODEN + 3, -9),
-	Color = Color3.fromRGB(120, 80, 40),
-	Material = Enum.Material.Wood,
-}, lobby)
-schild(schildPfosten, "LOBBY\nShop links · Portale vorne", 5)
 
 -- Ein Portal pro Level, nebeneinander vor dem Startpunkt
 local portale = Instance.new("Folder")
@@ -94,7 +49,7 @@ portale.Parent = lobby
 local function portalPosition(nummer)
 	local anzahl = #Einstellungen.Level
 	local x = (nummer - (anzahl + 1) / 2) * 20 -- gleichmäßig verteilt, Mitte bei x = 0
-	return Vector3.new(x, LOBBY_BODEN, -20)
+	return Vector3.new(x, LOBBY_BODEN, -33)
 end
 
 ---------------------------------------------------------------------
@@ -147,7 +102,7 @@ end
 
 -- Level 1: Wiesenland, offen und hell
 arenaBauen(1, {
-	bodenFarbe = Color3.fromRGB(90, 170, 70),
+	bodenFarbe = Color3.fromRGB(70, 110, 55),
 	bodenMaterial = Enum.Material.Grass,
 	wandFarbe = Color3.fromRGB(140, 100, 60),
 	wandMaterial = Enum.Material.WoodPlanks,
@@ -312,20 +267,74 @@ local letzteWarnung = {} -- damit die "Gesperrt"-Meldung nicht dauernd kommt
 
 for nummer, levelWerte in Einstellungen.Level do
 	local boden = portalPosition(nummer)
+	local portalFarbe = levelWerte.PortalFarbe or levelWerte.MonsterFarbe
 
-	local portal = block({
-		Name = "Portal" .. nummer,
-		Size = Vector3.new(8, 10, 1),
-		Position = boden + Vector3.new(0, 5, 0),
-		Color = levelWerte.MonsterFarbe,
-		Material = Enum.Material.Neon,
-		Transparency = 0.3,
-		CanCollide = false, -- man läuft hindurch
-	}, portale)
-	portal:SetAttribute("LevelNummer", nummer)
+	-- Das Portal ist ein Steintor (Model) mit einer leuchtenden Scheibe ("Tor") in der Mitte.
+	-- Die Scheibe ist der Auslöser: Wer sie berührt, wird ins Level gebracht.
+	-- Die Animation (kreisende Runen, Pulsieren) macht Lobby.client.luau.
+	local modell = Instance.new("Model")
+	modell.Name = "Portal" .. nummer
 	local titel = "Level " .. nummer .. ": " .. levelWerte.Name
-	portal:SetAttribute("Titel", titel) -- die Oberfläche braucht den Text für "gesperrt/offen"
-	schild(portal, titel, 7)
+	modell:SetAttribute("LevelNummer", nummer)
+	modell:SetAttribute("Titel", titel) -- die Oberfläche braucht den Text für "gesperrt/offen"
+
+	local stein = Color3.fromRGB(70, 66, 64)
+	block({ Name = "Sockel", Size = Vector3.new(14, 1, 5), Position = boden + Vector3.new(0, 0.5, 0), Color = stein, Material = Enum.Material.Slate }, modell)
+	block({ Name = "SaeuleL", Size = Vector3.new(2, 12, 2), Position = boden + Vector3.new(-5.5, 7, 0), Color = stein, Material = Enum.Material.Rock }, modell)
+	block({ Name = "SaeuleR", Size = Vector3.new(2, 12, 2), Position = boden + Vector3.new(5.5, 7, 0), Color = stein, Material = Enum.Material.Rock }, modell)
+	local sturz = block({ Name = "Sturz", Size = Vector3.new(14, 2, 2.4), Position = boden + Vector3.new(0, 14, 0), Color = stein, Material = Enum.Material.Rock }, modell)
+
+	local mitteTor = boden + Vector3.new(0, 7, 0)
+	modell:SetAttribute("Mitte", mitteTor)
+	-- Zylinder liegt auf der Seite (Achse = X). Um 90° um Y drehen, damit die runde Seite nach vorne zeigt.
+	local portal = block({
+		Name = "Tor",
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(0.4, 9, 9),
+		CFrame = CFrame.new(mitteTor) * CFrame.Angles(0, math.rad(90), 0),
+		Color = portalFarbe,
+		Material = Enum.Material.Neon,
+		Transparency = 0.35,
+		CanCollide = false, -- man läuft hindurch
+	}, modell)
+
+	-- Wirbelnde Lichtteilchen in der Scheibe
+	local wirbel = Instance.new("ParticleEmitter")
+	wirbel.Name = "Wirbel"
+	wirbel.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	wirbel.Color = ColorSequence.new(portalFarbe, Color3.new(1, 1, 1))
+	wirbel.LightEmission = 1
+	wirbel.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.6), NumberSequenceKeypoint.new(1, 0) })
+	wirbel.Lifetime = NumberRange.new(1, 1.6)
+	wirbel.Rate = 40
+	wirbel.Speed = NumberRange.new(1, 2)
+	wirbel.RotSpeed = NumberRange.new(-90, 90)
+	wirbel.SpreadAngle = Vector2.new(180, 180)
+	wirbel.Parent = portal
+
+	local licht = Instance.new("PointLight")
+	licht.Name = "Licht"
+	licht.Color = portalFarbe
+	licht.Range = 20
+	licht.Brightness = 3
+	licht.Parent = portal
+
+	-- 8 Runen-Steine, die um das Tor kreisen (gedreht werden sie auf dem Spieler-Gerät)
+	for i = 1, 8 do
+		local winkel = (i / 8) * math.pi * 2
+		local rune = block({
+			Name = "Rune",
+			Size = Vector3.new(0.6, 0.6, 0.3),
+			Position = mitteTor + Vector3.new(math.cos(winkel) * 5, math.sin(winkel) * 5, 0),
+			Color = portalFarbe,
+			Material = Enum.Material.Neon,
+			CanCollide = false,
+		}, modell)
+		rune:SetAttribute("Winkel", winkel)
+	end
+
+	schild(sturz, titel, 3)
+	modell.Parent = portale
 
 	portal.Touched:Connect(function(teil)
 		local player = Players:GetPlayerFromCharacter(teil.Parent)

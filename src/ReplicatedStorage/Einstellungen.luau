@@ -38,12 +38,14 @@ local Einstellungen = {
 	-- (und in Level.server.luau ein Aussehen dafür).
 	Level = {
 		{
-			Name = "Wiesenland",
-			MonsterName = "Schleimling",
+			Name = "Verfallene Felder",
+			MonsterName = "Moderling",
 			MonsterLeben = 100,
 			MonsterSchaden = 10,
 			MonsterTempo = 10, -- ein Spieler läuft 16
-			MonsterFarbe = Color3.fromRGB(200, 40, 40),
+			MonsterFarbe = Color3.fromRGB(110, 70, 55),
+			AugenFarbe = Color3.fromRGB(255, 90, 30), -- glühende Augen
+			PortalFarbe = Color3.fromRGB(255, 140, 50), -- Farbe des Portals in der Lobby
 			MonsterProWelle = 3, -- Welle 1 = 3 Monster, Welle 2 = 4, Welle 3 = 5
 			GoldProMonster = 5,
 			BonusGold = 20, -- Extra-Gold, wenn man das Level schafft
@@ -54,7 +56,9 @@ local Einstellungen = {
 			MonsterLeben = 300,
 			MonsterSchaden = 20,
 			MonsterTempo = 12,
-			MonsterFarbe = Color3.fromRGB(120, 50, 170),
+			MonsterFarbe = Color3.fromRGB(75, 55, 95),
+			AugenFarbe = Color3.fromRGB(80, 220, 255),
+			PortalFarbe = Color3.fromRGB(110, 90, 255),
 			MonsterProWelle = 4,
 			GoldProMonster = 15,
 			BonusGold = 75,

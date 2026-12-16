@@ -97,6 +97,21 @@ Mehr Level sind danach leicht: Ein neues Level ist im Grunde nur ein neuer Berei
 
 Nach Aufgabe 11 ist die MVP fertig. Dann zuerst **selbst spielen** und schauen, was Spaß macht, bevor Neues dazukommt.
 
+## Ausbau im Action-RPG-Stil (Blockplan, 16.12.)
+
+Marek möchte sich am Genre der düsteren Action-RPGs orientieren (Vorbild: die Stimmung von Path of Exile).
+Wir übernehmen **nur Genre-Ideen** (Loot mit Seltenheiten, Fähigkeiten, Heiltränke, düstere Optik),
+aber **keine Namen, Figuren, Gegenstände, Grafiken oder Musik** aus einem anderen Spiel. Alles hier ist eigenes Design.
+
+Entschieden: **Kamera über der Schulter**, die Figur schaut immer in Kamerarichtung.
+
+| Block | Inhalt | Status |
+|---|---|---|
+| A | **Aussehen & Gefühl:** Kamera über der Schulter mit Fadenkreuz, Schwert-Schwung mit Leuchtspur und Ton, Monster mit Gelenken (Lauf-, Angriffs-, Treffer-, Sterbe-Animation), Steinportale mit kreisenden Runen, düstere Lobby (Lagerfeuer, Ruinen, Händlerstand, Nebel, Abendlicht). | gebaut |
+| B | **Loot mit Seltenheiten:** Monster lassen manchmal Waffen fallen (Gewöhnlich, Magisch, Selten, Legendär), jede mit eigenem Schaden-Bonus. Leuchtende Beute am Boden, einsammeln durch Drüberlaufen, Ausrüsten im Inventar, wird gespeichert. | gebaut |
+| C | **Fähigkeiten & Heiltrank:** Q = Wirbelschlag (trifft alle Monster ringsum), E = Sprung nach vorne, 1 = Heiltrank (lädt sich durch Kills wieder auf). Leiste unten mit Abklingzeiten. | gebaut |
+| D | **Mehr Gegner & Boss:** schnelle und schwere Monsterarten, am Ende jedes Levels ein Boss mit großem Lebensbalken, dazu Level 3. | gebaut |
+
 ## Später-Liste (bewusst noch nicht)
 
 - Mehr Level (Wüste, Eis, Lava …) mit eigenem Aussehen

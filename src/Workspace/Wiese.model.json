@@ -35,9 +35,9 @@
     },
     "Material": "Grass",
     "Color": [
-      0.29,
-      0.62,
-      0.22
+      0.22,
+      0.25,
+      0.16
     ],
     "TopSurface": "Smooth",
     "BottomSurface": "Smooth"
