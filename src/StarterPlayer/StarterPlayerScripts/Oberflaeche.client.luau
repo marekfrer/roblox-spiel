@@ -28,13 +28,11 @@ gui.Parent = spieler:WaitForChild("PlayerGui")
 -- darüber und darunter. Für Nachrichten (klein) und Jubel (groß).
 ---------------------------------------------------------------------
 local function bannerBauen(y, hoehe, textGroesse, textFarbe)
-	-- CanvasGroup: kann samt Inhalt auf einmal ein- und ausgeblendet werden
-	local banner = Instance.new("CanvasGroup")
+	local banner = Instance.new("Frame")
 	banner.AnchorPoint = Vector2.new(0.5, 0.5)
 	banner.Position = UDim2.fromScale(0.5, y)
 	banner.Size = UDim2.new(0.7, 0, 0, hoehe)
 	banner.BackgroundTransparency = 1
-	banner.GroupTransparency = 1
 	banner.Parent = gui
 	local band = Instance.new("Frame")
 	band.Size = UDim2.fromScale(1, 1)
@@ -64,7 +62,10 @@ local function bannerBauen(y, hoehe, textGroesse, textFarbe)
 	})
 	local skala = Instance.new("UIScale")
 	skala.Parent = banner
-	return banner, text, skala
+	-- Blende: das ganze Banner samt Linien und Text weich ein- und ausblenden. Anfangs unsichtbar.
+	local blende = UiStil.blende(banner)
+	blende.sofortWeg()
+	return blende, text, skala
 end
 
 ---------------------------------------------------------------------
@@ -77,11 +78,11 @@ local function zeigeNachricht(text)
 	nachrichtNummer += 1
 	local meineNummer = nachrichtNummer
 	nachrichtText.Text = text
-	TweenService:Create(nachricht, TweenInfo.new(0.25), { GroupTransparency = 0 }):Play()
+	nachricht.zeigen(0.25)
 	task.wait(2.5)
 	-- Nur ausblenden, wenn inzwischen keine neuere Nachricht kam
 	if meineNummer == nachrichtNummer then
-		TweenService:Create(nachricht, TweenInfo.new(0.6), { GroupTransparency = 1 }):Play()
+		nachricht.verstecken(0.6)
 	end
 end
 
@@ -99,14 +100,14 @@ local function jubeln(text)
 	jubelNummer += 1
 	local meine = jubelNummer
 	jubelText.Text = text
-	jubel.GroupTransparency = 0
+	jubel.zeigen(0)
 	-- Erst klein, dann "ploppt" das Banner groß auf
 	jubelSkala.Scale = 0.6
 	TweenService:Create(jubelSkala, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
 	Klaenge.spielen("Jubel", { lautstaerke = 0.6 }) -- Ton aus ReplicatedStorage/Klaenge.luau
 	task.wait(1.3)
 	if meine == jubelNummer then
-		TweenService:Create(jubel, TweenInfo.new(0.5), { GroupTransparency = 1 }):Play()
+		jubel.verstecken(0.5)
 	end
 end
 
