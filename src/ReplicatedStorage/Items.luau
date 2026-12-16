@@ -136,7 +136,8 @@ function Items.modText(mod)
 	if not def then
 		return "?"
 	end
-	return string.format(def.Text, mod.W)
+	-- Negative Werte (Nachteile auf einzigartigen Items) ohne "+-" anzeigen
+	return (string.gsub(string.format(def.Text, mod.W), "%+%-", "-"))
 end
 
 local GRUND_TEXTE = {

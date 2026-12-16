@@ -31,6 +31,10 @@ end
 
 -- Wendet ein Material an. Gibt (geklappt, Text) zurück.
 local function anwenden(item, material)
+	-- Einzigartige Boss-Items haben feste Eigenschaften: nur die Qualität lässt sich verbessern
+	if item.Einzigartig and material ~= "Haerteoel" then
+		return false, "Einzigartige Items lassen sich nicht umwandeln (nur Härteöl wirkt)."
+	end
 	if material == "Funkenstaub" then
 		if item.Seltenheit >= 3 then
 			return false, "Funkenstaub wirkt nur auf gewöhnliche und magische Items."

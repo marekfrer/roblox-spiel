@@ -365,7 +365,7 @@ local function bossStarten(player, lauf)
 	GebietBau.torSetzen(gebiet.arena.tor, true)
 	GebietBau.runenSetzen(gebiet.arena.runen, "Kampf")
 	player:SetAttribute("RaumStatus", "Boss")
-	nachricht:FireClient(player, L.Boss.Name)
+	-- (Name und Titel des Bosses zeigt jetzt das Boss-Intro, siehe Bosse.luau / Bosskampf.client.luau)
 	task.wait(1.5)
 	if not lauf.aktiv or not lauf.boss then
 		return

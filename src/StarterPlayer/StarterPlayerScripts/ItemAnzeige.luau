@@ -41,7 +41,8 @@ function ItemAnzeige.text(item, zusatz, ohneName)
 		table.insert(zeilen, string.format('<font size="17" color="%s"><b>%s</b></font>', UiStil.hex(ItemAnzeige.farbe(item)), item.Name or "?"))
 	end
 	local basis = item.Basis or Items.PlatzNamen[item.Typ] or item.Typ
-	table.insert(zeilen, string.format('<font color="%s">%s · %s · Stufe %d</font>', GRAU, basis, (s and s.Name) or "", item.Stufe or 1))
+	local seltenName = if item.Einzigartig then "Einzigartig" else (s and s.Name) or ""
+	table.insert(zeilen, string.format('<font color="%s">%s · %s · Stufe %d</font>', GRAU, basis, seltenName, item.Stufe or 1))
 	local grund = Items.grundText(item)
 	if grund ~= "" then
 		local q = item.Qualitaet or 0
@@ -57,6 +58,10 @@ function ItemAnzeige.text(item, zusatz, ohneName)
 				end
 			end
 		end
+	end
+	-- Einzigartige Boss-Items haben einen kleinen Spruch (schräg, in Bronze)
+	if item.Spruch then
+		table.insert(zeilen, string.format('<font color="#b07a3c"><i>„%s“</i></font>', item.Spruch))
 	end
 	table.insert(zeilen, string.format('<font size="12" color="%s">Wert: %d Gold</font>', GRAU, Items.wert(item)))
 	if zusatz then
