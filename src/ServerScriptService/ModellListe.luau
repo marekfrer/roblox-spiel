@@ -36,6 +36,20 @@ return {
 		Kristall = { Id = 132757970707421 }, -- "Ice Crystal" von cube3D
 		Statue = { Id = 4894007428 }, -- "Knight statue" (Steinritter auf Sockel), Mitte des Achteck-Saals
 		Brunnen = { Id = 5173083107 }, -- "Medieval Fountain", Vorraum vor dem Boss
+		-- Für die Gebiete (GebietBau/GebietDeko). Fehlt ein Modell, wird aus Teilen gebaut.
+		Ruine = { Id = 5275398821 }, -- "Stone Ruins", Wahrzeichen an großen Lichtungen
+		Zaun = { Id = 9670876396 }, -- "Wooden Fence"
+		Kiste = { Id = 182451181 }, -- "Wooden Crate"
+		Fass = { Id = 204351788 }, -- "Wooden Barrel"
+		Pilz = { Id = 9345982492 }, -- "Giant Mushroom"
+		Knochenhaufen = { Id = 15652749783 }, -- "Bone pile"
+		Baumstumpf = { Id = 853438298 }, -- "Dead Tree Stump"
+		Busch = { Id = 8647777369 }, -- "Bush"
+		Banner = { Id = 101002987728788 }, -- "Medieval Banner" von cube3D
+		Karren = { Id = 5187741458 }, -- "Wooden Cart"
+		Tropfstein = { Id = 10186366587 }, -- "stalagmite 2"
+		Basalt = { Id = 220956789 }, -- "Rock pillar"
+		Schaedelpfahl = { Id = 3989010 }, -- "Skulls on pikes"
 	},
 	Waffen = {
 		-- Das Schwert liegt schon als Datei in assets/modelle/Waffen/Schwert.rbxm

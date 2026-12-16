@@ -243,11 +243,13 @@ local MODELL_HOEHE = {
 	Heuballen = 3, Vogelscheuche = 7, Fass = 3, Kiste = 2.5, Busch = 3, Pilz = 2, Baumstumpf = 2,
 	Stuetzbalken = 9, Lore = 3, Kette = 10, Banner = 11, Ambos = 3, Knochenhaufen = 1.2,
 }
+-- Durch diese Modelle läuft man hindurch (sonst bleibt man an jedem Busch hängen)
+local OHNE_KOLLISION = { Busch = true, Pilz = true, Knochenhaufen = true, Leiche = true, Banner = true }
 for name, hoehe in MODELL_HOEHE do
 	local ausTeilen = Deko[name]
 	Deko[name] = function(ordner, pos, z, ...)
 		local h = hoehe * z:NextNumber(0.8, 1.25)
-		if Modelle.dekoAufstellen(name, ordner, pos, h, z:NextNumber(0, math.pi * 2)) then
+		if Modelle.dekoAufstellen(name, ordner, pos, h, z:NextNumber(0, math.pi * 2), not OHNE_KOLLISION[name]) then
 			return
 		end
 		return ausTeilen(ordner, pos, z, ...)
