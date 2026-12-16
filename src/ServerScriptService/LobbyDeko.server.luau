@@ -259,11 +259,21 @@ end
 local function zypresse(position)
 	local h = zufall:NextNumber(12, 17)
 	block({ Name = "Stamm", Size = Vector3.new(0.8, 3, 0.8), Position = position + Vector3.new(0, 1.5, 0), Color = Color3.fromRGB(60, 44, 32), Material = Enum.Material.Wood }, deko)
-	block({
-		Name = "Krone", Shape = Enum.PartType.Ball, Size = Vector3.new(4, h, 4),
-		Position = position + Vector3.new(0, 2 + h / 2, 0),
-		Color = Color3.fromRGB(46, 64, 40):Lerp(Color3.fromRGB(30, 44, 28), zufall:NextNumber()), Material = Enum.Material.LeafyGrass,
-	}, deko)
+	-- Krone aus mehreren übereinander liegenden Kugeln, unten breit, oben schmal.
+	-- (Eine einzige Kugel geht nicht: Roblox macht Kugeln immer rund, dann schwebte
+	-- ein kleiner Ball hoch über dem Stamm.)
+	local farbe = Color3.fromRGB(46, 64, 40):Lerp(Color3.fromRGB(30, 44, 28), zufall:NextNumber())
+	local anzahl = math.max(3, math.floor(h / 2.5))
+	for i = 1, anzahl do
+		local anteil = (i - 1) / (anzahl - 1) -- 0 = unten, 1 = oben
+		local d = 4.2 - 2.4 * anteil -- Durchmesser
+		local y = 2 + d / 2 + anteil * (h - 4.2)
+		block({
+			Name = "Krone", Shape = Enum.PartType.Ball, Size = Vector3.new(d, d, d),
+			Position = position + Vector3.new(0, y, 0),
+			Color = farbe, Material = Enum.Material.LeafyGrass,
+		}, deko)
+	end
 end
 for zz = -60, 56, 14 do
 	zypresse(Vector3.new(-62, BODEN, zz))
