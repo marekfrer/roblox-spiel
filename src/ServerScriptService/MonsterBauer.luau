@@ -1,14 +1,15 @@
 -- MonsterBauer.luau (ModuleScript)
 -- Ein "Baukasten" für Monster. Andere Skripte laden ihn mit require()
--- und rufen MonsterBauer.erstellen(position) auf, um ein Monster zu bauen.
+-- und rufen MonsterBauer.erstellen(position, levelWerte, ordner) auf, um ein Monster zu bauen.
 -- So steht der Bauplan nur an EINER Stelle, auch wenn später viele Monster kommen.
 --
 -- Ein Monster kann:
 --   * Lebenspunkte haben (mit Lebensbalken über dem Kopf)
 --   * auf den nächsten Spieler zulaufen
---   * Spieler bei Berührung verletzen
+--   * Spieler verletzen, wenn es sie erreicht
 --   * beim Sterben dem Spieler, der zuletzt zugeschlagen hat, Gold geben
 
+local CollectionService = game:GetService("CollectionService") -- verteilt "Etiketten" (Tags) an Dinge
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Einstellungen = require(ReplicatedStorage.Einstellungen)
@@ -49,15 +50,14 @@ local function goldGeben(userId, menge)
 end
 
 -- Baut ein Monster und stellt es an die angegebene Position (auf den Boden).
--- position = Vector3, z. B. Vector3.new(0, 0.5, -15)
--- werte (optional) = Tabelle, um einzelne Werte zu ändern, z. B. { leben = 300, farbe = Color3.fromRGB(80, 0, 120) }
---   Was nicht angegeben ist, kommt aus Einstellungen.luau.
-function MonsterBauer.erstellen(position, werte)
-	werte = werte or {}
-	local leben = werte.leben or Einstellungen.MonsterLeben
-	local schaden = werte.schaden or Einstellungen.MonsterSchaden
-	local goldBelohnung = werte.gold or Einstellungen.GoldProMonster
-	local farbe = werte.farbe or Color3.fromRGB(200, 40, 40)
+-- position   = Vector3, wo es stehen soll (Höhe = Oberkante des Bodens)
+-- levelWerte = ein Eintrag aus Einstellungen.Level (Leben, Schaden, Farbe … des Monsters)
+-- ordner     = wo das Monster in der Welt abgelegt wird (z. B. der Ordner eines Laufs)
+function MonsterBauer.erstellen(position, levelWerte, ordner)
+	local leben = levelWerte.MonsterLeben
+	local schaden = levelWerte.MonsterSchaden
+	local goldBelohnung = levelWerte.GoldProMonster
+	local farbe = levelWerte.MonsterFarbe
 
 	-- Ein "Model" ist eine Gruppe von Teilen, die zusammengehören
 	local monster = Instance.new("Model")
@@ -69,7 +69,7 @@ function MonsterBauer.erstellen(position, werte)
 	koerper.Name = "HumanoidRootPart"
 	koerper.Size = Vector3.new(4, 5, 2)
 	koerper.Color = farbe
-	koerper.Position = position + Vector3.new(0, koerper.Size.Y / 2, 0)
+	koerper.Position = position + Vector3.new(0, koerper.Size.Y / 2 + 0.1, 0)
 	koerper.Parent = monster
 
 	-- Kopf: ein kleinerer Block oben drauf. Er MUSS "Head" heißen,
@@ -100,33 +100,19 @@ function MonsterBauer.erstellen(position, werte)
 	humanoid.HipHeight = 0.1 -- Abstand vom Boden (das Monster hat keine Beine)
 	humanoid.MaxHealth = leben
 	humanoid.Health = leben
-	humanoid.WalkSpeed = werte.tempo or Einstellungen.MonsterTempo
-	humanoid.DisplayName = werte.name or "Monster"
+	humanoid.WalkSpeed = levelWerte.MonsterTempo
+	humanoid.DisplayName = levelWerte.MonsterName
 	-- Lebensbalken immer zeigen (normalerweise erst, wenn die Figur verletzt ist)
 	humanoid.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOn
 	humanoid.Parent = monster
 
 	monster.PrimaryPart = koerper
-	monster.Parent = workspace -- erst jetzt erscheint das Monster in der Welt
+	-- Etikett "Monster" ankleben: So findet das Schwert alle Monster, egal in welchem Ordner
+	CollectionService:AddTag(monster, "Monster")
+	monster.Parent = ordner -- erst jetzt erscheint das Monster in der Welt
 
 	-- Der Server steuert das Monster (nicht ein Spieler-Gerät), das macht die Bewegung ruhiger
 	koerper:SetNetworkOwner(nil)
-
-	-- ANGRIFF: Wenn ein Spieler den Körper berührt, bekommt er Schaden.
-	-- "Abklingzeit" sorgt dafür, dass der Schaden nur einmal pro Sekunde kommt.
-	local letzterAngriff = 0
-	koerper.Touched:Connect(function(teil)
-		if humanoid.Health <= 0 then
-			return
-		end
-		local figur = teil.Parent
-		local player = Players:GetPlayerFromCharacter(figur)
-		local spielerHumanoid = figur and figur:FindFirstChildOfClass("Humanoid")
-		if player and spielerHumanoid and os.clock() - letzterAngriff >= Einstellungen.MonsterAbklingzeit then
-			letzterAngriff = os.clock()
-			spielerHumanoid:TakeDamage(schaden)
-		end
-	end)
 
 	-- STERBEN: Gold an den Spieler, der zuletzt zugeschlagen hat, dann verschwinden.
 	-- (Das Schwert schreibt die UserId des Angreifers in das Attribut "LetzterAngreifer".)
@@ -136,12 +122,23 @@ function MonsterBauer.erstellen(position, werte)
 		monster:Destroy()
 	end)
 
-	-- BEWEGEN: Viermal pro Sekunde den nächsten Spieler suchen und hinlaufen.
+	-- BEWEGEN UND ANGREIFEN: Viermal pro Sekunde den nächsten Spieler suchen und hinlaufen.
+	-- Ist er ganz nah (berührt fast den Körper), bekommt er Schaden,
+	-- aber höchstens einmal pro "MonsterAbklingzeit" Sekunden.
 	task.spawn(function()
+		local letzterAngriff = 0
 		while monster.Parent and humanoid.Health > 0 do
 			local ziel = naechsterSpieler(koerper.Position, Einstellungen.MonsterSichtweite)
 			if ziel then
 				humanoid:MoveTo(ziel.Position)
+				local abstand = (ziel.Position - koerper.Position).Magnitude
+				if abstand < 4.5 and os.clock() - letzterAngriff >= Einstellungen.MonsterAbklingzeit then
+					letzterAngriff = os.clock()
+					local spielerHumanoid = ziel.Parent:FindFirstChildOfClass("Humanoid")
+					if spielerHumanoid then
+						spielerHumanoid:TakeDamage(schaden)
+					end
+				end
 			end
 			task.wait(0.25)
 		end
