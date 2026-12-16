@@ -475,7 +475,7 @@ for nummer, L in Einstellungen.Level do
 	modell:SetAttribute("LevelNummer", nummer)
 	modell:SetAttribute("Titel", titel)
 
-	local marmor = Color3.fromRGB(226, 218, 204)
+	local marmor = Color3.fromRGB(196, 186, 170)
 	local gold = Color3.fromRGB(205, 165, 80)
 	block({ Name = "Sockel", Size = Vector3.new(14, 1, 6), Position = boden + Vector3.new(0, 0.5, 0), Color = marmor, Material = Enum.Material.Marble }, modell)
 	block({ Name = "Goldkante", Size = Vector3.new(14.4, 0.3, 6.4), Position = boden + Vector3.new(0, 1.05, 0), Color = gold, Material = Enum.Material.Metal }, modell)
