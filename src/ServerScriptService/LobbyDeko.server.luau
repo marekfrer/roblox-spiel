@@ -32,8 +32,8 @@ deko.Name = "LobbyDeko"
 deko.Parent = workspace
 
 -- Farben der Stadt
-local MARMOR = Color3.fromRGB(228, 220, 206)
-local MARMOR_DUNKEL = Color3.fromRGB(150, 138, 124)
+local MARMOR = Color3.fromRGB(196, 186, 170) -- nicht zu hell, sonst blendet der Boden
+local MARMOR_DUNKEL = Color3.fromRGB(128, 118, 106)
 local GOLD = Color3.fromRGB(212, 172, 88)
 local GOLD_DUNKEL = Color3.fromRGB(150, 112, 50)
 local TEPPICH = Color3.fromRGB(150, 24, 24)
@@ -103,8 +103,8 @@ local function goldSchale(position, groesse, schatten)
 		CFrame = CFrame.new(position + Vector3.new(0, 0.6 + 3.8 * s, 0)) * CFrame.Angles(0, 0, math.rad(90)),
 	}, modell)
 	local _, licht = Bauhelfer.feuer(schale, 3.5 * s)
-	licht.Range = 26 * s
-	licht.Brightness = 1.6
+	licht.Range = 18 * s
+	licht.Brightness = 0.8
 	licht.Shadows = schatten == true
 	return schale
 end
@@ -130,8 +130,8 @@ do
 	end
 	local schale = goldSchale(Vector3.new(0, OBEN + 0.75, 0), 1.7, true)
 	local licht = schale:FindFirstChildOfClass("PointLight")
-	licht.Range = 50
-	licht.Brightness = 2.6
+	licht.Range = 32
+	licht.Brightness = 1.2
 	-- Funken, die aufsteigen
 	local funken = Instance.new("ParticleEmitter")
 	funken.Texture = "rbxasset://textures/particles/sparkles_main.dds"

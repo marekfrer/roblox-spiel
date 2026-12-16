@@ -10,15 +10,17 @@
 local Lighting = game:GetService("Lighting")
 
 -- Tageszeit: kurz nach Sonnenuntergang (18.5 = 18:30 Uhr)
-Lighting.ClockTime = 16.8 -- später Nachmittag: goldenes, schräges Licht
-Lighting.Brightness = 2.6
-Lighting.ExposureCompensation = 0.15
+-- WICHTIG: Heller Marmor wirft viel Licht zurück. Zu hohe Werte hier = alles weiß ausgebrannt
+-- (so war es am 16.12.). Lieber in kleinen Schritten ändern.
+Lighting.ClockTime = 16.5 -- später Nachmittag: goldenes, schräges Licht
+Lighting.Brightness = 1.3
+Lighting.ExposureCompensation = -0.2
 Lighting.GlobalShadows = true
-Lighting.Ambient = Color3.fromRGB(92, 82, 72) -- Licht im Schatten: warm, nicht schwarz
-Lighting.OutdoorAmbient = Color3.fromRGB(138, 124, 108)
+Lighting.Ambient = Color3.fromRGB(58, 52, 46) -- Licht im Schatten: warm, nicht schwarz
+Lighting.OutdoorAmbient = Color3.fromRGB(96, 88, 78)
 Lighting.ColorShift_Top = Color3.fromRGB(255, 196, 140) -- warmer Schimmer der tiefen Sonne
-Lighting.EnvironmentDiffuseScale = 0.6
-Lighting.EnvironmentSpecularScale = 1
+Lighting.EnvironmentDiffuseScale = 0.4
+Lighting.EnvironmentSpecularScale = 0.6
 -- Neuere Lichteinstellungen von Roblox. pcall = "versuch es", falls die Studio-Version sie
 -- (noch) nicht kennt oder Skripte sie nicht ändern dürfen. Dann bitte von Hand einstellen.
 pcall(function()
@@ -54,20 +56,20 @@ dunst.Haze = 1.2
 
 -- Leuchten: helle Dinge (Feuer, Portale, Neon) strahlen weich
 local leuchten = effekt("BloomEffect", "Leuchten")
-leuchten.Intensity = 0.7
-leuchten.Size = 28
-leuchten.Threshold = 1.5 -- nur helle Effekte leuchten
+leuchten.Intensity = 0.45
+leuchten.Size = 20
+leuchten.Threshold = 2.4 -- nur wirklich helle Effekte (Neon, Feuer) leuchten, nicht heller Boden
 
 -- Farben: etwas weniger bunt, mehr Kontrast, leicht warm getönt
 local farben = effekt("ColorCorrectionEffect", "Farben")
 farben.Saturation = -0.05 -- in der Stadt dürfen Rot und Gold leuchten
-farben.Contrast = 0.12
-farben.Brightness = 0
+farben.Contrast = 0.1
+farben.Brightness = -0.03
 farben.TintColor = Color3.fromRGB(255, 240, 225)
 
 -- Sonnenstrahlen: ganz schwach
 local strahlen = effekt("SunRaysEffect", "Strahlen")
-strahlen.Intensity = 0.08
+strahlen.Intensity = 0.03
 strahlen.Spread = 0.6
 
 -- Tiefenunschärfe: ganz weit Entferntes wird minimal weich, das wirkt wie ein gemaltes Bild
