@@ -114,13 +114,19 @@ local function nurAussehen(model, kollisionsGruppe)
 	end
 end
 
--- Klebt alle Teile eines Modells an ein Teil (WeldConstraint hält die aktuelle Lage fest)
+-- Klebt alle Teile eines Modells an ein Teil.
+-- Wir nehmen eine "Weld" mit fest eingetragenem Abstand (C0) statt einer WeldConstraint:
+-- Eine WeldConstraint misst den Abstand auf jedem Gerät selbst neu. Bei der Spielfigur sieht das
+-- Gerät die Hand aber an einer etwas anderen Stelle als der Server, dann hing das Schwert in der Luft.
+-- Die Weld schickt den Abstand mit, so sitzt das Modell überall gleich.
 local function ankleben(model, an)
 	for _, teil in teileVon(model) do
-		local kleber = Instance.new("WeldConstraint")
+		local kleber = Instance.new("Weld")
 		kleber.Name = "ModellKleber"
 		kleber.Part0 = an
 		kleber.Part1 = teil
+		kleber.C0 = an.CFrame:ToObjectSpace(teil.CFrame)
+		kleber.C1 = CFrame.new()
 		kleber.Parent = teil
 	end
 end
@@ -174,9 +180,6 @@ function Modelle.waffeAusrichten(model, klinge, unten, oben)
 		if alt then
 			alt:Destroy()
 		end
-	end
-	for _, teil in teileVon(model) do
-		teil.Anchored = true -- erst NACH dem Lösen, sonst stünde kurz die ganze Figur fest
 	end
 	-- Größe auf "Normalmaß" zurücksetzen, damit das Ausrichten bei jedem Aufruf gleich rechnet
 	model:ScaleTo(1)
