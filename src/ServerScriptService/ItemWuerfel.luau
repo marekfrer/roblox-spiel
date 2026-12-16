@@ -1,9 +1,9 @@
 -- ItemWuerfel.luau (ModuleScript)
 -- Würfelt Items aus: Grundtyp, Seltenheit, Eigenschaften (Vorsilben und Nachsilben) und Namen.
--- Benutzt von Beute.luau (Drops) und Handwerk.server.luau (Materialien am Amboss).
+-- Benutzt von Beute.luau (Drops) und Handwerkskunst.luau (Währung am Amboss).
 --
--- Eigenschafts-Stufen: Jede Eigenschaft hat Stufe 1 bis 3. Höhere Stufen = höhere Werte,
--- sie sind aber erst in späteren Gebieten möglich (Gebiet 1: nur Stufe 1, Gebiet 3+: bis Stufe 3).
+-- Eigenschafts-Stufen: Jede Eigenschaft hat bis zu 6 Stufen (angezeigt als T6 … T1, T1 = beste).
+-- Welche möglich sind, entscheidet das ITEM-LEVEL des Items (siehe Items.TierAb).
 
 local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -60,43 +60,47 @@ local function gebietsFaktor(stufe)
 	return 1 + (stufe - 1) * Einstellungen.BeuteBonusProLevel
 end
 
--- Würfelt den Wert einer Eigenschaft
-local function modWert(art, stufe, tier, legendaer)
-	local def = Items.Mods[art]
-	local basis = zufall:NextNumber(def.Min, def.Max)
-	local wert = basis * gebietsFaktor(stufe) * (1 + (tier - 1) * 0.35) * (if legendaer then 1.3 else 1)
-	return math.max(1, math.floor(wert))
+-- Würfelt einen Wert innerhalb der Spanne einer Stufe
+function ItemWuerfel.modWert(art, tier, legendaer)
+	local klein, gross = Items.tierSpanne(art, tier, legendaer)
+	return zufall:NextInteger(klein, gross)
+end
+
+-- Würfelt eine Stufe für eine Eigenschaft: alle Stufen bis zum Item-Level sind möglich,
+-- starke Stufen aber seltener (Items.TierGewicht). mindestTier hebt die untere Grenze an.
+function ItemWuerfel.tier(art, il, mindestTier)
+	local hoechste = Items.maxTier(art, il)
+	local unten = math.clamp(mindestTier or 1, 1, hoechste)
+	local summe = 0
+	for t = unten, hoechste do
+		summe += Items.TierGewicht[t]
+	end
+	local wurf = zufall:NextNumber(0, summe)
+	for t = unten, hoechste do
+		wurf -= Items.TierGewicht[t]
+		if wurf <= 0 then
+			return t
+		end
+	end
+	return unten
+end
+
+-- Welche Eigenschaften dürfen noch auf dieses Item? (steht in Items.luau, weil das Gerät es auch braucht)
+ItemWuerfel.moeglicheMods = Items.moeglicheMods
+
+-- Baut eine Eigenschaft fertig zusammen (Art, Stufe, Wert)
+function ItemWuerfel.mod(item, art, mindestTier)
+	local tier = ItemWuerfel.tier(art, Items.il(item), mindestTier)
+	return { A = art, W = ItemWuerfel.modWert(art, tier, item.Seltenheit == 4), T = tier, P = Items.Mods[art].P or nil }
 end
 
 -- Fügt einem Item EINE neue zufällige Eigenschaft hinzu (wenn noch Platz ist). Gibt true zurück, wenn es klappte.
-function ItemWuerfel.modHinzufuegen(item)
-	local s = item.Seltenheit
-	local vor, nach = 0, 0
-	local vorhanden = {}
-	for _, mod in item.Mods do
-		vorhanden[mod.A] = true
-		if mod.P then
-			vor += 1
-		else
-			nach += 1
-		end
-	end
-	local moeglich = {}
-	for art, def in Items.Mods do
-		if not vorhanden[art] and table.find(def.Arten, item.Typ) then
-			if (def.P and vor < Items.MaxVorsilben[s]) or (not def.P and nach < Items.MaxNachsilben[s]) then
-				table.insert(moeglich, art)
-			end
-		end
-	end
+function ItemWuerfel.modHinzufuegen(item, seite)
+	local moeglich = ItemWuerfel.moeglicheMods(item, seite)
 	if #moeglich == 0 then
 		return false
 	end
-	table.sort(moeglich) -- feste Reihenfolge, dann ist das Würfeln fair
-	local art = auswahl(moeglich)
-	local maxTier = math.clamp(item.Stufe or 1, 1, 3)
-	local tier = zufall:NextInteger(1, maxTier)
-	table.insert(item.Mods, { A = art, W = modWert(art, item.Stufe or 1, tier, s == 4), T = tier, P = Items.Mods[art].P or nil })
+	table.insert(item.Mods, ItemWuerfel.mod(item, auswahl(moeglich)))
 	return true
 end
 
@@ -112,9 +116,19 @@ function ItemWuerfel.modsNeu(item, anzahl)
 	end
 end
 
+-- Würfelt nur die ZAHLEN neu (Stufen und Eigenschaften bleiben). Gebannte bleiben, wie sie sind.
+function ItemWuerfel.zahlenNeu(item)
+	for _, mod in item.Mods do
+		if not mod.F then
+			mod.W = ItemWuerfel.modWert(mod.A, mod.T or 1, item.Seltenheit == 4)
+		end
+	end
+end
+
 -- Erzeugt ein neues Item.
--- stufe = Gebietsstufe (1–4), mindestSeltenheit (optional), typ (optional, sonst zufällig)
-function ItemWuerfel.item(stufe, mindestSeltenheit, typ)
+-- stufe = Gebietsstufe (1–4), mindestSeltenheit (optional), typ (optional, sonst zufällig),
+-- il = Item-Level (optional, sonst aus der Gebietsstufe gewürfelt)
+function ItemWuerfel.item(stufe, mindestSeltenheit, typ, il)
 	local seltenheit = math.max(ItemWuerfel.seltenheit(), mindestSeltenheit or 1)
 	typ = typ or auswahl(Items.Arten)
 	local basis = auswahl(Items.Basen[typ])
@@ -128,6 +142,7 @@ function ItemWuerfel.item(stufe, mindestSeltenheit, typ)
 		Basis = basis[1],
 		Seltenheit = seltenheit,
 		Stufe = stufe,
+		IL = il or Items.itemLevel(stufe, false, zufall),
 		Qualitaet = 0,
 		Grund = math.max(1, math.floor(grund)),
 		GrundArt = basis[2],

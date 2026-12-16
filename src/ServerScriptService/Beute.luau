@@ -2,7 +2,7 @@
 -- Alles, was Monster fallen lassen:
 --   * Items (Waffe, Rüstungsteile, Schmuck) mit Seltenheit und zufälligen Eigenschaften
 --   * Runensteine (neue Skills) und Verstärkungen
---   * Handwerks-Materialien und Gold
+--   * Währung (Funkenstaub & Co., siehe Waehrung.luau) und Gold
 -- Beute springt in einem kleinen Bogen aus dem Monster und bleibt mit einem farbigen
 -- Namensschild liegen. Wertvolles bekommt eine Lichtsäule. Aufheben: drüberlaufen.
 -- Nur der Spieler, dem die Beute gehört, kann sie aufheben.
@@ -15,6 +15,7 @@ local Einstellungen = require(ReplicatedStorage.Einstellungen)
 local Inventar = require(ReplicatedStorage.Inventar)
 local Items = require(ReplicatedStorage.Items)
 local Skills = require(ReplicatedStorage.Skills)
+local Waehrung = require(ReplicatedStorage.Waehrung)
 local UiStil = require(ReplicatedStorage.UiStil)
 local ItemWuerfel = require(script.Parent.ItemWuerfel)
 local Charakter = require(script.Parent.Charakter)
@@ -54,10 +55,15 @@ end
 
 -- Baut das Aussehen eines Drops und lässt ihn in einem Bogen auf den Boden springen.
 -- art: "Item", "Rune", "Verst", "Material", "Gold". Gibt die Aufhebe-Zone zurück.
-local function dropBauen(position, art, name, farbe, wichtig, form)
+-- attribute = zusätzliche Angaben für den Beutefilter auf dem Gerät (Seltenheit, IL, Wert, Gold …)
+local function dropBauen(position, art, name, farbe, wichtig, form, attribute)
 	local modell = Instance.new("Model")
 	modell.Name = "Beute_" .. name
 	modell:SetAttribute("Wichtig", wichtig) -- unwichtige Namen zeigt das Gerät nur mit gedrückter Alt-Taste
+	modell:SetAttribute("Art", art) -- für den Beutefilter (Waehrung.zeigt)
+	for schluessel, wert in attribute or {} do
+		modell:SetAttribute(schluessel, wert)
+	end
 
 	local ziel = position + Vector3.new(zufall:NextNumber(-3, 3), 0, zufall:NextNumber(-3, 3))
 	local zone = Instance.new("Part")
@@ -177,12 +183,13 @@ local FORMEN = {
 	Ring = { Enum.PartType.Cylinder, Vector3.new(0.3, 0.9, 0.9) },
 }
 
--- Ein Item fallen lassen
-function Beute.itemFallenLassen(position, stufe, besitzer, mindestSeltenheit)
-	local item = ItemWuerfel.item(stufe, mindestSeltenheit)
+-- Ein Item fallen lassen. il = Item-Level (optional, sonst aus der Gebietsstufe)
+function Beute.itemFallenLassen(position, stufe, besitzer, mindestSeltenheit, il)
+	local item = ItemWuerfel.item(stufe, mindestSeltenheit, nil, il)
 	local s = Einstellungen.Seltenheiten[item.Seltenheit]
 	local wichtig = if item.Seltenheit >= 3 then "sehr" elseif item.Seltenheit == 2 then "ja" else nil
-	local zone, modell = dropBauen(position, "Item", item.Name, s.Farbe, wichtig, FORMEN[item.Typ] or FORMEN.Waffe)
+	local zone, modell = dropBauen(position, "Item", item.Name, s.Farbe, wichtig, FORMEN[item.Typ] or FORMEN.Waffe,
+		{ Seltenheit = item.Seltenheit, IL = item.IL })
 	aufhebbarMachen(zone, modell, besitzer, function(player)
 		if Beute.insInventar(player, item) then
 			nachricht:FireClient(player, "Gefunden: " .. item.Name .. " (" .. s.Name .. ")")
@@ -248,37 +255,46 @@ function Beute.verstFallenLassen(position, besitzer)
 	return true
 end
 
--- Ein Handwerks-Material fallen lassen
-function Beute.materialFallenLassen(position, besitzer, name)
-	if not name then
-		local gewichte = { Haerteoel = 5, Funkenstaub = 4, Wandelsand = 2, Runenkern = 1 }
-		local summe = 0
-		for _, g in gewichte do
-			summe += g
-		end
-		local wurf = zufall:NextNumber(0, summe)
-		for _, n in Items.MaterialReihenfolge do
-			wurf -= gewichte[n]
-			if wurf <= 0 then
-				name = n
-				break
-			end
-		end
-		name = name or "Haerteoel"
+-- Eine Währung fallen lassen (name = Id aus Waehrung.luau, sonst zufällig passend zur Gebietsstufe)
+function Beute.waehrungFallenLassen(position, besitzer, name, stufe)
+	name = name or Waehrung.wuerfeln(stufe or 1, zufall)
+	local def = Waehrung.Liste[name]
+	if not def then
+		return
 	end
-	local m = Items.Materialien[name]
-	local zone, modell = dropBauen(position, "Material", m.Name, m.Farbe, if name == "Runenkern" then "sehr" else "ja",
-		{ Enum.PartType.Ball, Vector3.new(0.6, 0.6, 0.6) })
+	-- Wert 3+ bekommt eine Lichtsäule, Wert 1–2 nur ein Namensschild
+	local wichtig = if def.Wert >= 3 then "sehr" else "ja"
+	local zone, modell = dropBauen(position, "Waehrung", def.Name, def.Farbe, wichtig, Waehrung.dropForm(name),
+		{ Waehrung = name, Wert = def.Wert, Splitter = def.Splitter == true })
+	-- Der Rand des Namensschilds zeigt, wie kostbar die Währung ist
+	local schild = zone:FindFirstChild("Namensschild")
+	local platte = schild and schild:FindFirstChild("Platte")
+	if platte then
+		platte.Rand.Color = Waehrung.WertFarben[def.Wert] or def.Farbe
+		if def.Wert >= 4 then
+			platte.BackgroundColor3 = Color3.fromRGB(60, 12, 10) -- sehr kostbar: dunkelrotes Schild
+		end
+	end
 	aufhebbarMachen(zone, modell, besitzer, function(player)
-		Inventar.materialAendern(player, name, 1)
+		local neu = Inventar.materialAendern(player, name, 1)
+		if def.Wert >= 3 then
+			nachricht:FireClient(player, "Gefunden: " .. def.Name)
+		end
+		for _, eintrag in neu do
+			nachricht:FireClient(player, eintrag.menge .. "× " .. Waehrung.Liste[eintrag.id].Name .. " aus Splittern zusammengesetzt!")
+		end
 		return true
 	end)
+end
+-- alter Name (falls ein anderes Skript ihn noch benutzt)
+function Beute.materialFallenLassen(position, besitzer, name)
+	Beute.waehrungFallenLassen(position, besitzer, name, 1)
 end
 
 -- Einen Haufen Gold fallen lassen (wird beim Drüberlaufen eingesammelt)
 function Beute.goldFallenLassen(position, besitzer, menge)
 	local zone, modell = dropBauen(position, "Gold", menge .. " Gold", FARBE_GOLD, nil,
-		{ Enum.PartType.Cylinder, Vector3.new(0.4, 1.2, 1.2) })
+		{ Enum.PartType.Cylinder, Vector3.new(0.4, 1.2, 1.2) }, { Gold = menge })
 	aufhebbarMachen(zone, modell, besitzer, function(player)
 		Charakter.goldGeben(player, menge)
 		return true
@@ -286,7 +302,7 @@ function Beute.goldFallenLassen(position, besitzer, menge)
 end
 
 -- Was lässt ein besiegtes Monster fallen?
--- infos = { Stufe, Gold, BeuteChance, MindestSeltenheit, Anzahl (Items), Boss }
+-- infos = { Stufe, Gold, BeuteChance, MindestSeltenheit, Anzahl (Items), Boss, ItemLevel (optional) }
 function Beute.monsterBeute(position, player, infos)
 	if infos.Gold and infos.Gold > 0 then
 		Beute.goldFallenLassen(position, player, infos.Gold)
@@ -294,7 +310,8 @@ function Beute.monsterBeute(position, player, infos)
 	local anzahl = infos.Anzahl or 1
 	for _ = 1, anzahl do
 		if zufall:NextNumber() < (infos.BeuteChance or Einstellungen.BeuteChance) then
-			Beute.itemFallenLassen(position, infos.Stufe or 1, player, infos.MindestSeltenheit)
+			local il = infos.ItemLevel or Items.itemLevel(infos.Stufe or 1, infos.Boss, zufall)
+			Beute.itemFallenLassen(position, infos.Stufe or 1, player, infos.MindestSeltenheit, il)
 		end
 	end
 	local faktor = if infos.Boss then 10 elseif (infos.MindestSeltenheit or 1) > 1 then 3 else 1
@@ -304,8 +321,14 @@ function Beute.monsterBeute(position, player, infos)
 	if zufall:NextNumber() < Einstellungen.VerstaerkungChance * faktor then
 		Beute.verstFallenLassen(position, player)
 	end
-	if zufall:NextNumber() < Einstellungen.MaterialChance * faktor then
-		Beute.materialFallenLassen(position, player)
+	-- Währung: Bosse würfeln mehrmals
+	local wuerfe = if infos.Boss then Waehrung.BossWuerfe else 1
+	local chance = Waehrung.DropChance * (if infos.Boss then Waehrung.DropFaktorBoss / Waehrung.BossWuerfe
+		elseif (infos.MindestSeltenheit or 1) > 1 then Waehrung.DropFaktorElite else 1)
+	for _ = 1, wuerfe do
+		if zufall:NextNumber() < chance then
+			Beute.waehrungFallenLassen(position, player, nil, infos.Stufe or 1)
+		end
 	end
 end
 

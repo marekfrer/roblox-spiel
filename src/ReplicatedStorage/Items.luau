@@ -10,7 +10,9 @@
 --     Grund = 24, GrundArt = "Schild",
 --     Mods = { { A = "Leben", W = 25, T = 2, P = true }, { A = "ResGlut", W = 18, T = 1 } } }
 --   Grund/GrundArt = Grundwert des Grundtyps (Schaden, Rüstung, Ausweichen, Schutzschild, Leben)
---   Mods: A = Art, W = Wert, T = Stufe der Eigenschaft (1–3), P = true bei Vorsilben (Präfix)
+--   Mods: A = Art, W = Wert, T = Stufe der Eigenschaft (1 = schwach … 6 = stark), P = true bei Vorsilben (Präfix),
+--         F = true: gebannt (Bannkristall), K = true: verderbte Zusatz-Eigenschaft (Blutopal)
+--   IL = Item-Level (bestimmt mögliche Stufen), V = true: verderbt (nicht mehr veränderbar)
 
 local Items = {}
 
@@ -104,31 +106,132 @@ Items.Mods = {
 	LebenReg = { Text = "+%d Leben pro Sekunde", Min = 0, Max = 0, Arten = {} },
 }
 
--- Wie viele Modifikatoren hat ein Item je Seltenheit? (Min, Max)
+-- Wie viele Modifikatoren hat ein Item je Seltenheit? (Min, Max) beim FALLEN (Handwerk hat eigene Regeln)
 Items.ModAnzahl = {
 	{ 0, 0 }, -- Gewöhnlich
 	{ 1, 2 }, -- Magisch (höchstens 1 Vorsilbe und 1 Nachsilbe)
-	{ 3, 5 }, -- Selten
+	{ 4, 6 }, -- Selten (höchstens 3 Vorsilben und 3 Nachsilben)
 	{ 5, 6 }, -- Legendär (dazu höhere Werte)
 }
 Items.MaxVorsilben = { 0, 1, 3, 3 }
 Items.MaxNachsilben = { 0, 1, 3, 3 }
 Items.MaxQualitaet = 20
 
--- HANDWERKS-MATERIALIEN (eigene Erfindung). Verwendet am Amboss in der Lobby.
-Items.Materialien = {
-	Funkenstaub = { Name = "Funkenstaub", Farbe = Color3.fromRGB(255, 200, 90),
-		Text = "Hebt die Seltenheit um eine Stufe (Gewöhnlich → Magisch → Selten) und fügt Eigenschaften hinzu." },
-	Wandelsand = { Name = "Wandelsand", Farbe = Color3.fromRGB(200, 170, 120),
-		Text = "Würfelt alle Eigenschaften eines magischen oder seltenen Items neu." },
-	Runenkern = { Name = "Runenkern", Farbe = Color3.fromRGB(150, 110, 255),
-		Text = "Ersetzt die schwächste Eigenschaft durch eine neue, zufällige." },
-	Haerteoel = { Name = "Härteöl", Farbe = Color3.fromRGB(160, 200, 220),
-		Text = "+5 % Qualität (verstärkt den Grundwert, höchstens 20 %)." },
-}
-Items.MaterialReihenfolge = { "Funkenstaub", "Wandelsand", "Runenkern", "Haerteoel" }
--- Was der Händler verlangt (Gold)
-Items.MaterialPreise = { Funkenstaub = 25, Wandelsand = 40, Runenkern = 60, Haerteoel = 15 }
+---------------------------------------------------------------------
+-- ITEM-LEVEL UND EIGENSCHAFTS-STUFEN ("Tiers")
+---------------------------------------------------------------------
+-- Jedes Item hat ein ITEM-LEVEL (Feld "IL"). Es kommt vom Gebiet, in dem es gefallen ist.
+-- Das Item-Level bestimmt, welche Stufen einer Eigenschaft möglich sind: Die starken Stufen
+-- gibt es nur auf Items mit hohem Item-Level. Darum lohnt es sich, Items aus späteren
+-- Gebieten zu verbessern.
+--
+-- Intern zählt die Stufe T von 1 (schwach) bis 6 (stark). ANGEZEIGT wird sie andersherum,
+-- wie in großen Action-RPGs üblich: "T1" ist die BESTE Stufe.
+Items.TierAb = { 1, 8, 16, 26, 38, 50 } -- ab diesem Item-Level ist Stufe T möglich
+Items.TierFaktor = { 1, 1.45, 1.95, 2.55, 3.25, 4.1 } -- Wert-Faktor je Stufe (mal Min/Max)
+Items.TierGewicht = { 100, 85, 65, 45, 28, 14 } -- starke Stufen fallen seltener
+Items.MaxIL = 80
+
+-- Item-Level aus der Gebietsstufe (1–4, später mehr). Boss-Beute liegt etwas höher.
+function Items.itemLevel(gebietStufe, boss, zufall)
+	local grund = 1 + (gebietStufe - 1) * 12
+	local streuung = if zufall then zufall:NextInteger(0, 8) else 4
+	return math.clamp(grund + streuung + (if boss then 4 else 0), 1, Items.MaxIL)
+end
+
+-- Item-Level eines Items (alte Items ohne "IL" bekommen es aus ihrer Gebietsstufe)
+function Items.il(item)
+	return item.IL or (1 + ((item.Stufe or 1) - 1) * 12 + 4)
+end
+
+-- Wie viele Stufen hat eine Eigenschaft? (kleine Prozentwerte haben weniger Stufen)
+function Items.tierAnzahl(art)
+	local def = Items.Mods[art]
+	return def and def.Tiers or #Items.TierAb
+end
+
+-- Höchste Stufe, die bei diesem Item-Level möglich ist
+function Items.maxTier(art, il)
+	local hoechste = 1
+	for t = 1, Items.tierAnzahl(art) do
+		if il >= Items.TierAb[t] then
+			hoechste = t
+		end
+	end
+	return hoechste
+end
+
+-- Spanne (kleinster und größter Wert) einer Eigenschaft auf Stufe T
+function Items.tierSpanne(art, tier, legendaer)
+	local def = Items.Mods[art]
+	if not def then
+		return 0, 0
+	end
+	local f = (Items.TierFaktor[tier] or 1) * (if legendaer then 1.3 else 1)
+	local klein = math.max(1, math.floor(def.Min * f))
+	local gross = math.max(klein, math.floor(def.Max * f))
+	return klein, gross
+end
+
+-- Angezeigter Name der Stufe: "T1" = beste
+function Items.tierText(mod)
+	local anzahl = Items.tierAnzahl(mod.A)
+	return "T" .. math.max(1, anzahl - (mod.T or 1) + 1)
+end
+
+-- Kurze Stufen für kleine Prozentwerte (sonst würden sie viel zu groß)
+for art, anzahl in { Krit = 4, KritBonus = 5, Lebensraub = 3, ManaReg = 4, Tempo = 4, Angriffstempo = 4, Ausweichen = 4 } do
+	Items.Mods[art].Tiers = anzahl
+end
+
+-- Zählt Vorsilben und Nachsilben (verderbte Zusatz-Eigenschaften zählen nicht mit)
+function Items.zaehlen(item)
+	local vor, nach = 0, 0
+	for _, mod in item.Mods or {} do
+		if not mod.K then
+			if mod.P then
+				vor += 1
+			else
+				nach += 1
+			end
+		end
+	end
+	return vor, nach
+end
+
+-- Welche Eigenschaften dürfen noch auf dieses Item? (passend zur Art, noch nicht vorhanden,
+-- Vorsilben/Nachsilben noch frei). seite = "P" (nur Vorsilben), "S" (nur Nachsilben) oder nil.
+function Items.moeglicheMods(item, seite)
+	local s = item.Seltenheit
+	local vor, nach = Items.zaehlen(item)
+	local vorhanden = {}
+	for _, mod in item.Mods do
+		vorhanden[mod.A] = true
+	end
+	local moeglich = {}
+	for art, def in Items.Mods do
+		if not vorhanden[art] and table.find(def.Arten, item.Typ) then
+			local istVor = def.P == true
+			if (seite == "P" and not istVor) or (seite == "S" and istVor) then
+				continue
+			end
+			if (istVor and vor < Items.MaxVorsilben[s]) or (not istVor and nach < Items.MaxNachsilben[s]) then
+				table.insert(moeglich, art)
+			end
+		end
+	end
+	table.sort(moeglich) -- feste Reihenfolge, dann ist das Würfeln fair
+	return moeglich
+end
+
+---------------------------------------------------------------------
+-- WÄHRUNG (früher "Handwerks-Materialien"): steht jetzt in ReplicatedStorage/Waehrung.luau.
+-- Die alten Namen hier zeigen auf die neue Liste, damit ältere Skripte weiter laufen.
+---------------------------------------------------------------------
+local Waehrung = require(script.Parent.Waehrung)
+Items.Materialien = Waehrung.Liste
+Items.MaterialReihenfolge = Waehrung.Reihenfolge
+Items.MaterialPreise = Waehrung.Preise
 
 -- Text für einen Modifikator, z. B. "+25 Leben"
 function Items.modText(mod)
@@ -174,7 +277,17 @@ end
 
 -- Verkaufswert in Gold
 function Items.wert(item)
-	return 3 + (item.Grund or 0) + #(item.Mods or {}) * 4 * (item.Seltenheit or 1) + (item.Stufe or 1) * 2
+	return 3 + (item.Grund or 0) + #(item.Mods or {}) * 4 * (item.Seltenheit or 1) + math.floor(Items.il(item) / 6) * 2
+end
+
+-- Welche Qualitäts-Währung passt? ("Haerteoel" für Waffen, "Nietblech" für Rüstungsteile, nil für Schmuck)
+function Items.qualitaetsWaehrung(item)
+	if item.Typ == "Waffe" then
+		return "Haerteoel"
+	elseif item.Typ == "Helm" or item.Typ == "Ruestung" or item.Typ == "Handschuhe" or item.Typ == "Stiefel" or item.Typ == "Guertel" then
+		return "Nietblech"
+	end
+	return nil
 end
 
 return Items
