@@ -27,6 +27,7 @@ local Einstellungen = require(ReplicatedStorage.Einstellungen)
 local Gruppenregeln = require(ReplicatedStorage.Gruppenregeln)
 local Inventar = require(ReplicatedStorage.Inventar)
 local Waehrung = require(ReplicatedStorage.Waehrung)
+local Spielstand = require(script.Parent.Spielstand)
 
 local Remotes = ReplicatedStorage.Remotes
 local nachricht = Remotes.Nachricht
@@ -186,6 +187,9 @@ local function tauschen(sitzung)
 	end
 	Inventar.jsonSchreiben(a, "Material", matA)
 	Inventar.jsonSchreiben(b, "Material", matB)
+	-- Beide Spielstände bald speichern, damit der Tausch sicher ankommt
+	Spielstand.speichernBald(a)
+	Spielstand.speichernBald(b)
 	return true
 end
 
