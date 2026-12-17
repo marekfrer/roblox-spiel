@@ -147,6 +147,12 @@ local function gebietAktualisieren()
 		level = { Name = karte, Stufe = 4 + (spieler:GetAttribute("KarteStufe") or 1) }
 		n = 100 + (spieler:GetAttribute("AtlasKnoten") or 0)
 	end
+	-- In der Prüfung der Ahnen (Pruefung.server.luau) gilt der Name der Prüfung
+	local pruefung = spieler:GetAttribute("PruefungName")
+	if pruefung and level then
+		level = { Name = pruefung .. " der Ahnen", Stufe = level.Stufe }
+		n = 200
+	end
 	if spieler:GetAttribute("ImLevel") and level then
 		gebietName.Text = level.Name
 		local cp = spieler:GetAttribute("Checkpoint") or 0
@@ -171,7 +177,7 @@ local function gebietAktualisieren()
 		letztesGebiet = jetzt
 	end
 end
-for _, a in { "Gebiet", "ImLevel", "Checkpoint", "KarteName" } do
+for _, a in { "Gebiet", "ImLevel", "Checkpoint", "KarteName", "PruefungName" } do
 	spieler:GetAttributeChangedSignal(a):Connect(gebietAktualisieren)
 end
 gebietAktualisieren()
@@ -196,6 +202,8 @@ local WIRKUNGEN = {
 	{ Attribut = "TrankManaBis", Name = "Mana", Farbe = Color3.fromRGB(70, 110, 240), Gut = true },
 	{ Attribut = "UnverwundbarBis", Name = "Schatten", Farbe = Color3.fromRGB(150, 120, 200), Gut = true },
 	{ Attribut = "KonterBis", Name = "Konter", Farbe = Color3.fromRGB(150, 230, 150), Gut = true },
+	{ Attribut = "RauschBis", Name = "Rausch", Farbe = Color3.fromRGB(230, 90, 70), Gut = true }, -- Aufstiegsklassen
+	{ Attribut = "ZeitumkehrBereit", Name = "Zeitumkehr", Farbe = Color3.fromRGB(240, 215, 130) }, -- wartet, bis sie wieder bereit ist
 	{ Attribut = "UnterkuehltBis", Name = "Unterkühlt", Farbe = Color3.fromRGB(127, 227, 240) },
 	{ Attribut = "BrenntBis", Name = "Brennt", Farbe = Color3.fromRGB(255, 120, 30) },
 }

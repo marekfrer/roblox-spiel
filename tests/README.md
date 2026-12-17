@@ -56,3 +56,13 @@ Rechnet jeden Skill mit jeder passenden Verstärkung auf Stufe 1, 10 und 20 durc
 python3 tests/buendeln.py . tests/test_edelsteine.luau > /tmp/edel.luau
 luau /tmp/edel.luau
 ```
+
+## Aufstiegsklassen
+
+Prüft alle 8 Aufstiegsklassen (Bäume, Nachbarn, Texte, Zeichnung), die Regeln zum Verteilen und dass
+`Werte.berechnen` die Knoten und Mechaniken richtig einrechnet.
+
+```
+python3 tests/buendeln.py . tests/test_aufstieg.luau > /tmp/aufstieg.luau
+luau /tmp/aufstieg.luau
+```

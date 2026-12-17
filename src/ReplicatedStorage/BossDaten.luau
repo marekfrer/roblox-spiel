@@ -131,6 +131,30 @@ BossDaten.Bosse = {
 				Mods = { { "GlutSchaden", 8, true }, { "GlutProzent", 25 }, { "ResGlut", 20 }, { "ResFrost", -15 } } },
 		},
 	},
+
+	-- Wächter am Ende jeder Prüfung der Ahnen (Pruefung.server.luau). Wird mit jeder Prüfung stärker.
+	["Der Ahnenwächter"] = {
+		Titel = "Hüter der Prüfung",
+		Spruch = "Nur wer besteht, darf aufsteigen.",
+		Farbe = Color3.fromRGB(120, 210, 255),
+		Wut = 180,
+		Angriffe = {
+			{ "Stampfer", "Bodenlinie", "Sprung" },
+			{ "Faecherschnitt", "Kristallstern", "Sprung", "Bodenlinie" },
+			{ "Kristallstern", "Erntekreis", "Faecherschnitt", "Kristallregen", "Sprung" },
+		},
+		Phasen = {
+			[2] = { Text = "Die Ahnen erheben sich!", Angriff = "Kristallstern", Gehilfen = 3 },
+			[3] = { Text = "Der Wächter zeigt seine wahre Kraft!", Angriff = "Kristallregen", Gehilfen = 2 },
+		},
+		Gehilfe = { Name = "Ahnengeist", Rolle = "Stuermer", Farbe = Color3.fromRGB(90, 110, 130), Augen = Color3.fromRGB(150, 230, 255), Tempo = 14 },
+		Beute = {
+			{ Name = "Ahnenkrone", Typ = "Helm", Basis = "Runenreif", Spruch = "Sie flüstern dir die alten Wege zu.",
+				Mods = { { "Leben", 35, true }, { "Schild", 30, true }, { "Krit", 3 }, { "ManaReg", 3 } } },
+			{ Name = "Siegel der Prüfung", Typ = "Amulett", Basis = "Bernsteinamulett", Spruch = "Bestanden. Noch nicht vergessen.",
+				Mods = { { "SchadenProzent", 20 }, { "Leben", 30, true }, { "ResGlut", 12 }, { "ResFrost", 12 } } },
+		},
+	},
 }
 
 -- Daten eines Bosses (oder nil, wenn er keinen eigenen Eintrag hat)
