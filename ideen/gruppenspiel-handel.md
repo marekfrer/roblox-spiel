@@ -32,7 +32,7 @@
 |---|---|
 | `ReplicatedStorage/Gruppenregeln.luau` | alle Zahlen |
 | `ServerScriptService/Gruppen.luau` | Gruppen verwalten, Beute-Empfänger, Reisen zu Mitspielern |
-| `ServerScriptService/Gruppen.server.luau` | Remote „Gruppe“ |
+| `ServerScriptService/GruppenDienst.server.luau` | Remote „Gruppe“ |
 | `ServerScriptService/Handel.server.luau` | Remote „Handel“, prüft und tauscht |
 | `StarterPlayerScripts/Gruppe.client.luau` | Gruppenleiste, Fenster (L), Einladung, fremde Beute ausblenden |
 | `StarterPlayerScripts/Handel.client.luau` | Handelsfenster und Anfrage |

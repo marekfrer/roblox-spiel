@@ -1,4 +1,4 @@
--- Gruppen.server.luau
+-- GruppenDienst.server.luau  (eigener Name, damit es nicht mit dem Modul "Gruppen" verwechselt wird)
 -- Nimmt die Wünsche der Geräte zu Gruppen entgegen (Remote "Gruppe") und gibt sie an Gruppen.luau weiter.
 --
 -- Gerät → Server:  Remotes.Gruppe:FireServer(aktion, spieler)
