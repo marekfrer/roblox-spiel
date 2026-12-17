@@ -16,6 +16,7 @@ local Upgrades = require(script.Parent.Upgrades)
 local Inventar = require(script.Parent.Inventar)
 local Items = require(script.Parent.Items)
 local Passivbaum = require(script.Parent.Passivbaum)
+local Aufstieg = require(script.Parent.Aufstieg)
 
 local Werte = {}
 
@@ -51,6 +52,36 @@ function Werte.passiv(player)
 		end
 	end
 	return gewaehlt
+end
+
+-- AUFSTIEG: gewählte Aufstiegsklasse (Eintrag aus Aufstieg.Liste oder nil) und ihre Knoten { [id] = true }
+function Werte.aufstieg(player)
+	local a = Aufstieg.NachId[player:GetAttribute("Aufstieg") or ""]
+	-- Eine Aufstiegsklasse gehört immer zu einer Klasse: passt sie nicht (mehr), zählt sie nicht
+	if a and a.Klasse ~= player:GetAttribute("Klasse") then
+		return nil
+	end
+	return a
+end
+
+function Werte.aufstiegKnoten(player)
+	local a = Werte.aufstieg(player)
+	if not a then
+		return {}
+	end
+	local text = player:GetAttribute("AufstiegPassiv")
+	local liste = {}
+	if typeof(text) == "string" and text ~= "" then
+		local ok, l = pcall(HttpService.JSONDecode, HttpService, text)
+		if ok and typeof(l) == "table" then
+			liste = l
+		end
+	end
+	return Aufstieg.menge(liste, a.Id)
+end
+
+function Werte.freieAufstiegspunkte(player)
+	return math.max(0, Aufstieg.punkteGesamt(player:GetAttribute("Pruefungen")) - Aufstieg.anzahl(Werte.aufstiegKnoten(player)))
 end
 
 function Werte.freiePunkte(player)
@@ -111,6 +142,21 @@ function Werte.berechnen(player)
 		end
 	end
 
+	-- Aufstiegsklasse: Werte der Knoten und ihre Mechaniken ("A_…")
+	local mech = {}
+	for _, name in Aufstieg.Mechaniken do
+		mech[name] = 0
+	end
+	for id in Werte.aufstiegKnoten(player) do
+		local k = Aufstieg.Knoten[id]
+		dazu(k.Werte)
+		for name, wert in k.A do
+			if mech[name] then
+				mech[name] += wert
+			end
+		end
+	end
+
 	-- Attribute wirken sich auf andere Werte aus
 	s.Leben += s.Kraft * Einstellungen.KraftLeben
 	s.KoerperProzent += s.Kraft * Einstellungen.KraftKoerperProzent
@@ -159,15 +205,23 @@ function Werte.berechnen(player)
 	if regeln.Schattenschritt then
 		leben *= 0.85
 	end
+	-- AUFSTIEG: "mehr"-Werte (malgenommen) und Mechaniken
+	e.MehrSchaden += mech.SchadenMehr
+	leben *= 1 + mech.LebenMehr / 100
+	ruestung *= 1 + mech.RuestungMehr / 100
+	schild *= 1 + mech.SchildMehr / 100
+	for name, wert in mech do
+		e["A_" .. name] = wert
+	end
 	-- Jede Regel als eigener Wert (1 = an, 0 = aus), damit sie auch wieder ausgeht
 	for name in Passivbaum.Regeln do
 		e["R_" .. name] = if regeln[name] then 1 else 0
 	end
 
 	e.Leben = math.floor(leben)
-	e.Mana = math.floor(Einstellungen.StartMana + (stufe - 1) * Einstellungen.ManaProCharakterStufe + s.Mana)
+	e.Mana = math.floor((Einstellungen.StartMana + (stufe - 1) * Einstellungen.ManaProCharakterStufe + s.Mana) * (1 + mech.ManaMehr / 100))
 	e.ManaReg = math.floor(manaReg * 10) / 10
-	e.LebenReg = s.LebenReg
+	e.LebenReg = s.LebenReg + e.Leben * mech.LebenRegProzent / 100
 	e.Schild = math.floor(schild)
 	e.SchildLaden = s.SchildLaden
 	e.Ruestung = math.floor(ruestung)

@@ -209,7 +209,8 @@ end
 -- Gebiet gewechselt? Dann Karte neu aufbauen (beim Verlassen ausblenden)
 local function gebietPruefen()
 	local imLevel = spieler:GetAttribute("ImLevel") == true
-	local neu = if imLevel then (spieler:GetAttribute("Gebiet") or 0) else 0
+	-- In der Prüfung der Ahnen (eine runde Halle) gibt es keine Gebietskarte
+	local neu = if imLevel and not spieler:GetAttribute("PruefungAktiv") then (spieler:GetAttribute("Gebiet") or 0) else 0
 	if neu ~= nummer then
 		nummer = neu
 		-- Roblox öffnet mit Tab sonst die Spielerliste: im Gebiet gehört Tab der Karte
@@ -227,6 +228,7 @@ local function gebietPruefen()
 end
 spieler:GetAttributeChangedSignal("ImLevel"):Connect(gebietPruefen)
 spieler:GetAttributeChangedSignal("Gebiet"):Connect(gebietPruefen)
+spieler:GetAttributeChangedSignal("PruefungAktiv"):Connect(gebietPruefen)
 -- Neue Karte im Endspiel: Grundriss neu laden (auch wenn die Landschaft gleich bleibt)
 spieler:GetAttributeChangedSignal("Gebietskarte"):Connect(function()
 	if spieler:GetAttribute("Gebietskarte") and nummer > 0 then

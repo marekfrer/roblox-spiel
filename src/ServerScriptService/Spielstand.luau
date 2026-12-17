@@ -65,6 +65,9 @@ Spielstand.FELDER = {
 	SchadenStufe = 0, -- Shop-Upgrades
 	LebenStufe = 0,
 	Passiv = "[]", -- verteilte Punkte im Passivbaum
+	Aufstieg = "", -- gewählte Aufstiegsklasse ("" = noch keine, siehe Aufstieg.luau)
+	AufstiegPassiv = "[]", -- verteilte Punkte im Aufstiegsbaum
+	Pruefungen = 0, -- geschaffte Prüfungen der Ahnen (je 2 Aufstiegspunkte)
 
 	-- Besitz (siehe Inventar.luau)
 	Inventar = "[]",
@@ -90,7 +93,7 @@ Spielstand.FELDER = {
 Spielstand.WICHTIG = {
 	"Stufe", "Klasse", "Freigeschaltet", "SchadenStufe", "LebenStufe", "Passiv",
 	"Inventar", "Ausruestung", "Truhe", "Material", "Skills", "Leiste", "Verstaerkungen",
-	"Edelsteine", "Karten", "Atlas", "Beutefilter",
+	"Edelsteine", "Karten", "Atlas", "Beutefilter", "Aufstieg", "AufstiegPassiv", "Pruefungen",
 }
 
 ---------------------------------------------------------------------

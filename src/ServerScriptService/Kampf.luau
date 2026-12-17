@@ -17,6 +17,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Einstellungen = require(ReplicatedStorage.Einstellungen)
 local Skills = require(ReplicatedStorage.Skills)
 local Werte = require(ReplicatedStorage.Werte)
+local Aufstieg = require(ReplicatedStorage.Aufstieg)
 local Effekte = require(script.Parent.Effekte)
 local Zustaende = require(script.Parent.Zustaende)
 
@@ -33,6 +34,52 @@ end
 
 local function w(player, name, standard)
 	return player:GetAttribute("W_" .. name) or standard or 0
+end
+
+-- Mechanik der Aufstiegsklasse (siehe Aufstieg.luau), 0 = nicht vorhanden
+local function a(player, name)
+	return player:GetAttribute("W_A_" .. name) or 0
+end
+local R = Aufstieg.Regeln
+local CollectionService = game:GetService("CollectionService")
+
+-- Lebensanteil (0 bis 1) eines Humanoids
+local function anteil(humanoid)
+	return if humanoid and humanoid.MaxHealth > 0 then humanoid.Health / humanoid.MaxHealth else 1
+end
+
+-- Kurzer leuchtender Blitz zwischen zwei Stellen (Kettenblitz)
+local Debris = game:GetService("Debris")
+local function blitzZeigen(von, bis)
+	local laenge = (bis - von).Magnitude
+	if laenge < 0.5 then
+		return
+	end
+	local strahl = Instance.new("Part")
+	strahl.Name = "Kettenblitz"
+	strahl.Anchored = true
+	strahl.CanCollide = false
+	strahl.CanQuery = false
+	strahl.CanTouch = false
+	strahl.Material = Enum.Material.Neon
+	strahl.Color = Color3.fromRGB(150, 210, 255)
+	strahl.Size = Vector3.new(0.25, 0.25, laenge)
+	strahl.CFrame = CFrame.lookAt((von + bis) / 2, bis)
+	strahl.Parent = workspace:FindFirstChild("Effekte") or workspace
+	Debris:AddItem(strahl, 0.15)
+end
+
+-- Lebende Monster in der Nähe einer Stelle (ohne "ausser")
+local function monsterInDerNaehe(stelle, radius, ausser)
+	local liste = {}
+	for _, m in CollectionService:GetTagged("Monster") do
+		local h = m:FindFirstChildOfClass("Humanoid")
+		local wurzel = m:FindFirstChild("HumanoidRootPart")
+		if m ~= ausser and h and wurzel and h.Health > 0 and (wurzel.Position - stelle).Magnitude <= radius then
+			table.insert(liste, m)
+		end
+	end
+	return liste
 end
 
 -- Findet zu einem Teil das Monster, zu dem es gehört (oder nil)
@@ -111,6 +158,42 @@ function Kampf.treffen(player, monster, skill, info)
 	local krit = math.random() * 100 < w(player, "Krit", Einstellungen.GrundKrit)
 	local kritFaktor = if krit then 1 + w(player, "KritBonus", Einstellungen.KritBonus) / 100 else 1
 
+	-- AUFSTIEGSKLASSE: bedingte "mehr"-Boni
+	local spielerHum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	local meinLeben = anteil(spielerHum)
+	if info.Schwer then
+		mehr *= 1 + a(player, "SchwerMehr") / 100
+	end
+	if krit then
+		mehr *= 1 + a(player, "KritMehr") / 100
+	end
+	if anteil(humanoid) < R.HinrichtenGrenze then
+		mehr *= 1 + a(player, "HinrichtenMehr") / 100
+	end
+	if meinLeben >= R.VolleLebenGrenze then
+		mehr *= 1 + a(player, "VolleLebenMehr") / 100
+	elseif meinLeben < R.NiedrigLebenGrenze then
+		mehr *= 1 + a(player, "NiedrigLebenMehr") / 100
+	end
+	if (player:GetAttribute("RauschBis") or 0) > jetzt() then
+		mehr *= 1 + a(player, "RauschMehr") / 100
+	end
+	if Kampf.kriegsrufAktiv(player) then
+		mehr *= 1 + a(player, "KriegsrufMehr") / 100
+	end
+	if Zustaende.aktiv(monster, "Unterkuehlt") then
+		mehr *= 1 + a(player, "UnterkuehltMehr") / 100
+	end
+	if Zustaende.aktiv(monster, "Brennt") then
+		mehr *= 1 + a(player, "BrennendMehr") / 100
+	end
+	if Zustaende.aktiv(monster, "Geschockt") then
+		mehr *= 1 + a(player, "GeschocktMehr") / 100
+	end
+	if Zustaende.handlungsunfaehig(monster) or Zustaende.aktiv(monster, "Gebrochen") then
+		mehr *= 1 + a(player, "WehrlosMehr") / 100
+	end
+
 	-- 5. Verteidigung des Monsters
 	local bonus = 1
 	if Zustaende.aktiv(monster, "Geschockt") then
@@ -173,11 +256,12 @@ function Kampf.treffen(player, monster, skill, info)
 		local chance = Einstellungen.Brand.Chance + w(player, "Brandchance") + skill.Brandchance
 		if math.random() * 100 < chance then
 			local dps = teile.Glut * Einstellungen.Brand.Anteil * (if w(player, "R_EwigeGlut") > 0 then 2 else 1)
+				* (1 + a(player, "BrandMehr") / 100)
 			Zustaende.brennen(monster, dps, Einstellungen.Brand.Dauer, player)
 		end
 	end
 	if teile.Frost > 0 then
-		Zustaende.kaelte(monster, teile.Frost / maxLeben * skill.KaelteFaktor)
+		Zustaende.kaelte(monster, teile.Frost / maxLeben * skill.KaelteFaktor * (1 + a(player, "KaelteMehr") / 100))
 	end
 	if teile.Sturm > 0 then
 		local chance = Einstellungen.Schock.Chance + w(player, "Schockchance") + skill.Schockchance
@@ -201,6 +285,24 @@ function Kampf.treffen(player, monster, skill, info)
 		spielerHumanoid.Health = math.min(spielerHumanoid.MaxHealth, spielerHumanoid.Health + gesamt * raub / 100)
 	end
 
+	-- AUFSTIEG: Kettenblitz (Sturmtreffer springt auf einen zweiten Gegner) und Siege
+	if teile.Sturm > 0 and not info.Kette and math.random() * 100 < a(player, "Kettenblitz") then
+		local naechste = monsterInDerNaehe(wurzel.Position, R.KettenblitzRadius, monster)
+		if #naechste > 0 then
+			local ziel = naechste[math.random(#naechste)]
+			local zielHum = ziel:FindFirstChildOfClass("Humanoid")
+			local zielWurzel = ziel:FindFirstChild("HumanoidRootPart")
+			local sprung = math.max(1, math.floor(teile.Sturm * R.KettenblitzAnteil))
+			ziel:SetAttribute("LetzterAngreifer", player.UserId)
+			zielHum:TakeDamage(sprung)
+			blitzZeigen(wurzel.Position, zielWurzel.Position)
+			Effekte.treffer(zielWurzel.Position, Skills.ElementFarben.Sturm, false, "Sturm", wurzel.Position, zielHum.Health <= 0)
+		end
+	end
+	if humanoid.Health <= 0 then
+		Kampf.sieg(player, monster, wurzel.Position, maxLeben)
+	end
+
 	-- RÜCKSTOSS (schwere Monster und Bosse nicht)
 	if info.Von and not monster:GetAttribute("Schwer") and not Zustaende.handlungsunfaehig(monster) then
 		local weg = wurzel.Position - info.Von
@@ -219,6 +321,44 @@ function Kampf.treffen(player, monster, skill, info)
 	Effekte.treffer(stelle, farbe, krit, staerkstes, info.Von, toetlich)
 	trefferRemote:FireClient(player, krit, info.Schwer == true or krit, stelle, staerkstes, gesamt, toetlich, monster)
 	return gesamt
+end
+
+---------------------------------------------------------------------
+-- SIEG: Ein Spieler hat ein Monster besiegt. Hier wirken die Sieg-Mechaniken der Aufstiegsklassen.
+---------------------------------------------------------------------
+function Kampf.sieg(player, monster, stelle, maxLeben)
+	if monster:GetAttribute("SiegGezaehlt") then
+		return -- nur einmal pro Monster
+	end
+	monster:SetAttribute("SiegGezaehlt", true)
+	local t = jetzt()
+	if a(player, "RauschMehr") > 0 then
+		player:SetAttribute("RauschBis", t + R.RauschDauer)
+	end
+	local figur = player.Character
+	local hum = figur and figur:FindFirstChildOfClass("Humanoid")
+	if hum and hum.Health > 0 and a(player, "TotLeben") > 0 then
+		hum.Health = math.min(hum.MaxHealth, hum.Health + hum.MaxHealth * a(player, "TotLeben") / 100)
+	end
+	if a(player, "TotMana") > 0 then
+		local max = w(player, "Mana")
+		player:SetAttribute("Mana", math.min(max, (player:GetAttribute("Mana") or 0) + max * a(player, "TotMana") / 100))
+	end
+	if math.random() * 100 < a(player, "TotKriegsruf") then
+		player:SetAttribute("KriegsrufBis", math.max(player:GetAttribute("KriegsrufBis") or 0, t + R.KriegsrufDauer))
+	end
+	-- Explosion: trifft andere Monster in der Nähe mit einem Teil des Lebens des besiegten Monsters
+	local explosion = a(player, "TotExplosion")
+	if explosion > 0 and not monster:GetAttribute("Boss") then
+		local schaden = math.max(1, math.floor(maxLeben * explosion / 100))
+		Effekte.explosion(stelle, R.ExplosionRadius, Skills.ElementFarben.Glut, "Glut")
+		for _, m in monsterInDerNaehe(stelle, R.ExplosionRadius, monster) do
+			local h = m:FindFirstChildOfClass("Humanoid")
+			local res = m:GetAttribute("Res_Glut") or 0
+			m:SetAttribute("LetzterAngreifer", player.UserId)
+			h:TakeDamage(math.max(1, math.floor(schaden * (1 - math.clamp(res, -100, 90) / 100))))
+		end
+	end
 end
 
 ---------------------------------------------------------------------
@@ -260,6 +400,16 @@ function Kampf.spielerTreffen(player, schaden, element, art)
 	else
 		echt = schaden * (1 - w(player, "Res" .. element) / 100)
 	end
+	-- Aufstiegsklasse: Blocken und weniger erlittener Schaden
+	if art == "Angriff" and math.random() * 100 < a(player, "Block") then
+		Effekte.hinweis(wurzel, "Geblockt", Color3.fromRGB(220, 200, 150))
+		return 0
+	end
+	local weniger = if element == "Koerper" then a(player, "WenigerKoerper") else a(player, "WenigerElement")
+	if (player:GetAttribute("Schild") or 0) > 0 then
+		weniger += a(player, "SchildWeniger")
+	end
+	echt *= 1 - math.clamp(weniger, 0, 60) / 100
 	echt = math.max(1, math.floor(echt))
 
 	-- Schutzschild fängt zuerst ab
@@ -272,6 +422,7 @@ function Kampf.spielerTreffen(player, schaden, element, art)
 	end
 	if echt > 0 then
 		humanoid:TakeDamage(echt)
+		Kampf.zeitumkehrPruefen(player, humanoid, wurzel)
 	end
 
 	-- Zustände für Spieler: Frost verlangsamt, Glut brennt nach
@@ -282,6 +433,20 @@ function Kampf.spielerTreffen(player, schaden, element, art)
 		player:SetAttribute("BrenntBis", jetzt() + 3)
 	end
 	return echt
+end
+
+-- ZEITUMKEHR (Zeitbieger): Fällt das Leben unter die Grenze, kommt ein Teil zurück (mit Abklingzeit)
+function Kampf.zeitumkehrPruefen(player, humanoid, wurzel)
+	if a(player, "Zeitumkehr") <= 0 or humanoid.Health <= 0 then
+		return
+	end
+	if anteil(humanoid) >= R.ZeitumkehrGrenze or (player:GetAttribute("ZeitumkehrBereit") or 0) > jetzt() then
+		return
+	end
+	player:SetAttribute("ZeitumkehrBereit", jetzt() + R.ZeitumkehrAbklingzeit)
+	humanoid.Health = math.min(humanoid.MaxHealth, humanoid.Health + humanoid.MaxHealth * R.ZeitumkehrHeilung)
+	Effekte.hinweis(wurzel, "Zeitumkehr!", Color3.fromRGB(240, 215, 130))
+	Effekte.funkeln(player.Character, Color3.fromRGB(240, 215, 130))
 end
 
 -- Brand bei Spielern: jede halbe Sekunde ein wenig Schaden

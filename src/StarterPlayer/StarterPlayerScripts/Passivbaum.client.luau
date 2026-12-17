@@ -60,7 +60,17 @@ local BEREICH_FARBE = {
 
 -- Kopfzeile
 local kopf = UiStil.text(inhalt, {
-	Size = UDim2.new(1, -420, 0, 30), TextSize = 16, TextXAlignment = Enum.TextXAlignment.Left, RichText = true,
+	Size = UDim2.new(1, -510, 0, 30), TextSize = 16, TextXAlignment = Enum.TextXAlignment.Left, RichText = true,
+})
+-- Knopf zum Aufstiegsbaum (Aufstieg.client.luau, auch Taste U)
+UiStil.knopf(inhalt, "Aufstieg (U)", function()
+	local aufstieg = spieler.PlayerGui:FindFirstChild("AufstiegFenster")
+	if aufstieg and aufstieg:FindFirstChild("Oeffnen") then
+		fenster.Visible = false
+		aufstieg.Oeffnen:Fire()
+	end
+end, {
+	AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -380, 0, 0), Size = UDim2.fromOffset(120, 30), TextSize = 13,
 })
 local zurueck = UiStil.knopf(inhalt, "Zurücksetzen", function()
 	Remotes.PassivZuruecksetzen:FireServer()

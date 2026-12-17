@@ -473,23 +473,25 @@ Remotes.Skill.OnServerEvent:Connect(function(player, platz, richtung)
 		return -- noch nicht abgeklungen
 	end
 
-	-- Bezahlen: Mana (oder Leben mit dem Regelknoten "Blutpreis")
-	if w.Mana > 0 then
-		if (player:GetAttribute("W_R_Blutpreis") or 0) > 0 then
-			if humanoid.Health <= w.Mana + 1 then
+	-- Bezahlen: Mana (oder Leben mit dem Regelknoten "Blutpreis" bzw. "Blutmagie" der Aufstiegsklasse)
+	-- Aufstiegsklasse: "ManaKosten" macht Fertigkeiten billiger, "Abklingzeit" lässt sie schneller zurückkommen
+	local kosten = math.floor(w.Mana * (1 - math.clamp(player:GetAttribute("W_A_ManaKosten") or 0, 0, 80) / 100) + 0.5)
+	if kosten > 0 then
+		if (player:GetAttribute("W_R_Blutpreis") or 0) > 0 or (player:GetAttribute("W_A_Blutmagie") or 0) > 0 then
+			if humanoid.Health <= kosten + 1 then
 				return
 			end
-			humanoid.Health -= w.Mana
+			humanoid.Health -= kosten
 		else
 			local mana = player:GetAttribute("Mana") or 0
-			if mana < w.Mana then
+			if mana < kosten then
 				return
 			end
-			player:SetAttribute("Mana", mana - w.Mana)
+			player:SetAttribute("Mana", mana - kosten)
 		end
 	end
 	beschaeftigt[player] = t + w.Dauer / tempo
-	abklingen[player][skillId] = t + w.Abklingzeit
+	abklingen[player][skillId] = t + w.Abklingzeit * (1 - math.clamp(player:GetAttribute("W_A_Abklingzeit") or 0, 0, 80) / 100)
 
 	local art = Arten[w.Typ]
 	if art then

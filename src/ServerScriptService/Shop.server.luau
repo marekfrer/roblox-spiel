@@ -150,6 +150,9 @@ ReplicatedStorage.Remotes.KlasseWaehlen.OnServerEvent:Connect(function(player, i
 	end
 	if player:GetAttribute("Klasse") ~= id then
 		player:SetAttribute("Passiv", "[]")
+		-- Die Aufstiegsklasse gehört zur alten Klasse: neu wählen (geschaffte Prüfungen bleiben!)
+		player:SetAttribute("Aufstieg", "")
+		player:SetAttribute("AufstiegPassiv", "[]")
 		player:SetAttribute("Klasse", id)
 		Effekte.funkeln(player.Character)
 	end

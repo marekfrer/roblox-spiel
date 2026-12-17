@@ -353,7 +353,10 @@ local function skillBenutzen(platz)
 		return
 	end
 	-- Genug Mana? (mit "Blutpreis" zahlt man mit Leben, das prüft dann der Server)
-	if w.Mana > 0 and (spieler:GetAttribute("W_R_Blutpreis") or 0) <= 0 and (spieler:GetAttribute("Mana") or 0) < w.Mana then
+	-- (Aufstiegsklasse: "Blutmagie" zahlt auch mit Leben, "ManaKosten" macht billiger, "Abklingzeit" schneller)
+	local kosten = math.floor(w.Mana * (1 - math.clamp(spieler:GetAttribute("W_A_ManaKosten") or 0, 0, 80) / 100) + 0.5)
+	local mitLeben = (spieler:GetAttribute("W_R_Blutpreis") or 0) > 0 or (spieler:GetAttribute("W_A_Blutmagie") or 0) > 0
+	if kosten > 0 and not mitLeben and (spieler:GetAttribute("Mana") or 0) < kosten then
 		f.feld.BackgroundColor3 = Color3.fromRGB(70, 15, 15)
 		return
 	end
@@ -361,8 +364,9 @@ local function skillBenutzen(platz)
 	local tempo = w.TempoFaktor * (if Skills.hatTag(w, "Angriff") then (spieler:GetAttribute("W_Angriffstempo") or 1) else 1)
 	beschaeftigtBis = jetzt + w.Dauer / tempo
 	if w.Abklingzeit > 0 then
-		abklingBis[f.skillId] = jetzt + w.Abklingzeit
-		abklingDauer[f.skillId] = w.Abklingzeit
+		local abkling = w.Abklingzeit * (1 - math.clamp(spieler:GetAttribute("W_A_Abklingzeit") or 0, 0, 80) / 100)
+		abklingBis[f.skillId] = jetzt + abkling
+		abklingDauer[f.skillId] = abkling
 	end
 
 	-- Combo zählen (genau wie der Server), damit die richtige Schlag-Animation kommt
