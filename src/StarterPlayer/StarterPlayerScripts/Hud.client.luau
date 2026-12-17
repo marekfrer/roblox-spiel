@@ -88,7 +88,7 @@ local tastenHilfe = UiStil.text(tafel, {
 	AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 1, 8), Size = UDim2.fromOffset(420, 16),
 	TextSize = 11, TextColor3 = Color3.fromRGB(130, 120, 108), TextXAlignment = Enum.TextXAlignment.Right,
 	TextStrokeTransparency = 0.5,
-	Text = "Leertaste Rolle · 1/2 Tränke · T Stadtportal · Alt Beute-Namen",
+	Text = "Leertaste Rolle · 1/2 Tränke · T Stadtportal · Alt Beute-Namen · L Gruppe & Handel",
 })
 
 -- TITELKARTE: Beim Betreten eines Gebiets erscheint sein Name groß in der Bildmitte

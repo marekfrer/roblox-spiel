@@ -16,6 +16,9 @@
 --   5. Geschafft → der Knoten ist abgeschlossen, alle Nachbarn werden offen, Portal zurück in die Stadt.
 --      Stirbt man zu oft (Versuche), ist die Karte verloren.
 -- Monster in Karten lassen neue Karten fallen. Höhere Stufe = stärkere Monster, bessere Beute.
+-- GRUPPEN: Mitspieler können über die Gruppenleiste ("Zu … reisen") in die Karte nachkommen.
+-- Sie verbrauchen keine eigene Karte, bekommen aber ihre eigene Beute; die Monster werden stärker.
+-- Der Atlas-Fortschritt zählt für den, dem die Karte gehört (lauf.besitzer).
 --
 -- Diese Datei ändert nichts an den Gebieten von Akt I (Gebiete.server.luau). Sie benutzt nur die
 -- gleichen Bausteine: GebietBau (Landschaft), MonsterBauer (Monster), Bosse (Bosskampf), Beute.
@@ -38,6 +41,8 @@ local Bosse = require(script.Parent.Bosse)
 local Charakter = require(script.Parent.Charakter)
 local Effekte = require(script.Parent.Effekte)
 local GebietBau = require(script.Parent.GebietBau)
+local Gruppen = require(script.Parent.Gruppen)
+local Gruppenregeln = require(ReplicatedStorage.Gruppenregeln)
 local Gefahren = require(script.Parent.Gefahren)
 local MonsterBauer = require(script.Parent.MonsterBauer)
 
@@ -103,6 +108,9 @@ local function karteFallenLassen(position, besitzer, karte)
 	local modell = Instance.new("Model")
 	modell.Name = "Beute_Karte"
 	modell:SetAttribute("Beute", "Karte") -- der Beutefilter zeigt Karten immer an
+	if besitzer then
+		modell:SetAttribute("Besitzer", besitzer.UserId) -- andere Spieler sehen fremde Beute nicht
+	end
 	modell:SetAttribute("Wichtig", "sehr")
 
 	local ziel = position + Vector3.new(zufall:NextNumber(-3, 3), 0, zufall:NextNumber(-3, 3))
@@ -303,13 +311,17 @@ end
 
 -- Lauf beenden. ortBehalten = true, wenn der Spieler gleich woandershin reist (Weltkarte):
 -- dann setzen wir ImLevel/Gebiet nicht zurück, das macht das Ziel selbst.
+-- Mit Gruppen: Der Spieler verlässt die Karte. Erst wenn niemand mehr drin ist, wird sie abgebaut.
 local function laufBeenden(player, ortBehalten)
 	local lauf = laeufe[player]
 	if not lauf then
 		return
 	end
 	laeufe[player] = nil
-	lauf.aktiv = false
+	local i = table.find(lauf.spieler, player)
+	if i then
+		table.remove(lauf.spieler, i)
+	end
 	if not ortBehalten then
 		player:SetAttribute("ImLevel", false)
 		player:SetAttribute("Gebiet", 0)
@@ -317,6 +329,10 @@ local function laufBeenden(player, ortBehalten)
 	for _, name in LAUF_ATTRIBUTE do
 		player:SetAttribute(name, nil)
 	end
+	if #lauf.spieler > 0 then
+		return -- die anderen spielen weiter
+	end
+	lauf.aktiv = false
 	-- Aufräumen im Hintergrund (Monster, Landschaft, Terrain), danach ist der Platz wieder frei
 	if lauf.grundriss then
 		lauf.grundriss:Destroy()
@@ -331,6 +347,18 @@ local function laufBeenden(player, ortBehalten)
 		end
 		belegt[lauf.platz] = nil
 	end)
+end
+
+-- Nachricht / Attribut an alle Spieler einer Karte
+local function anAlle(lauf, text)
+	for _, p in lauf.spieler do
+		nachricht:FireClient(p, text)
+	end
+end
+local function alleSetzen(lauf, name, wert)
+	for _, p in lauf.spieler do
+		p:SetAttribute(name, wert)
+	end
 end
 
 local function monsterImLauf(lauf)
@@ -394,6 +422,8 @@ end
 local function monsterDef(lauf, m)
 	local L, w = lauf.L, lauf.w
 	local gefahr = 1 + lauf.kontrollpunktNr * Einstellungen.GefahrProKontrollpunkt
+	-- mehr Spieler in der Karte = stärkere Monster (Gruppenregeln.luau)
+	local gruppeLeben, gruppeSchaden = Gruppenregeln.monsterFaktor(#lauf.spieler)
 	local res = table.clone(L.Widerstand or {})
 	if w.Widerstand > 0 then
 		for _, e in { "Glut", "Frost", "Sturm" } do
@@ -402,8 +432,9 @@ local function monsterDef(lauf, m)
 	end
 	local d = {
 		Name = m.Name, Rolle = m.Rolle, Farbe = m.Farbe, Augen = m.Augen,
-		Leben = math.floor(L.MonsterLeben * (m.LebenFaktor or 1) * (1 + w.Leben / 100) * gefahr),
-		Schaden = L.MonsterSchaden * (m.SchadenFaktor or 1) * (1 + w.Schaden / 100) * gefahr,
+		Leben = math.floor(L.MonsterLeben * (m.LebenFaktor or 1) * (1 + w.Leben / 100) * gefahr * gruppeLeben),
+		Schaden = L.MonsterSchaden * (m.SchadenFaktor or 1) * (1 + w.Schaden / 100) * gefahr * gruppeSchaden,
+		GruppenFaktor = gruppeLeben,
 		Tempo = (m.Tempo or L.MonsterTempo) * (1 + w.Tempo / 100),
 		Element = w.Element or m.Element or "Koerper",
 		Stufe = L.Stufe, Gold = L.GoldProMonster,
@@ -443,7 +474,7 @@ end
 ---------------------------------------------------------------------
 -- KARTEN-FUNDE: jedes Monster im Lauf kann beim Tod eine Karte fallen lassen
 ---------------------------------------------------------------------
-local function monsterBeobachten(lauf, monster, player)
+local function monsterBeobachten(lauf, monster)
 	local humanoid = monster:FindFirstChildOfClass("Humanoid")
 	if not humanoid then
 		return
@@ -460,10 +491,16 @@ local function monsterBeobachten(lauf, monster, player)
 		local istBoss = monster:GetAttribute("Boss") == true
 		local chance = if istBoss then 0 else Karten.FundChance[math.clamp(stufeElite, 1, 3)]
 		chance *= (1 + Atlas.bonusWert(lauf.stand, "Fund") / 100) * (1 + beuteFaktoren(lauf).menge / 200)
-		if zufall:NextNumber() < chance then
-			local basis = if lauf.knoten.endboss then Karten.MaxStufe else lauf.karte.T
-			karteFallenLassen(wurzel.Position - Vector3.new(0, 2, 0), player,
-				Karten.wuerfeln(fundStufe(basis, false, lauf.stand), fundSeltenheit(lauf.stand)))
+		-- Jeder Mitspieler in der Nähe würfelt für sich (eigene Beute)
+		local id = monster:GetAttribute("LetzterAngreifer")
+		local angreifer = id and Players:GetPlayerByUserId(id)
+		local liste = if angreifer and laeufe[angreifer] == lauf then Gruppen.empfaenger(angreifer, wurzel.Position) else { lauf.besitzer }
+		for _, p in liste do
+			if laeufe[p] == lauf and zufall:NextNumber() < chance then
+				local basis = if lauf.knoten.endboss then Karten.MaxStufe else lauf.karte.T
+				karteFallenLassen(wurzel.Position - Vector3.new(0, 2, 0), p,
+					Karten.wuerfeln(fundStufe(basis, false, lauf.stand), fundSeltenheit(lauf.stand)))
+			end
 		end
 	end)
 end
@@ -472,18 +509,19 @@ end
 -- ZIEL: Fortschritt anzeigen und prüfen
 ---------------------------------------------------------------------
 local kartenGeschafft -- unten
+local kartenAttributeSetzen -- unten
 
-local function zielAktualisieren(player, lauf)
+local function zielAktualisieren(lauf)
 	local geschafft = 0
 	for _, z in lauf.ziel do
 		if z.besiegt then
 			geschafft += 1
 		end
 	end
-	player:SetAttribute("KarteZielGeschafft", geschafft)
+	alleSetzen(lauf, "KarteZielGeschafft", geschafft)
 	if not lauf.knoten.boss and not lauf.knoten.festung and not lauf.knoten.endboss
 		and geschafft >= #lauf.ziel and not lauf.geschafft then
-		kartenGeschafft(player, lauf, nil)
+		kartenGeschafft(lauf, nil)
 	end
 end
 
@@ -512,7 +550,7 @@ local function packArtWuerfeln(lauf)
 	return "Gemischt"
 end
 
-local function lagerErwecken(player, lauf, lager, spielerPos)
+local function lagerErwecken(lauf, lager, spielerPos)
 	local L, w = lauf.L, lauf.w
 	local art = if lager.zielNr or lager.elite then "Selten" else packArtWuerfeln(lauf)
 	local groesse = (1 + (w.Packgroesse + Atlas.bonusWert(lauf.stand, "Gruppen")) / 100)
@@ -585,7 +623,7 @@ local function lagerErwecken(player, lauf, lager, spielerPos)
 		Effekte.ring(p, if eintrag.def.Elite then 5 else 3, if eintrag.def.Elite == 3 then Color3.fromRGB(255, 210, 90)
 			elseif eintrag.def.Elite == 2 then Color3.fromRGB(110, 150, 255) else Color3.fromRGB(120, 105, 90))
 		local monster = MonsterBauer.erstellen(p, beuteAnpassen(lauf, eintrag.def), lauf.ordner)
-		monsterBeobachten(lauf, monster, player)
+		monsterBeobachten(lauf, monster)
 		-- Ziel-Anführer: gelb markiert, sein Tod zählt für das Kartenziel
 		if eintrag.anfuehrer and lager.zielNr then
 			local ziel = lauf.ziel[lager.zielNr]
@@ -595,7 +633,7 @@ local function lagerErwecken(player, lauf, lager, spielerPos)
 			humanoid.Died:Connect(function()
 				if lauf.aktiv and not ziel.besiegt then
 					ziel.besiegt = true
-					nachricht:FireClient(player, "Seltenes Monster besiegt (" .. (function()
+					anAlle(lauf, "Seltenes Monster besiegt (" .. (function()
 						local n = 0
 						for _, z in lauf.ziel do
 							if z.besiegt then
@@ -604,7 +642,7 @@ local function lagerErwecken(player, lauf, lager, spielerPos)
 						end
 						return n
 					end)() .. "/" .. #lauf.ziel .. ")")
-					zielAktualisieren(player, lauf)
+					zielAktualisieren(lauf)
 				end
 			end)
 		end
@@ -628,45 +666,63 @@ local function nebenzielBenutzen(player, lauf, schatz)
 	schatz.prompt.Enabled = false
 	local L = lauf.L
 	if schatz.art == "Schrein" then
-		humanoid.Health = humanoid.MaxHealth
-		player:SetAttribute("Mana", player:GetAttribute("W_Mana") or Einstellungen.StartMana)
-		traenkeAuffuellen(player)
+		-- heilt jeden Mitspieler in der Nähe
+		for _, p in lauf.spieler do
+			local figurP = p.Character
+			local h = figurP and figurP:FindFirstChildOfClass("Humanoid")
+			local w = figurP and figurP:FindFirstChild("HumanoidRootPart")
+			if h and w and h.Health > 0 and (p == player or (w.Position - schatz.pos).Magnitude < 40) then
+				h.Health = h.MaxHealth
+				p:SetAttribute("Mana", p:GetAttribute("W_Mana") or Einstellungen.StartMana)
+				traenkeAuffuellen(p)
+				nachricht:FireClient(p, "Der Schrein heilt dich\nLeben, Mana und Tränke voll")
+			end
+		end
 		schatz.kugel.Transparency = 0.7
 		schatz.licht:SetAttribute("Basis", 0.2)
 		Effekte.ring(schatz.pos + Vector3.new(0, 0.5, 0), 8, Color3.fromRGB(120, 230, 255))
-		nachricht:FireClient(player, "Der Schrein heilt dich\nLeben, Mana und Tränke voll")
 	else
 		schatz.deckel.CFrame = schatz.deckelCF * CFrame.new(0, 0.8, 1.2) * CFrame.Angles(math.rad(-70), 0, 0)
 		schatz.licht:SetAttribute("Basis", 0.2)
 		local f = beuteFaktoren(lauf)
-		Beute.monsterBeute(schatz.pos + Vector3.new(0, 2, 0), player, {
-			Gold = math.floor(L.GoldProMonster * Einstellungen.NebenpfadGoldFaktor * (if schatz.elite then 2 else 1) * f.gold),
-			Stufe = L.Stufe, BeuteChance = 1, MindestSeltenheit = if schatz.elite then 3 else 2,
-			Anzahl = Einstellungen.NebenpfadItems + (if schatz.elite then 1 else 0),
-		})
-		-- Truhen in Karten enthalten oft eine Karte
-		if zufall:NextNumber() < (if schatz.elite then 0.8 else 0.35) then
-			karteFallenLassen(schatz.pos, player, Karten.wuerfeln(fundStufe(lauf.karte.T, schatz.elite, lauf.stand), fundSeltenheit(lauf.stand)))
+		-- jeder Mitspieler in der Nähe bekommt eigene Beute
+		for _, p in Gruppen.empfaenger(player, schatz.pos) do
+			if laeufe[p] == lauf then
+				Beute.monsterBeute(schatz.pos + Vector3.new(0, 2, 0), p, {
+					Gold = math.floor(L.GoldProMonster * Einstellungen.NebenpfadGoldFaktor * (if schatz.elite then 2 else 1) * f.gold),
+					Stufe = L.Stufe, BeuteChance = 1, MindestSeltenheit = if schatz.elite then 3 else 2,
+					Anzahl = Einstellungen.NebenpfadItems + (if schatz.elite then 1 else 0),
+				})
+				-- Truhen in Karten enthalten oft eine Karte
+				if zufall:NextNumber() < (if schatz.elite then 0.8 else 0.35) then
+					karteFallenLassen(schatz.pos, p, Karten.wuerfeln(fundStufe(lauf.karte.T, schatz.elite, lauf.stand), fundSeltenheit(lauf.stand)))
+				end
+				nachricht:FireClient(p, if schatz.elite then "Elite-Truhe geöffnet!" else "Schatztruhe geöffnet!")
+			end
 		end
 		Effekte.ring(schatz.pos, 6, Color3.fromRGB(255, 200, 90))
-		nachricht:FireClient(player, if schatz.elite then "Elite-Truhe geöffnet!" else "Schatztruhe geöffnet!")
 	end
 	local gefunden = 0
 	for _ in lauf.geoeffnet do
 		gefunden += 1
 	end
-	player:SetAttribute("NebenGefunden", gefunden)
+	alleSetzen(lauf, "NebenGefunden", gefunden)
 end
 
 ---------------------------------------------------------------------
 -- GESCHAFFT
 ---------------------------------------------------------------------
-function kartenGeschafft(player, lauf, bossPos)
+function kartenGeschafft(lauf, bossPos)
 	if lauf.geschafft then
 		return
 	end
 	lauf.geschafft = true
 	local knoten = lauf.knoten
+	-- Der Atlas-Fortschritt gehört dem, der die Karte geöffnet hat (falls er noch da ist)
+	local player = if lauf.besitzer.Parent then lauf.besitzer else lauf.spieler[1]
+	if not player then
+		return
+	end
 	local stand = standLesen(player) -- frisch lesen (könnte sich geändert haben)
 	local text
 	local neu = not Atlas.abgeschlossen(stand, knoten.id)
@@ -700,19 +756,27 @@ function kartenGeschafft(player, lauf, bossPos)
 		text ..= "\nAtlaspunkte frei: " .. (verdient - ausgegeben)
 	end
 	nachricht:FireClient(player, text)
-	player:SetAttribute("RaumStatus", "Geschafft")
+	for _, p in lauf.spieler do
+		if p ~= player then
+			nachricht:FireClient(p, knoten.name .. " geschafft!")
+		end
+	end
+	alleSetzen(lauf, "RaumStatus", "Geschafft")
 
-	-- Belohnung: Bonus-Gold und mindestens eine neue Karte (damit man immer weiterspielen kann)
+	-- Belohnung: Bonus-Gold und mindestens eine neue Karte (damit man immer weiterspielen kann).
+	-- Jeder Mitspieler in der Karte bekommt seine eigene Belohnung.
 	local figur = player.Character
 	local wurzel = figur and figur:FindFirstChild("HumanoidRootPart")
 	local ort = bossPos or (wurzel and wurzel.Position - Vector3.new(0, 2.5, 0)) or lauf.gebiet.start
 	local f = beuteFaktoren(lauf)
-	Charakter.goldGeben(player, math.floor(lauf.L.BonusGold * f.gold))
 	local istBoss = knoten.boss or knoten.festung or knoten.endboss
 	local anzahlKarten = if knoten.endboss then 3 elseif knoten.festung then 2 elseif knoten.boss then 2 else 1
 	local basis = if knoten.endboss then Karten.MaxStufe else lauf.karte.T
-	for _ = 1, anzahlKarten do
-		karteFallenLassen(ort, player, Karten.wuerfeln(fundStufe(basis, istBoss, stand), fundSeltenheit(stand)))
+	for _, p in lauf.spieler do
+		Charakter.goldGeben(p, math.floor(lauf.L.BonusGold * f.gold))
+		for _ = 1, anzahlKarten do
+			karteFallenLassen(ort, p, Karten.wuerfeln(fundStufe(basis, istBoss, stand), fundSeltenheit(stand)))
+		end
 	end
 
 	-- Portal zurück in die Stadt
@@ -724,9 +788,10 @@ function kartenGeschafft(player, lauf, bossPos)
 	}, lauf.ordner)
 	Bauhelfer.schild(portal, "Zurück in die Stadt", 6)
 	portal.Touched:Connect(function(teil)
-		if Players:GetPlayerFromCharacter(teil.Parent) == player and laeufe[player] == lauf then
-			laufBeenden(player)
-			zurLobby(player)
+		local p = Players:GetPlayerFromCharacter(teil.Parent)
+		if p and laeufe[p] == lauf then
+			laufBeenden(p)
+			zurLobby(p)
 		end
 	end)
 end
@@ -736,11 +801,16 @@ end
 ---------------------------------------------------------------------
 local function bossStarten(player, lauf)
 	local gebiet = lauf.gebiet
-	local def = lauf.bossDef
+	-- Boss-Werte mit der Gruppengröße (mehr Spieler = stärker)
+	local def = table.clone(lauf.bossDef)
+	local gruppeLeben, gruppeSchaden = Gruppenregeln.monsterFaktor(#lauf.spieler)
+	def.Leben = math.floor(def.Leben * gruppeLeben)
+	def.Schaden *= gruppeSchaden
+	def.GruppenFaktor = gruppeLeben
 	lauf.boss = true
 	GebietBau.torSetzen(gebiet.arena.tor, true)
 	GebietBau.runenSetzen(gebiet.arena.runen, "Kampf")
-	player:SetAttribute("RaumStatus", "Boss")
+	alleSetzen(lauf, "RaumStatus", "Boss")
 	-- (Name und Titel zeigt das Boss-Intro, siehe Bosse.luau / Bosskampf.client.luau)
 	task.wait(1.5)
 	if not lauf.aktiv or not lauf.boss then
@@ -750,8 +820,13 @@ local function bossStarten(player, lauf)
 	local pos = arena.mitte - arena.eingang * (arena.radius * 0.5)
 	local boss = MonsterBauer.erstellen(pos, beuteAnpassen(lauf, table.clone(def)), lauf.ordner)
 	lauf.bossModell = boss
-	monsterBeobachten(lauf, boss, player)
-	Bosse.steuern(boss, def, { mitte = arena.mitte, radius = arena.radius, ordner = lauf.ordner, spieler = player })
+	monsterBeobachten(lauf, boss)
+	Bosse.steuern(boss, def, {
+		mitte = arena.mitte, radius = arena.radius, ordner = lauf.ordner, spieler = player,
+		alleSpieler = function()
+			return table.clone(lauf.spieler)
+		end,
+	})
 
 	-- Der Endboss bekommt zusätzlich eigene Angriffe: Meteorregen und ein Ring aus Feuer
 	if lauf.knoten.endboss then
@@ -760,7 +835,9 @@ local function bossStarten(player, lauf)
 			local runde = 0
 			while lauf.aktiv and boss.Parent and humanoid.Health > 0 do
 				task.wait(if humanoid.Health < humanoid.MaxHealth * 0.4 then 5 else 8)
-				local figur = player.Character
+				-- Ziel: ein zufälliger Spieler aus der Karte
+				local ziel = if #lauf.spieler > 0 then lauf.spieler[zufall:NextInteger(1, #lauf.spieler)] else player
+				local figur = ziel.Character
 				local w = figur and figur:FindFirstChild("HumanoidRootPart")
 				if not w or not boss.Parent or humanoid.Health <= 0 then
 					continue
@@ -768,7 +845,7 @@ local function bossStarten(player, lauf)
 				runde += 1
 				if runde % 2 == 1 then
 					-- Meteorregen: viele Kreise rund um den Spieler, kurz nacheinander
-					nachricht:FireClient(player, "Der Himmel reißt auf!")
+					anAlle(lauf, "Der Himmel reißt auf!")
 					for _ = 1, 7 do
 						local p = w.Position + Vector3.new(zufall:NextNumber(-14, 14), -2.5, zufall:NextNumber(-14, 14))
 						task.spawn(Gefahren.kreisAngriff, p, 6, 1.3, def.Schaden * 1.2, "Glut")
@@ -796,21 +873,32 @@ local function bossStarten(player, lauf)
 		GebietBau.runenSetzen(arena.runen, "Frei")
 		-- Endboss und Festungen: viel bessere Beute
 		if lauf.knoten.endboss or lauf.knoten.festung then
-			Beute.monsterBeute(bossPos, player, {
-				Stufe = lauf.L.Stufe, Gold = lauf.L.GoldProMonster * 20, BeuteChance = 1,
-				MindestSeltenheit = if lauf.knoten.endboss then 4 else 3, Anzahl = if lauf.knoten.endboss then 4 else 2, Boss = true,
-			})
+			for _, p in lauf.spieler do
+				Beute.monsterBeute(bossPos, p, {
+					Stufe = lauf.L.Stufe, Gold = lauf.L.GoldProMonster * 20, BeuteChance = 1,
+					MindestSeltenheit = if lauf.knoten.endboss then 4 else 3, Anzahl = if lauf.knoten.endboss then 4 else 2, Boss = true,
+				})
+			end
 		end
-		kartenGeschafft(player, lauf, bossPos)
+		kartenGeschafft(lauf, bossPos)
 	end)
 end
 
-local function bossZuruecksetzen(player, lauf)
-	if not lauf.boss or lauf.geschafft then
+local function bossZuruecksetzen(lauf)
+	if not lauf.aktiv or not lauf.boss or lauf.geschafft then
 		return
 	end
-	lauf.boss = false
 	local gebiet = lauf.gebiet
+	-- Kämpft noch jemand aus der Gruppe in der Arena? Dann läuft der Kampf weiter.
+	for _, p in lauf.spieler do
+		local figur = p.Character
+		local h = figur and figur:FindFirstChildOfClass("Humanoid")
+		local w = figur and figur:FindFirstChild("HumanoidRootPart")
+		if h and w and h.Health > 0 and ((w.Position - gebiet.arena.mitte) * Vector3.new(1, 0, 1)).Magnitude < gebiet.arena.radius + 4 then
+			return
+		end
+	end
+	lauf.boss = false
 	for _, m in CollectionService:GetTagged("Monster") do
 		local w = m:FindFirstChild("HumanoidRootPart")
 		if m:IsDescendantOf(lauf.ordner) and w and (w.Position - gebiet.arena.mitte).Magnitude < gebiet.arena.radius + 8 then
@@ -824,62 +912,71 @@ local function bossZuruecksetzen(player, lauf)
 	end
 	GebietBau.torSetzen(gebiet.arena.tor, false)
 	GebietBau.runenSetzen(gebiet.arena.runen, "Ruhe")
-	player:SetAttribute("RaumStatus", "Bereit")
+	alleSetzen(lauf, "RaumStatus", "Bereit")
 end
 
 ---------------------------------------------------------------------
 -- ABLAUF EINES LAUFS
 ---------------------------------------------------------------------
-local function laufSteuern(player, lauf)
+local function laufSteuern(lauf)
 	local gebiet = lauf.gebiet
 	local hatBoss = lauf.bossDef ~= nil
-	local naechsterBrand = os.clock() + 12
+	local naechsterBrand = {} -- [player] = Zeitpunkt (jeder Spieler hat seinen eigenen "Brand")
 	while lauf.aktiv do
 		task.wait(0.3)
-		local figur = player.Character
-		local wurzel = figur and figur:FindFirstChild("HumanoidRootPart")
-		local humanoid = figur and figur:FindFirstChildOfClass("Humanoid")
-		if wurzel and humanoid and humanoid.Health > 0 then
-			local p = wurzel.Position
-			for _, lager in lauf.lager do
-				if not lager.erwacht and (lager.pos - p).Magnitude < Einstellungen.PackAktivierung
-					and monsterImLauf(lauf) < Einstellungen.MaxAktiveMonster then
-					lager.erwacht = true
-					task.spawn(lagerErwecken, player, lauf, lager, p)
-				end
+		-- Jeder Spieler in der Karte kann Monster wecken, Kontrollpunkte erreichen und den Boss starten
+		for _, player in table.clone(lauf.spieler) do
+			if not lauf.aktiv then
+				break
 			end
-			for _, k in gebiet.kontrollpunkte do
-				if lauf.kontrollpunktNr < k.nr and ((k.zone - p) * Vector3.new(1, 0, 1)).Magnitude < 10 then
-					lauf.kontrollpunktNr = k.nr
-					lauf.kontrollpunkt = k.position
-					k.rune.Color = GebietBau.RUNE_AKTIV
-					player:SetAttribute("Checkpoint", k.nr)
-					player:SetAttribute("RaeumeGeschafft", k.nr)
-					if lauf.w.Duerre then
-						nachricht:FireClient(player, "Kontrollpunkt erreicht\n(Dürre: keine Tränke)")
-					else
-						traenkeAuffuellen(player)
-						nachricht:FireClient(player, "Kontrollpunkt erreicht\nTränke aufgefüllt")
+			local figur = player.Character
+			local wurzel = figur and figur:FindFirstChild("HumanoidRootPart")
+			local humanoid = figur and figur:FindFirstChildOfClass("Humanoid")
+			if wurzel and humanoid and humanoid.Health > 0 then
+				local p = wurzel.Position
+				for _, lager in lauf.lager do
+					if not lager.erwacht and (lager.pos - p).Magnitude < Einstellungen.PackAktivierung
+						and monsterImLauf(lauf) < Einstellungen.MaxAktiveMonster then
+						lager.erwacht = true
+						task.spawn(lagerErwecken, lauf, lager, p)
 					end
 				end
-			end
-			if hatBoss and not lauf.boss and not lauf.geschafft then
-				local d = (p - gebiet.arena.mitte) * Vector3.new(1, 0, 1)
-				if d.Magnitude < gebiet.arena.radius - 8 and math.abs(p.Y - gebiet.arena.mitte.Y) < 20 then
-					task.spawn(bossStarten, player, lauf)
-				end
-			end
-			-- "Brand": immer wieder fängt der Boden um den Spieler Feuer (mit Warnung)
-			if lauf.w.Brand and not lauf.geschafft and os.clock() > naechsterBrand then
-				naechsterBrand = os.clock() + zufall:NextNumber(7, 11)
-				local mitte = p - Vector3.new(0, 2.8, 0)
-				task.spawn(function()
-					local getroffen = Gefahren.kreisAngriff(mitte, 7, 1.4, lauf.L.MonsterSchaden * 0.8, "Glut")
-					if lauf.aktiv then
-						Gefahren.flaeche(CFrame.new(mitte), Vector3.new(12, 0.3, 12), "Glut", 4, lauf.L.MonsterSchaden * 0.15)
+				for _, k in gebiet.kontrollpunkte do
+					if lauf.kontrollpunktNr < k.nr and ((k.zone - p) * Vector3.new(1, 0, 1)).Magnitude < 10 then
+						lauf.kontrollpunktNr = k.nr
+						lauf.kontrollpunkt = k.position
+						k.rune.Color = GebietBau.RUNE_AKTIV
+						alleSetzen(lauf, "Checkpoint", k.nr)
+						alleSetzen(lauf, "RaeumeGeschafft", k.nr)
+						if lauf.w.Duerre then
+							anAlle(lauf, "Kontrollpunkt erreicht\n(Dürre: keine Tränke)")
+						else
+							for _, m in lauf.spieler do
+								traenkeAuffuellen(m)
+							end
+							anAlle(lauf, "Kontrollpunkt erreicht\nTränke aufgefüllt")
+						end
 					end
-					return getroffen
-				end)
+				end
+				if hatBoss and not lauf.boss and not lauf.geschafft then
+					local d = (p - gebiet.arena.mitte) * Vector3.new(1, 0, 1)
+					if d.Magnitude < gebiet.arena.radius - 8 and math.abs(p.Y - gebiet.arena.mitte.Y) < 20 then
+						task.spawn(bossStarten, player, lauf)
+					end
+				end
+				-- "Brand": immer wieder fängt der Boden um den Spieler Feuer (mit Warnung)
+				naechsterBrand[player] = naechsterBrand[player] or (os.clock() + 12)
+				if lauf.w.Brand and not lauf.geschafft and os.clock() > naechsterBrand[player] then
+					naechsterBrand[player] = os.clock() + zufall:NextNumber(7, 11)
+					local mitte = p - Vector3.new(0, 2.8, 0)
+					task.spawn(function()
+						local getroffen = Gefahren.kreisAngriff(mitte, 7, 1.4, lauf.L.MonsterSchaden * 0.8, "Glut")
+						if lauf.aktiv then
+							Gefahren.flaeche(CFrame.new(mitte), Vector3.new(12, 0.3, 12), "Glut", 4, lauf.L.MonsterSchaden * 0.15)
+						end
+						return getroffen
+					end)
+				end
 			end
 		end
 	end
@@ -935,6 +1032,46 @@ local function kartenGebiet(knoten, karte, stufe)
 		L.Boss = { Name = "Leere Arena" }
 	end
 	return L, bossDef
+end
+
+-- Setzt alle Anzeige-Attribute eines Spielers für diese Karte (beim Öffnen und wenn ein Mitspieler nachkommt)
+function kartenAttributeSetzen(player, lauf)
+	laeufe[player] = lauf
+	if not table.find(lauf.spieler, player) then
+		table.insert(lauf.spieler, player)
+	end
+	local knoten, gebiet = lauf.knoten, lauf.gebiet
+	if lauf.grundriss then
+		player:SetAttribute("Gebietskarte", lauf.grundriss.Name)
+	end
+	local geschafft, gefunden = 0, 0
+	for _, z in lauf.ziel do
+		if z.besiegt then
+			geschafft += 1
+		end
+	end
+	for _ in lauf.geoeffnet do
+		gefunden += 1
+	end
+	-- Erst die Karten-Infos, dann ImLevel/Gebiet (so zeigt die Gebietstafel gleich den richtigen Namen)
+	player:SetAttribute("KarteName", knoten.name)
+	player:SetAttribute("KarteStufe", lauf.stufe)
+	player:SetAttribute("AtlasKnoten", knoten.id)
+	player:SetAttribute("ImLevel", true)
+	player:SetAttribute("Gebiet", (Atlas.Landschaften[knoten.land] or Atlas.Landschaften.Felder).Level) -- Licht, Wetter, Musik
+	player:SetAttribute("KarteZiel", lauf.zielText)
+	player:SetAttribute("KarteZielGesamt", if lauf.bossDef then 1 else #lauf.ziel)
+	player:SetAttribute("KarteZielGeschafft", geschafft)
+	player:SetAttribute("KarteVersuche", lauf.versuche)
+	player:SetAttribute("KarteMods", lauf.modText)
+	player:SetAttribute("RaeumeGesamt", gebiet.kontrollpunkteGesamt)
+	player:SetAttribute("RaeumeGeschafft", lauf.kontrollpunktNr)
+	player:SetAttribute("RaumStatus", if lauf.geschafft then "Geschafft" elseif lauf.boss then "Boss" else "Bereit")
+	player:SetAttribute("NebenGesamt", #gebiet.schaetze)
+	player:SetAttribute("NebenGefunden", gefunden)
+	player:SetAttribute("Checkpoint", lauf.kontrollpunktNr)
+	traenkeAuffuellen(player)
+	player:SetAttribute("Mana", player:GetAttribute("W_Mana") or Einstellungen.StartMana)
 end
 
 local function karteStarten(player, knoten, karte, stand)
@@ -993,6 +1130,7 @@ local function karteStarten(player, knoten, karte, stand)
 		knoten = knoten, karte = karte, w = w, stand = stand, L = L, gebiet = gebiet, ordner = ordner, platz = platz,
 		aktiv = true, lager = {}, ziel = {}, versuche = versuche, geoeffnet = {},
 		kontrollpunkt = gebiet.start, kontrollpunktNr = 0, boss = false, geschafft = false, bossDef = bossDef,
+		besitzer = player, spieler = {}, -- Gruppen: wem die Karte gehört, wer gerade drin ist
 	}
 	for _, l in gebiet.lager do
 		table.insert(lauf.lager, { pos = l.pos, elite = l.elite, erwacht = false })
@@ -1029,26 +1167,30 @@ local function karteStarten(player, knoten, karte, stand)
 		end
 	end
 
-	-- Truhen und Schreine
+	-- Truhen und Schreine (jeder Spieler in der Karte darf sie öffnen)
 	for _, schatz in gebiet.schaetze do
 		schatz.prompt.Triggered:Connect(function(p)
-			if p == player and laeufe[player] == lauf then
-				nebenzielBenutzen(player, lauf, schatz)
+			if laeufe[p] == lauf then
+				nebenzielBenutzen(p, lauf, schatz)
 			end
 		end)
 	end
 
-	laeufe[player] = lauf
-	local zielText
 	if knoten.endboss then
-		zielText = "Besiege " .. Atlas.Endboss.Name
+		lauf.zielText = "Besiege " .. Atlas.Endboss.Name
 	elseif knoten.festung then
-		zielText = "Besiege den Wächter der Festung"
+		lauf.zielText = "Besiege den Wächter der Festung"
 	elseif knoten.boss then
-		zielText = "Besiege den Kartenboss"
+		lauf.zielText = "Besiege den Kartenboss"
 	else
-		zielText = "Besiege die seltenen Monster"
+		lauf.zielText = "Besiege die seltenen Monster"
 	end
+	lauf.stufe = stufe
+	local modTexte = {}
+	for _, mod in karte.M or {} do
+		table.insert(modTexte, Karten.modText(mod))
+	end
+	lauf.modText = table.concat(modTexte, "\n")
 	-- Grundriss für die Kartenansicht (Tab, Gebietskarte.client.luau)
 	if gebiet.karte then
 		local karten = ReplicatedStorage:FindFirstChild("Gebietskarten")
@@ -1058,35 +1200,12 @@ local function karteStarten(player, knoten, karte, stand)
 			wert.Value = HttpService:JSONEncode(gebiet.karte)
 			wert.Parent = karten
 			lauf.grundriss = wert
-			player:SetAttribute("Gebietskarte", wert.Name)
 		end
 	end
-	-- Erst die Karten-Infos, dann ImLevel/Gebiet (so zeigt die Gebietstafel gleich den richtigen Namen)
-	player:SetAttribute("KarteName", knoten.name)
-	player:SetAttribute("KarteStufe", stufe)
-	player:SetAttribute("AtlasKnoten", knoten.id)
-	player:SetAttribute("ImLevel", true)
-	player:SetAttribute("Gebiet", (Atlas.Landschaften[knoten.land] or Atlas.Landschaften.Felder).Level) -- Licht, Wetter, Musik
-	player:SetAttribute("KarteZiel", zielText)
-	player:SetAttribute("KarteZielGesamt", if bossDef then 1 else #lauf.ziel)
-	player:SetAttribute("KarteZielGeschafft", 0)
-	player:SetAttribute("KarteVersuche", versuche)
-	local modTexte = {}
-	for _, mod in karte.M or {} do
-		table.insert(modTexte, Karten.modText(mod))
-	end
-	player:SetAttribute("KarteMods", table.concat(modTexte, "\n"))
-	player:SetAttribute("RaeumeGesamt", gebiet.kontrollpunkteGesamt)
-	player:SetAttribute("RaeumeGeschafft", 0)
-	player:SetAttribute("RaumStatus", "Bereit")
-	player:SetAttribute("NebenGesamt", #gebiet.schaetze)
-	player:SetAttribute("NebenGefunden", 0)
-	player:SetAttribute("Checkpoint", 0)
-	traenkeAuffuellen(player)
-	player:SetAttribute("Mana", player:GetAttribute("W_Mana") or Einstellungen.StartMana)
+	kartenAttributeSetzen(player, lauf)
 	figur:PivotTo(CFrame.lookAt(gebiet.start, gebiet.start + gebiet.startRichtung))
-	nachricht:FireClient(player, knoten.name .. "\nGebietsstufe " .. Karten.gebietsStufe(stufe) .. "  ·  " .. zielText)
-	task.spawn(laufSteuern, player, lauf)
+	nachricht:FireClient(player, knoten.name .. "\nGebietsstufe " .. Karten.gebietsStufe(stufe) .. "  ·  " .. lauf.zielText)
+	task.spawn(laufSteuern, lauf)
 	return true
 end
 
@@ -1285,12 +1404,14 @@ local function spielerVorbereiten(player)
 		humanoid.Died:Connect(function()
 			local l = laeufe[player]
 			if l and not l.geschafft then
+				-- Die Versuche gelten für die ganze Gruppe in dieser Karte
 				l.versuche -= 1
-				player:SetAttribute("KarteVersuche", l.versuche)
+				alleSetzen(l, "KarteVersuche", l.versuche)
 				if l.versuche > 0 then
 					nachricht:FireClient(player, "Besiegt!\nNoch " .. l.versuche .. (if l.versuche == 1 then " Versuch" else " Versuche"))
 				end
-				bossZuruecksetzen(player, l)
+				-- Der Boss setzt sich erst zurück, wenn niemand mehr in der Arena kämpft
+				task.delay(0.5, bossZuruecksetzen, l)
 			end
 		end)
 	end)
@@ -1322,10 +1443,46 @@ for _, player in Players:GetPlayers() do
 end
 
 Players.PlayerRemoving:Connect(function(player)
+	local lauf = laeufe[player]
 	laufBeenden(player)
+	if lauf and lauf.aktiv then
+		task.delay(0.5, bossZuruecksetzen, lauf)
+	end
 	letzterVersuch[player] = nil
 	baut[player] = nil
 end)
+
+---------------------------------------------------------------------
+-- GRUPPEN: Mitspieler können in eine offene Karte nachkommen ("Zu … reisen" in der Gruppenleiste)
+---------------------------------------------------------------------
+Gruppen.dienstAnmelden({
+	hat = function(player)
+		return laeufe[player] ~= nil
+	end,
+	gleicherLauf = function(a, b)
+		return laeufe[a] ~= nil and laeufe[a] == laeufe[b]
+	end,
+	verlassen = function(player)
+		laufBeenden(player, true)
+	end,
+	beitreten = function(player, ziel)
+		local lauf = laeufe[ziel]
+		local figur = player.Character
+		if not lauf or not lauf.aktiv or not figur or lauf.versuche <= 0 then
+			return false
+		end
+		kartenAttributeSetzen(player, lauf)
+		local ort = lauf.kontrollpunkt
+		figur:PivotTo(CFrame.lookAt(ort, ort + (if lauf.kontrollpunktNr == 0 then lauf.gebiet.startRichtung else Vector3.new(0, 0, -1))))
+		nachricht:FireClient(player, lauf.knoten.name .. "\nDu bist bei deiner Gruppe · " .. lauf.zielText)
+		for _, p in lauf.spieler do
+			if p ~= player then
+				nachricht:FireClient(p, player.DisplayName .. " ist in die Karte gekommen.\nDie Monster werden stärker.")
+			end
+		end
+		return true
+	end,
+})
 
 ---------------------------------------------------------------------
 -- KARTEN AUCH IN AKT I: Nach dem Glutkönig lassen auch Monster in den Gebieten von Akt I

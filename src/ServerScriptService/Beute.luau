@@ -155,6 +155,11 @@ end
 
 -- Verbindet "drüberlaufen = aufheben". aufheben(player) gibt true zurück, wenn es geklappt hat.
 local function aufhebbarMachen(zone, modell, besitzer, aufheben, vollText)
+	-- Wem gehört die Beute? Andere Spieler blenden sie auf ihrem Gerät aus (Gruppe.client.luau),
+	-- so hat in der Gruppe jeder seine eigene Beute.
+	if besitzer then
+		modell:SetAttribute("Besitzer", besitzer.UserId)
+	end
 	local fertig = false
 	local letzteWarnung = 0
 	zone.Touched:Connect(function(teil)

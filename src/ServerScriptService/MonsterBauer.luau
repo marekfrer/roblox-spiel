@@ -20,6 +20,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Einstellungen = require(ReplicatedStorage.Einstellungen)
 local Beute = require(script.Parent.Beute)
 local Charakter = require(script.Parent.Charakter)
+local Gruppen = require(script.Parent.Gruppen)
+local Gruppenregeln = require(ReplicatedStorage.Gruppenregeln)
 local Effekte = require(script.Parent.Effekte)
 local Gefahren = require(script.Parent.Gefahren)
 local Kampf = require(script.Parent.Kampf)
@@ -371,16 +373,22 @@ function MonsterBauer.erstellen(position, def, ordner)
 		local boden = koerper.Position - Vector3.new(0, (koerper.Size.Y / 2 + (koerper:GetAttribute("Beinhoehe") or 0)), 0)
 		if angreifer then
 			angreifer:SetAttribute("Kills", (angreifer:GetAttribute("Kills") or 0) + 1)
-			local erfahrung = math.ceil(def.Leben / 7) * (def.ErfahrungFaktor or 1) * (def.ErfahrungMal or 1)
-			Charakter.erfahrungGeben(angreifer, erfahrung)
-			Beute.monsterBeute(boden, angreifer, {
-				Stufe = def.Stufe or 1,
-				Gold = def.Gold or 0,
-				BeuteChance = def.BeuteChance,
-				MindestSeltenheit = def.MindestSeltenheit,
-				Anzahl = def.Anzahl,
-				Boss = def.Boss,
-			})
+			-- GRUPPEN: Erfahrung und Beute bekommen alle Mitspieler in der Nähe, jeder seine EIGENE Beute.
+			-- Das zusätzliche Leben durch die Gruppe (GruppenFaktor) zählt nicht für die Erfahrung.
+			local empfaenger = Gruppen.empfaenger(angreifer, boden)
+			local erfahrung = math.ceil(def.Leben / (def.GruppenFaktor or 1) / 7) * (def.ErfahrungFaktor or 1) * (def.ErfahrungMal or 1)
+			local anteil = Gruppenregeln.erfahrungsAnteil(#empfaenger)
+			for _, p in empfaenger do
+				Charakter.erfahrungGeben(p, math.ceil(erfahrung * anteil))
+				Beute.monsterBeute(boden, p, {
+					Stufe = def.Stufe or 1,
+					Gold = def.Gold or 0,
+					BeuteChance = def.BeuteChance,
+					MindestSeltenheit = def.MindestSeltenheit,
+					Anzahl = def.Anzahl,
+					Boss = def.Boss,
+				})
+			end
 		end
 		-- Berstend: explodiert nach einer kurzen Warnung
 		if hatMod("Berstend") then
