@@ -1,6 +1,8 @@
 -- Bosse.luau (ModuleScript)
 -- Steuert die Bosse am Ende jedes Gebiets (und alle anderen Bosse, z. B. im Endspiel).
 -- Aufruf (unverändert): Bosse.steuern(monster, def, { mitte = Vector3 (Boden), radius = Zahl, ordner = Folder, spieler = Player })
+-- Optional: alleSpieler = function() -> Liste aller Spieler im Kampf (Gruppen): Sie bekommen dann alle die
+-- Meldungen, das Intro und ihre eigene einzigartige Beute.
 --
 -- Was ein Bosskampf hat (Ablauf und Angriffe je Boss stehen in ReplicatedStorage/BossDaten.luau):
 --   1. INTRO: Der Boss steht still und ist unverwundbar, das Gerät zeigt Name und Titel (Bosskampf.client.luau).
@@ -59,6 +61,20 @@ function Bosse.steuern(monster, def, arena)
 		return
 	end
 	local daten = BossDaten.finden(def.Name) -- nil = Boss ohne eigenen Ablauf
+
+	-- Alle Spieler in diesem Kampf (Gruppe) oder nur der eine
+	local function kaempfer()
+		if arena.alleSpieler then
+			return arena.alleSpieler()
+		end
+		return if arena.spieler then { arena.spieler } else {}
+	end
+	-- Meldung an alle Spieler im Kampf
+	local function melden(text)
+		for _, p in kaempfer() do
+			nachricht:FireClient(p, text)
+		end
+	end
 	local element = def.Element or "Koerper"
 	local g = (def.Groesse or Einstellungen.BossGroesse) / Einstellungen.BossGroesse -- 1 = normale Bossgröße
 	local Y = arena.mitte.Y -- Höhe des Arenabodens
@@ -549,7 +565,7 @@ function Bosse.steuern(monster, def, arena)
 			end
 			eiLegen(pos)
 		end
-		nachricht:FireClient(arena.spieler, "Zerschlag die Eier, bevor sie schlüpfen!")
+		melden("Zerschlag die Eier, bevor sie schlüpfen!")
 		task.wait(0.4)
 	end
 
@@ -742,7 +758,7 @@ function Bosse.steuern(monster, def, arena)
 		phase = neu
 		monster:SetAttribute("Phase", neu)
 		local info = daten and daten.Phasen and daten.Phasen[neu]
-		nachricht:FireClient(arena.spieler, if info then info.Text else def.Name .. (if neu == 2 then " tobt!" else " ist rasend vor Wut!"))
+		melden(if info then info.Text else def.Name .. (if neu == 2 then " tobt!" else " ist rasend vor Wut!"))
 		-- Brüllen: kurz unverwundbar, Druckwelle
 		unverwundbar(2)
 		stehen(1.6)
@@ -813,7 +829,16 @@ function Bosse.steuern(monster, def, arena)
 	humanoid.Died:Connect(function()
 		local id = monster:GetAttribute("LetzterAngreifer")
 		local player = id and game:GetService("Players"):GetPlayerByUserId(id)
-		BossBeute.fallenLassen(boden(), player or arena.spieler, def.Name, daten, def.Stufe or 1)
+		-- Jeder Spieler im Kampf würfelt seine eigene einzigartige Beute
+		local liste = kaempfer()
+		if #liste == 0 and player then
+			liste = { player }
+		end
+		for _, p in liste do
+			if p.Parent then
+				BossBeute.fallenLassen(boden(), p, def.Name, daten, def.Stufe or 1)
+			end
+		end
 		-- Gehilfen sterben mit ihrem Meister
 		for _, m in gehilfen do
 			local h = m.Parent and m:FindFirstChildOfClass("Humanoid")
@@ -830,8 +855,8 @@ function Bosse.steuern(monster, def, arena)
 		-- INTRO
 		unverwundbar(Einstellungen.BossIntro)
 		stehen(Einstellungen.BossIntro)
-		if arena.spieler then
-			introRemote:FireClient(arena.spieler, monster)
+		for _, p in kaempfer() do
+			introRemote:FireClient(p, monster)
 		end
 		task.wait(Einstellungen.BossIntro * 0.55)
 		ausholen("Ruf", 1.0) -- Brüllen, während der Name eingeblendet ist
@@ -857,7 +882,7 @@ function Bosse.steuern(monster, def, arena)
 				monster:SetAttribute("Wut", true)
 				monster:SetAttribute("Grundtempo", (monster:GetAttribute("Grundtempo") or 10) * 1.25)
 				Zustaende.tempoAktualisieren(monster)
-				nachricht:FireClient(arena.spieler, def.Name .. " gerät in RASEREI!")
+				melden(def.Name .. " gerät in RASEREI!")
 				Effekte.ring(boden() + Vector3.new(0, 0.3, 0), R, Color3.fromRGB(255, 40, 30))
 			end
 
