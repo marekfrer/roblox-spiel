@@ -517,6 +517,11 @@ do
 	-- (Terrain rechnet in 4er-Blöcken) über den Boden der Stadt (so war es am 16.12.).
 	local gelaende = BODEN - 2.5
 	terrain:FillBlock(CFrame.new(0, gelaende - 6, -5), Vector3.new(800, 12, 800), Enum.Material.Grass)
+	-- Unter der Stadt (und der Wiese, 220 x 220) KEIN Gras-Terrain: Roblox lässt auf Gras echte
+	-- Grashalme wachsen (Terrain.Decoration), und die stechen durch den Marmorboden (Mareks Screenshot 17.12.).
+	-- Darum dort nackte Erde, ein Stück größer als die Wiese, und eine Lage tiefer.
+	terrain:FillBlock(CFrame.new(0, gelaende - 6, 0), Vector3.new(236, 12.5, 236), Enum.Material.Ground)
+	terrain:FillBlock(CFrame.new(0, gelaende + 2, 0), Vector3.new(236, 4, 236), Enum.Material.Air)
 	-- Felsbrocken und sanfte Hügel zwischen Stadt und Bergen
 	for _ = 1, 40 do
 		local winkel = zufall:NextNumber(0, math.pi * 2)

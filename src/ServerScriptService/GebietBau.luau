@@ -597,6 +597,8 @@ function GebietBau.bauen(nummer, L)
 		local m = (w.a.pos + w.b.pos) / 2
 		terrain:FillBlock(CFrame.lookAt(m, w.b.pos) - Vector3.new(0, 2, 0), Vector3.new(w.breite * 0.65, 4, (w.b.pos - w.a.pos).Magnitude), a.WegMaterial)
 	end
+	-- Unter dem Arenaboden (ein Bauteil) kein Gras: Grashalme würden durch den Boden stechen
+	terrain:FillCylinder(CFrame.new(arenaMitte - Vector3.new(0, 2, 0)), 4, ARENA_RADIUS + 3, a.WegMaterial)
 	for _, ort in orte do
 		terrain:FillCylinder(CFrame.new(ort.pos - Vector3.new(0, 2, 0)), 4, ort.r * 0.6, a.WegMaterial)
 	end
