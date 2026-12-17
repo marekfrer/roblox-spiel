@@ -64,7 +64,7 @@ Wo was steckt:
 | `src/ReplicatedStorage/Weltkarte.luau` | Plätze der Gebiete auf der Weltkarte, Akte (Reiter). |
 | `src/ReplicatedStorage/Inventar.luau`, `UiStil.luau`, `Upgrades.luau` | Spielerdaten lesen/schreiben, gemeinsamer Fensterstil, Preise der Ausbildung. |
 | `src/ServerScriptService/Spielerdaten.server.luau` | Laden/Speichern (mit Sitzungssperre und Autosave), Regeneration von Mana, Schild und Leben. |
-| `src/ServerScriptService/Gebiete.server.luau` + `GebietBau.luau` | Portale der Stadt, baut die 4 Gebiete als offene Landschaft mit eigener Form (Pfad, Ring, Raute, U): Hauptweg mit Monstergruppen, Nebenpfade mit Truhe/Schrein/Elite-Lager, Kontrollpunkte (Runenkreise), Trichter zur Boss-Arena mit Nebeltor. Plan: `ideen/level-masterprompt-2.md`. |
+| `src/ServerScriptService/Gebiete.server.luau` + `GebietBau.luau` | Startpunkt der Stadt, baut die 4 Gebiete als offene Landschaft mit eigener Form (Pfad, Ring, Raute, U): Hauptweg mit Monstergruppen, Nebenpfade mit Truhe/Schrein/Elite-Lager, Kontrollpunkte (Runenkreise), Trichter zur Boss-Arena mit Nebeltor. Plan: `ideen/level-masterprompt-2.md`. |
 | `src/ServerScriptService/GebietDeko.luau` | Zusätzliche Deko (Fass, Busch, Banner …), Wahrzeichen (Mühle, Gruft, Kristallherz, Stollen, Esse) und Monsterlager mit Lagerfeuer. |
 | `src/ServerScriptService/SkillDienst.server.luau` | Führt Skills aus, Rolle, Tränke, Leiste belegen, Verstärkungen einsetzen. |
 | `src/ServerScriptService/Kampf.luau` + `Zustaende.luau` | Schadensformel, Widerstände, Rüstung, Schild, Brand/Kälte/Schock/Wucht/Gebrochen. |
@@ -74,7 +74,7 @@ Wo was steckt:
 | `.../Beutefilter.client.luau`, `ServerScriptService/Beutefilter.server.luau` | Beutefilter-Fenster (Taste O), wird mitgespeichert. |
 | `src/ServerScriptService/Shop.server.luau`, `Handwerk.server.luau` | Anlegen, Verkaufen, Klasse, Passivbaum, Händler, Amboss, Truhe (alles vom Server geprüft). |
 | `src/ServerScriptService/Charakter.luau`, `Schwert.server.luau`, `Effekte.luau` | Werte anwenden und Stufenaufstieg, Schwert in der Hand, Funken/Ringe/Warnungen. |
-| `src/ServerScriptService/Stimmung.server.luau`, `LobbyDeko.server.luau`, `Bauhelfer.luau` | Licht der Stadt, „Goldene Halle“ aus Marmor, Teppichen und Gold mit Händler, Truhe, Amboss und Portalhalle. |
+| `src/ServerScriptService/Stimmung.server.luau`, `LobbyDeko.server.luau`, `Bauhelfer.luau` | Licht der Stadt, „Goldene Halle“ aus Marmor, Teppichen und Gold. Figuren: Händlerin Mirela (Westen), Schmied Brann am Amboss und Truhe (Osten), Chronistin Ysolde (nächstes Ziel, Nordwesten), Wegpunkt im Norden. Keine Portale mehr (16.12.). |
 | `.../StarterPlayerScripts/Leiste.client.luau` + `Animationen.luau` | Skill-Leiste mit 6 Plätzen, alle Kampftasten, Bewegungen der Figur. |
 | `.../Kugeln.client.luau`, `Hud.client.luau` | Lebens-/Manakugel mit Schutzschild, Tränke, Erfahrung; Zielanzeige, Boss-Balken, Gebietsname, Wirkungen, Vignette. |
 | `.../Inventar.client.luau`, `ItemAnzeige.luau`, `Truhe.client.luau`, `Handwerk.client.luau`, `Haendler.client.luau` | Inventar mit Figur und Gitter, Item-Infokästen, Truhe, Amboss, Händler. |
@@ -83,7 +83,7 @@ Wo was steckt:
 | `ReplicatedStorage/Atlas.luau`, `Karten.luau`, `ServerScriptService/Endspiel.server.luau` | ENDSPIEL nach Akt I: Atlas mit 47 Knoten, Karten (Stufe 1–16, Eigenschaften), zufällige Kartengebiete, 3 Festungen, Endboss, Atlas-Boni. Plan: `ideen/endspiel-masterprompt.md`. |
 | `.../AtlasAnsicht.luau`, `KartenHud.client.luau` | Atlas im Reiter „Endspiel“ der Weltkarte (N) mit Kartenbeutel; Tafel mit Ziel/Versuchen in einer Karte. |
 | `.../Kamera.client.luau`, `Stimmung.client.luau` | Schulterkamera mit Treffer-Wackeln, Licht je Gebiet und Laterne an der Figur. |
-| `.../MonsterAnimation.client.luau`, `Lobby.client.luau`, `Beute.client.luau`, `Oberflaeche.client.luau` | Monster-Animationen und Zustände, Portale, schwebende Beute (Alt = alle Namen), Nachrichten und Menü. |
+| `.../MonsterAnimation.client.luau`, `Lobby.client.luau`, `Beute.client.luau`, `Oberflaeche.client.luau` | Monster-Animationen und Zustände, Köpfe der Stadt-Figuren und Gespräch mit der Chronistin, schwebende Beute (Alt = alle Namen), Nachrichten und Menü. |
 | `.../Gebietskarte.client.luau` | Kartenansicht im Gebiet (Tab): durchsichtiger Grundriss, deckt sich beim Erkunden auf, zeigt Wegpunkt, Kontrollpunkte, Truhen, Schreine, Boss-Arena und dich. |
 | `.../Raumleiste.client.luau` | Leiste oben rechts: erreichte Kontrollpunkte, gefundene Nebenpfade, Boss-Arena. |
 | `.../Aktionshinweise.client.luau`, `Namensschilder.client.luau` | Eigene „[F] Handeln“-Plaketten statt der Roblox-Anzeige, umgestaltete Monster-Namensschilder. |
@@ -259,7 +259,7 @@ Nach Mareks Referenzvideo (rote Glühbögen, Bodenbruch in X-Form), komplett sel
 
 ## Weltkarte & Passivbaum-Netz (16.12.)
 Nach Mareks Wunsch enger an der Genre-Vorlage (eigene Namen und Grafik, nichts übernommen):
-- **Weltkarte (N, Wegpunkt-Stein in der Stadt):** gemalte Landschaft aus Frames, Reiter für Akte (Akt II/III/Endspiel noch verschlossen), grüne Wegpunkt-Medaillons, rote Boss-Zeichen, gestrichelte Goldwege, Nebel über gesperrten Gebieten, Raute „Du bist hier“. Klick reist (Remote `Reisen`), die Portale bleiben zusätzlich.
+- **Weltkarte (N, Wegpunkt-Stein in der Stadt):** gemalte Landschaft aus Frames, Reiter für Akte (Akt II/III/Endspiel noch verschlossen), grüne Wegpunkt-Medaillons, rote Boss-Zeichen, gestrichelte Goldwege, Nebel über gesperrten Gebieten, Raute „Du bist hier“. Klick reist (Remote `Reisen`). Seit 16.12. der einzige Weg in die Gebiete (Portale entfernt).
 - **Passivbaum als Netz:** Herzkreis mit Startpunkten, 12 Speichen, 2 runde Querwege, 36 Knotengruppen (Kreis aus kleinen Knoten, innen 1–3 bedeutende Knoten), Regelknoten außen. Alte Spielstände bekommen ihre Punkte zurück.
 
 ## Bosskämpfe (16.12.)

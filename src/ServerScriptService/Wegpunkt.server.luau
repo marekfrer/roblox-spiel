@@ -3,13 +3,14 @@
 -- und einer grün leuchtenden Scheibe in der Mitte. Wer davorsteht und [F] drückt,
 -- öffnet die Weltkarte (das Fenster baut Weltkarte.client.luau, gereist wird über
 -- das Remote "Reisen" in Gebiete.server.luau).
--- Platz: links vor der Portalhalle, zwischen Händler und Portalen.
+-- Platz: im Norden der Stadt am Ende des roten Hauptteppichs. Er ist der EINZIGE Weg in die Gebiete
+-- (früher gab es zusätzlich Portale, die hat Marek am 16.12. abgeschafft).
 
 local Bauhelfer = require(script.Parent.Bauhelfer)
 local block = Bauhelfer.block
 
 local BODEN = 0.7 -- Oberkante des Marmorbodens der Stadt
-local MITTE = Vector3.new(-22, BODEN, -34)
+local MITTE = Vector3.new(0, BODEN, -44)
 
 local GRUEN = Color3.fromRGB(80, 235, 100)
 local GOLD = Color3.fromRGB(212, 172, 88)

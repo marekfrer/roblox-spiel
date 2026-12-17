@@ -170,6 +170,10 @@ local function scheibe(position, durchmesser, farbe, transparenz)
 	return teil
 end
 
+-- Höhe der Bodenwarnungen über dem Boden. Mindestens 0.1 Studs Abstand zwischen den Schichten
+-- und deutlich über Arena-Runen (0.2 hoch) und Terrain: sonst flackern die Flächen ineinander.
+local WARN_HOEHE = { umriss = 0.35, fuellung = 0.5 }
+
 -- BODENWARNUNG: zeigt, wo gleich ein starker Angriff einschlägt.
 -- form = "Kreis" (groesse = Radius) oder "Linie" (groesse = Vector2: Breite, Länge; cframe zeigt in Laufrichtung)
 -- Ein dunkelroter Umriss erscheint sofort, eine hellere Füllung wächst bis zum Einschlag.
@@ -177,8 +181,9 @@ function Effekte.warnung(cframe, form, groesse, dauer)
 	local rot = Color3.fromRGB(200, 30, 20)
 	local boden = cframe.Position
 	if form == "Kreis" then
-		local umriss = scheibe(boden + Vector3.new(0, 0.05, 0), groesse * 2, rot, 0.65)
-		local fuellung = scheibe(boden + Vector3.new(0, 0.1, 0), 0.5, Color3.fromRGB(255, 80, 40), 0.45)
+		-- Höhen mit genug Abstand zueinander und zum Boden (sonst flackern sie, siehe WARN_HOEHE)
+		local umriss = scheibe(boden + Vector3.new(0, WARN_HOEHE.umriss, 0), groesse * 2, rot, 0.65)
+		local fuellung = scheibe(boden + Vector3.new(0, WARN_HOEHE.fuellung, 0), 0.5, Color3.fromRGB(255, 80, 40), 0.45)
 		TweenService:Create(fuellung, TweenInfo.new(dauer, Enum.EasingStyle.Linear), { Size = Vector3.new(0.15, groesse * 2, groesse * 2) }):Play()
 		Debris:AddItem(umriss, dauer + 0.05)
 		Debris:AddItem(fuellung, dauer + 0.05)
@@ -199,10 +204,10 @@ function Effekte.warnung(cframe, form, groesse, dauer)
 			teil.Parent = ordner
 			return teil
 		end
-		local umriss = streifen(laenge, 0.65, rot, 0.05)
-		local fuellung = streifen(0.5, 0.45, Color3.fromRGB(255, 80, 40), 0.1)
+		local umriss = streifen(laenge, 0.65, rot, WARN_HOEHE.umriss)
+		local fuellung = streifen(0.5, 0.45, Color3.fromRGB(255, 80, 40), WARN_HOEHE.fuellung)
 		TweenService:Create(fuellung, TweenInfo.new(dauer, Enum.EasingStyle.Linear), {
-			Size = Vector3.new(breite, 0.15, laenge), CFrame = flach * CFrame.new(0, 0.1, -laenge / 2),
+			Size = Vector3.new(breite, 0.15, laenge), CFrame = flach * CFrame.new(0, WARN_HOEHE.fuellung, -laenge / 2),
 		}):Play()
 		Debris:AddItem(umriss, dauer + 0.05)
 		Debris:AddItem(fuellung, dauer + 0.05)
@@ -268,7 +273,8 @@ function Effekte.warnungKegel(spitze, richtung, radius, winkel, dauer)
 	local basis = CFrame.lookAt(spitze, spitze + flach)
 	local stuecke = math.max(3, math.ceil(winkel / 15))
 	local umriss, fuellung = {}, {}
-	local hoch = Vector3.new(0, 0.12, 0)
+	local hoch = Vector3.new(0, WARN_HOEHE.umriss, 0)
+	local hochFuellung = Vector3.new(0, WARN_HOEHE.fuellung, 0)
 	for i = 0, stuecke - 1 do
 		local w1 = math.rad(-winkel / 2 + winkel * i / stuecke)
 		local w2 = math.rad(-winkel / 2 + winkel * (i + 1) / stuecke)
@@ -277,7 +283,7 @@ function Effekte.warnungKegel(spitze, richtung, radius, winkel, dauer)
 		for _, t in dreieck(spitze + hoch, p1 + hoch, p2 + hoch, Color3.fromRGB(200, 30, 20), 0.65) do
 			table.insert(umriss, t)
 		end
-		for _, t in dreieck(spitze + hoch * 1.5, p1 + hoch * 1.5, p2 + hoch * 1.5, Color3.fromRGB(255, 80, 40), 0.4) do
+		for _, t in dreieck(spitze + hochFuellung, p1 + hochFuellung, p2 + hochFuellung, Color3.fromRGB(255, 80, 40), 0.4) do
 			table.insert(fuellung, t)
 		end
 	end
@@ -297,7 +303,9 @@ function Effekte.warnungRing(mitte, innen, aussen, dauer)
 	for i = 1, stuecke do
 		local w = i / stuecke * math.pi * 2
 		local stelle = mitte + Vector3.new(math.cos(w), 0, math.sin(w)) * radius
-		for nr, angaben in { { 0.08, Color3.fromRGB(200, 30, 20), 0.65 }, { 0.14, Color3.fromRGB(255, 80, 40), 0.42 } } do
+		-- Nachbarstücke überlappen sich ein wenig: jedes zweite liegt 0.06 höher (sonst flackern die Überlappungen)
+		local versatz = (i % 2) * 0.06
+		for nr, angaben in { { WARN_HOEHE.umriss + versatz, Color3.fromRGB(200, 30, 20), 0.65 }, { WARN_HOEHE.fuellung + 0.04 + versatz, Color3.fromRGB(255, 80, 40), 0.42 } } do
 			local teil = Instance.new("Part")
 			teil.Anchored = true
 			teil.CanCollide = false
@@ -343,6 +351,7 @@ function Effekte.meteor(ziel, dauer, farbe, groesse)
 end
 
 -- FLÄCHE AM BODEN: brennender Boden (Glut), Eisfläche (Frost) …
+local flaechenStufe = 0
 -- Gibt das Teil zurück, damit der Aufrufer prüfen kann, wer darin steht.
 function Effekte.bodenFlaeche(cframe, groesse, element, dauer)
 	local farben = {
@@ -361,7 +370,11 @@ function Effekte.bodenFlaeche(cframe, groesse, element, dauer)
 	teil.Color = farbe
 	teil.Transparency = 0.45
 	teil.Size = groesse
-	teil.CFrame = cframe
+	-- Gegen FLACKERN: Jede neue Fläche liegt eine Spur höher als die vorige (5 Stufen im Wechsel),
+	-- und alle liegen klar über dem Boden und den Runen der Arena. Sonst überlappen sich mehrere
+	-- Flächen in derselben Höhe und "buggen ineinander".
+	flaechenStufe = flaechenStufe % 5 + 1
+	teil.CFrame = cframe + Vector3.new(0, 0.25 + flaechenStufe * 0.07, 0)
 	teil.Parent = ordner
 	if element == "Glut" then
 		local flammen = Instance.new("ParticleEmitter")

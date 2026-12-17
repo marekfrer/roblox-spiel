@@ -161,8 +161,9 @@ end
 function Deko.Lavariss(ordner, pos, z)
 	local riss = block({
 		Name = "Lavariss",
-		Size = Vector3.new(z:NextNumber(0.6, 1.4), 0.1, z:NextNumber(6, 14)),
-		CFrame = CFrame.new(pos + Vector3.new(0, 0.25, 0)) * CFrame.Angles(0, z:NextNumber(0, 6.28), 0),
+		-- dick genug und etwas über dem Boden: Terrain ist nie ganz glatt, ein dünner Riss flackert darin
+		Size = Vector3.new(z:NextNumber(0.6, 1.4), 0.3, z:NextNumber(6, 14)),
+		CFrame = CFrame.new(pos + Vector3.new(0, 0.4, 0)) * CFrame.Angles(0, z:NextNumber(0, 6.28), 0),
 		Color = Color3.fromRGB(255, 90, 20),
 		Material = Enum.Material.Neon,
 		CanCollide = false,
@@ -200,7 +201,7 @@ function Deko.Galgen(ordner, pos, z)
 	local holz = Color3.fromRGB(48, 38, 30)
 	local fuss = CFrame.new(pos) * CFrame.Angles(0, z:NextNumber(0, 6.28), 0)
 	block({ Name = "Pfosten", Size = Vector3.new(0.9, 11, 0.9), CFrame = fuss * CFrame.new(0, 5.5, 0), Color = holz, Material = Enum.Material.Wood }, ordner)
-	block({ Name = "Balken", Size = Vector3.new(0.7, 0.7, 5), CFrame = fuss * CFrame.new(0, 10.6, -2.1), Color = holz, Material = Enum.Material.Wood }, ordner)
+	block({ Name = "Balken", Size = Vector3.new(0.7, 0.7, 5), CFrame = fuss * CFrame.new(0, 10.45, -2.1), Color = holz, Material = Enum.Material.Wood }, ordner)
 	block({ Name = "Stuetze", Size = Vector3.new(0.4, 0.4, 2.6), CFrame = fuss * CFrame.new(0, 9.3, -0.9) * CFrame.Angles(math.rad(45), 0, 0), Color = holz, Material = Enum.Material.Wood, CanCollide = false }, ordner)
 	block({ Name = "Strick", Size = Vector3.new(0.12, 3, 0.12), CFrame = fuss * CFrame.new(0, 8.9, -4.2) * CFrame.Angles(0, 0, z:NextNumber(-0.1, 0.1)), Color = Color3.fromRGB(110, 95, 70), Material = Enum.Material.Fabric, CanCollide = false }, ordner)
 	block({ Name = "Schlinge", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.12, 0.9, 0.9), CFrame = fuss * CFrame.new(0, 7.2, -4.2) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(110, 95, 70), Material = Enum.Material.Fabric, CanCollide = false }, ordner)
@@ -225,7 +226,7 @@ function Deko.Leiche(ordner, pos, z)
 	block({ Name = "Leichentuch", Size = Vector3.new(1.6, 0.9, 5), CFrame = dreh * CFrame.new(0, 0.45, 0) * CFrame.Angles(0, 0, z:NextNumber(-0.15, 0.15)), Color = tuch, Material = Enum.Material.Fabric, CanCollide = false }, ordner)
 	block({ Name = "Kopfende", Shape = Enum.PartType.Ball, Size = Vector3.new(1.3, 1.1, 1.3), CFrame = dreh * CFrame.new(0, 0.55, -2.6), Color = tuch, Material = Enum.Material.Fabric, CanCollide = false }, ordner)
 	for _, zpos in { -1.2, 0.6, 1.8 } do
-		block({ Name = "Schnur", Size = Vector3.new(1.7, 0.95, 0.15), CFrame = dreh * CFrame.new(0, 0.46, zpos), Color = Color3.fromRGB(60, 50, 38), Material = Enum.Material.Fabric, CanCollide = false }, ordner)
+		block({ Name = "Schnur", Size = Vector3.new(1.8, 1.05, 0.15), CFrame = dreh * CFrame.new(0, 0.48, zpos), Color = Color3.fromRGB(60, 50, 38), Material = Enum.Material.Fabric, CanCollide = false }, ordner)
 	end
 end
 
@@ -258,11 +259,11 @@ end
 
 -- Kleine Dinge auf dem Weg (nur Deko, man läuft hindurch)
 local function knochen(ordner, pos, z)
-	for _ = 1, z:NextInteger(2, 4) do
+	for nr = 1, z:NextInteger(2, 4) do
 		block({
 			Name = "Knochen",
 			Size = Vector3.new(0.25, 0.25, z:NextNumber(0.8, 1.6)),
-			CFrame = CFrame.new(pos + Vector3.new(z:NextNumber(-1, 1), 0.3, z:NextNumber(-1, 1))) * CFrame.Angles(0, z:NextNumber(0, 6.28), 0),
+			CFrame = CFrame.new(pos + Vector3.new(z:NextNumber(-1, 1), 0.25 + nr * 0.07, z:NextNumber(-1, 1))) * CFrame.Angles(0, z:NextNumber(0, 6.28), 0), -- jeder Knochen etwas höher (Kreuzungen flackern sonst)
 			Color = Color3.fromRGB(201, 185, 154),
 			Material = Enum.Material.SmoothPlastic,
 			CanCollide = false,
@@ -716,8 +717,20 @@ function GebietBau.bauen(nummer, L)
 	end
 
 	-- MONSTERLAGER: Lagerfeuer mit Kisten, Fässern … je nach Gebiet (die Monster "wohnen" hier)
+	-- Liegen zwei Lager fast an derselben Stelle, bekommt nur das erste ein Lagerfeuer
+	-- (zwei Feuerringe ineinander flackern). Die Monster beider Lager bleiben.
+	local feuerStellen = {}
 	for _, l in lager do
-		GebietDeko.lager(deko, l.pos - Vector3.new(0, 0.5, 0), z, a.Lager or "Bauern", Deko, stil)
+		local frei = true
+		for _, p in feuerStellen do
+			if ((p - l.pos) * Vector3.new(1, 0, 1)).Magnitude < 9 then
+				frei = false
+			end
+		end
+		if frei then
+			table.insert(feuerStellen, l.pos)
+			GebietDeko.lager(deko, l.pos - Vector3.new(0, 0.5, 0), z, a.Lager or "Bauern", Deko, stil)
+		end
 	end
 
 	-- WAHRZEICHEN: an den größten Lichtungen ein großes Bauwerk am Rand (Mühle, Gruft, Kristall …)
@@ -892,7 +905,7 @@ function GebietBau.bauen(nummer, L)
 				local kiste = block({ Name = "Schatztruhe", Size = Vector3.new(4, 2.4, 2.6) * (if elite then 1.2 else 1), Position = p + Vector3.new(0, 1.2, -ort.r * 0.4), Color = holz, Material = Enum.Material.WoodPlanks }, deko)
 				local deckel = block({ Name = "Deckel", Size = Vector3.new(kiste.Size.X + 0.2, 0.6, kiste.Size.Z + 0.2), Position = kiste.Position + Vector3.new(0, kiste.Size.Y / 2 + 0.3, 0), Color = holz:Lerp(Color3.new(0, 0, 0), 0.2), Material = Enum.Material.WoodPlanks }, deko)
 				for _, x in { -1, 1 } do
-					block({ Name = "Beschlag", Size = Vector3.new(0.3, kiste.Size.Y + 0.7, kiste.Size.Z + 0.3), Position = kiste.Position + Vector3.new(x * (kiste.Size.X / 2 - 0.5), 0.3, 0), Color = Color3.fromRGB(190, 150, 60), Material = Enum.Material.Metal }, deko)
+					block({ Name = "Beschlag", Size = Vector3.new(0.3, kiste.Size.Y + 0.85, kiste.Size.Z + 0.45), Position = kiste.Position + Vector3.new(x * (kiste.Size.X / 2 - 0.5), 0.35, 0), Color = Color3.fromRGB(190, 150, 60), Material = Enum.Material.Metal }, deko)
 				end
 				local glanz = licht(deckel, Color3.fromRGB(255, 210, 120), 14, 1, false)
 				local pr = prompt(kiste, "SchatzPrompt", "Öffnen", if elite then "Elite-Truhe" else "Schatztruhe")

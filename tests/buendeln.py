@@ -16,6 +16,9 @@ mods = {
  'Effekte': 'src/ServerScriptService/Effekte.luau',
  'Atlas': 'src/ReplicatedStorage/Atlas.luau',
  'Karten': 'src/ReplicatedStorage/Karten.luau',
+ # Skripte, die nur die Stadt bauen (für tests/test_flackern.luau)
+ 'LobbyDeko': 'src/ServerScriptService/LobbyDeko.server.luau',
+ 'Wegpunkt': 'src/ServerScriptService/Wegpunkt.server.luau',
  'Skills': 'src/ReplicatedStorage/Skills.luau',
  'Edelsteine': 'src/ReplicatedStorage/Edelsteine.luau',
 }

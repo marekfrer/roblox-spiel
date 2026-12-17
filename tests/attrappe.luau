@@ -93,6 +93,7 @@ Color3 = {
 }
 NumberRange = { new = function(a, b) return { a, b } end }
 NumberSequence = { new = function(a) return a end }
+NumberSequenceKeypoint = { new = function(t, w) return { t, w } end }
 ColorSequence = { new = function(a) return a end }
 UDim2 = { new = function() return {} end, fromOffset = function() return {} end, fromScale = function() return {} end }
 
@@ -120,6 +121,7 @@ local methoden = {
 	GetAttribute = function(s, k) return s._attr[k] end,
 	Destroy = function(s) s._weg = true end,
 	FindFirstChild = function(s, n) for _, k in s._kinder do if k.Name == n then return k end end return nil end,
+	WaitForChild = function(s, n) for _, k in s._kinder do if k.Name == n then return k end end return nil end,
 	FindFirstChildOfClass = function(s, c) for _, k in s._kinder do if k.ClassName == c then return k end end return nil end,
 	GetChildren = function(s) return s._kinder end,
 	GetDescendants = function(s) return s._kinder end,
