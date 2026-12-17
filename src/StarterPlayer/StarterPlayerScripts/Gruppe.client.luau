@@ -68,8 +68,13 @@ end
 local function beschreibung(p)
 	local stufe = p:GetAttribute("Stufe") or 1
 	local klasseId = p:GetAttribute("Klasse")
-	local klasse = Einstellungen.Klassen and klasseId and Einstellungen.Klassen[klasseId]
-	local name = if typeof(klasse) == "table" and klasse.Name then klasse.Name else (if typeof(klasseId) == "string" then klasseId else "")
+	-- Einstellungen.Klassen ist eine Liste mit { Id, Name, ... }
+	local name = if typeof(klasseId) == "string" then klasseId else ""
+	for _, k in Einstellungen.Klassen or {} do
+		if typeof(k) == "table" and k.Id == klasseId and k.Name then
+			name = k.Name
+		end
+	end
 	return "Stufe " .. stufe .. (if name ~= "" then "  ·  " .. name else "")
 end
 
