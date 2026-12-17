@@ -3,7 +3,7 @@
 --   Gruppen.mitglieder(player)        -> Liste aller Gruppenmitglieder (allein: nur der Spieler selbst)
 --   Gruppen.gleicheGruppe(a, b)       -> true, wenn beide in derselben Gruppe sind (oder derselbe Spieler)
 --   Gruppen.empfaenger(spieler, pos)  -> wer Beute und Erfahrung für ein Monster bekommt
---   Gruppen.einladen / annehmen / verlassen / entfernen  (benutzt Gruppen.server.luau)
+--   Gruppen.einladen / annehmen / verlassen / entfernen  (benutzt GruppenDienst.server.luau)
 --
 -- Die Geräte sehen die Gruppe über Attribute am Spieler:
 --   "GruppeId"        = Nummer der Gruppe (nil = allein)

@@ -778,7 +778,7 @@ ReplicatedStorage.Remotes.Reisen.OnServerEvent:Connect(function(player, nummer)
 end)
 
 ---------------------------------------------------------------------
--- GRUPPEN: "Zu Mitspieler reisen" (Gruppe.client.luau → Gruppen.server.luau → hier)
+-- GRUPPEN: "Zu Mitspieler reisen" (Gruppe.client.luau → GruppenDienst.server.luau → hier)
 ---------------------------------------------------------------------
 Gruppen.dienstAnmelden({
 	hat = function(player)
