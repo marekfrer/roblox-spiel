@@ -21,6 +21,11 @@ mods = {
  'Wegpunkt': 'src/ServerScriptService/Wegpunkt.server.luau',
  'Skills': 'src/ReplicatedStorage/Skills.luau',
  'Edelsteine': 'src/ReplicatedStorage/Edelsteine.luau',
+ 'Aufstieg': 'src/ReplicatedStorage/Aufstieg.luau',
+ 'Werte': 'src/ReplicatedStorage/Werte.luau',
+ 'Upgrades': 'src/ReplicatedStorage/Upgrades.luau',
+ 'Inventar': 'src/ReplicatedStorage/Inventar.luau',
+ 'Passivbaum': 'src/ReplicatedStorage/Passivbaum.luau',
 }
 out = [open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "attrappe.luau")).read().replace('return true', '')]
 out.append('local QUELLEN = {}\nlocal require, game')

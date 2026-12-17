@@ -314,8 +314,8 @@ Aufstieg.Liste = {
 ---------------------------------------------------------------------
 Aufstieg.BREITE, Aufstieg.HOEHE = 560, 420
 local START_X, START_Y = 280, 370
-local ABSTAND = 78
-local WINKEL = { -52, 0, 52 } -- Grad, 0 = gerade nach oben
+local ABSTAND = 72
+local WINKEL = { -46, 0, 46 } -- Grad, 0 = gerade nach oben
 
 Aufstieg.Knoten = {} -- Aufstieg.Knoten[id] = Knoten
 Aufstieg.NachId = {} -- Aufstieg.NachId["Koloss"] = Eintrag aus Aufstieg.Liste
@@ -335,7 +335,7 @@ for _, a in Aufstieg.Liste do
 			k.Aufstieg = a.Id
 			k.Zweig, k.Nr = z, nr
 			-- leicht gebogen: je weiter außen, desto mehr dreht der Zweig zur Seite
-			local biegung = w * (1 + nr * 0.06)
+			local biegung = w * (1 + nr * 0.04)
 			k.x = START_X + math.sin(biegung) * ABSTAND * nr
 			k.y = START_Y - math.cos(biegung) * ABSTAND * nr
 			k.Nachbarn = { vorher.Id }
